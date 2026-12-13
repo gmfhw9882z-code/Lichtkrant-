@@ -34,6 +34,7 @@ class Scherm128 : public Adafruit_GFX {
   void drawPixel(int16_t x, int16_t y, uint16_t kleur) override {
     if (x < 0 || y < 0 || x >= 128 || y >= 64) return;
     if (x < kx0_ || x > kx1_ || y < ky0_ || y > ky1_) return;  // buiten het venster (voor schuiftekst)
+    if (x < rx0_ || x > rx1_ || y < ry0_ || y > ry1_) return;  // tweede venster (voor rollende letters)
     int16_t kolom = x / 64, rij = y / 32;
     int16_t px = x % 64, py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
@@ -46,7 +47,7 @@ class Scherm128 : public Adafruit_GFX {
     dma_->drawPixel(ketting * 64 + px, py, kleur);
   }
 
-  void fillScreen(uint16_t kleur) override { dma_->fillScreen(kleur); geenKlem(); }
+  void fillScreen(uint16_t kleur) override { dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); }
   void clearScreen() { dma_->clearScreen(); }
   uint16_t color565(uint8_t r, uint8_t g, uint8_t b) { return dma_->color565(r, g, b); }
   void setBrightness8(uint8_t h) { dma_->setBrightness8(h); }
@@ -54,10 +55,15 @@ class Scherm128 : public Adafruit_GFX {
   // Alleen tekenen binnen dit venster (voor tekst die schuift). geenKlem() = weer overal.
   void klem(int16_t x0, int16_t y0, int16_t x1, int16_t y1) { kx0_ = x0; ky0_ = y0; kx1_ = x1; ky1_ = y1; }
   void geenKlem() { kx0_ = 0; ky0_ = 0; kx1_ = 127; ky1_ = 63; }
+  // Tweede venster, los van het eerste: de klok zet het eerste per kleurstrook, de rollende letters dit tweede.
+  // Er wordt alleen getekend waar beide vensters het toestaan.
+  void rolKlem(int16_t x0, int16_t y0, int16_t x1, int16_t y1) { rx0_ = x0; ry0_ = y0; rx1_ = x1; ry1_ = y1; }
+  void geenRolKlem() { rx0_ = 0; ry0_ = 0; rx1_ = 127; ry1_ = 63; }
 
  private:
   MatrixPanel_I2S_DMA *dma_;
   bool omgekeerd_;
   bool onderGedraaid_;
   int16_t kx0_ = 0, ky0_ = 0, kx1_ = 127, ky1_ = 63;
+  int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
 };

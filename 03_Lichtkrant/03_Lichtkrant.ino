@@ -24,6 +24,8 @@
   - Versie 5.2 (13 dec): emoji in eigen berichten (32 pixel-emoji, Emoji.h), meer klokthema's en zelf
     thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
     die het echte weer volgt: regen, sneeuw, wolken, onweer met bliksem, mist, zon, sterren (WeerAnim.h).
+  - Versie 5.4 (13 dec): rollende letters op de klok: verandert de tijd, de datum of de regel onderaan, dan rollen de
+    oude letters omhoog weg en komen de nieuwe van onderen binnen (0,45 s). Bij de tijd rollen alleen de tekens die veranderen.
   - Bewaking: loopt de code vast of is de wifi/feed lang weg, dan start hij vanzelf opnieuw.
   - Telefoon-app: open http://lichtkrant.local (of het IP-adres op het opstartscherm) op je telefoon
     in hetzelfde wifi. Daar: eigen berichten met een deuntje op het scherm zetten, helderheid, geluid,
@@ -73,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.3 (13 dec)"
+#define VERSIE "5.4 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -343,6 +345,7 @@ struct JaarTelling { int jaar; uint16_t mmt, a1; uint16_t recA1, recMmt; long re
 struct Vonk { float x, y, vx, vy; uint8_t kleur; int16_t leven; };
 struct Vak { int16_t x, y, w, h; };
 struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; };  // klokthema (versie 5.2)
+struct RolItem { char huidig[32]; char oud[32]; uint32_t start; };  // rollende letters (versie 5.4)
 Info info = I_GEEN;
 uint32_t infoTot = 0;
 
@@ -2202,6 +2205,58 @@ uint16_t tintKleur(int h) {  // 0 = rood ... 300 = paars
   if (h < 300) return rgb(x, 0, 255);
   return rgb(255, 0, x);
 }
+// ---------- Rollende letters (versie 5.4)
+// Verandert de tijd, de datum of de regel onderaan, dan rollen de oude letters omhoog het scherm uit en komen de
+// nieuwe van onderen binnen (zoals een rolcijfer), in plaats van hard te wisselen. Bij de tijd rollen alleen de
+// tekens die veranderen. Duurt ROL_MS; daarna staat alles stil, zoals altijd.
+#define ROL_MS 450
+RolItem rolTijd, rolDatum, rolOnder;
+bool rolReset = true;          // true: het rustscherm komt net terug, niet rollen maar meteen tonen
+bool rolActief = false;        // er rolt nu iets: loop() tekent dan elke ronde opnieuw
+int16_t rolAf = 0;             // hoeveel pixels de tijd nu is opgerold (0 = klaar)
+const char *rolOudTijd = nullptr;
+// Vergelijkt met wat er stond; geeft true zolang er gerold wordt. off = 0..8*sz pixels.
+bool rolStap(RolItem &r, const char *nieuw, uint8_t sz, int16_t &off) {
+  uint32_t nu = millis();
+  if (rolReset) { kopie(r.huidig, nieuw, sizeof(r.huidig)); r.oud[0] = 0; r.start = 0; }
+  else if (strcmp(r.huidig, nieuw)) {
+    kopie(r.oud, r.huidig, sizeof(r.oud));
+    kopie(r.huidig, nieuw, sizeof(r.huidig));
+    r.start = nu ? nu : 1;
+  }
+  off = 0;
+  if (!r.oud[0] || !r.start || nu - r.start >= ROL_MS) { r.oud[0] = 0; return false; }
+  float p = (nu - r.start) / (float)ROL_MS;
+  p = p * p * (3 - 2 * p);  // zacht op gang en zacht tot stilstand
+  off = (int16_t)(p * 8 * sz + 0.5f);
+  if (off < 1) off = 1;
+  if (off > 8 * sz) off = 8 * sz;
+  return true;
+}
+// Een regel (datum, onderste regel) in het midden; rolt van oud naar nieuw. regenboog: letter voor letter gekleurd.
+void rolRegel(RolItem &r, const char *nieuw, int16_t y, uint16_t kleur, bool regenboog) {
+  int16_t off;
+  bool rolt = rolStap(r, nieuw, 1, off);
+  auto teken = [&](const char *s, int16_t yy) {
+    int16_t x = (128 - tekstBreedte(s, 1)) / 2;
+    if (!regenboog) { tekst(s, x, yy, 1, kleur); return; }
+    for (int c = 0; s[c]; c++) {
+      char t[2] = {s[c], 0};
+      tekst(t, x + c * 6, yy, 1, regenboogKleur(c, 0));
+    }
+  };
+  if (!rolt) { teken(nieuw, y); return; }
+  neemVakOp((128 - tekstBreedte(nieuw, 1)) / 2, y, tekstBreedte(nieuw, 1), 7);
+  bool op = rustVakOpnemen;
+  rustVakOpnemen = false;
+  scherm->rolKlem(0, y, 127, y + 6);
+  teken(r.oud, y - off);
+  teken(nieuw, y + 8 - off);
+  scherm->geenRolKlem();
+  rustVakOpnemen = op;
+  rolActief = true;
+}
+
 // Digitale cijfers: zeven streepjes in hetzelfde vak als een gewoon cijfer (5x7 keer de grootte).
 const uint8_t SEGMENTEN[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  // a=1 b=2 c=4 d=8 e=16 f=32 g=64
 void segmentCijfer(char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
@@ -2216,11 +2271,20 @@ void segmentCijfer(char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
   if (m & 32) scherm->fillRect(x, y + T, T, ym - T, k);
   if (m & 64) scherm->fillRect(x + T, y + ym, W - 2 * T, T, k);
 }
+void tijdTeken(char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
+  if (inst.klokStijl == 1) segmentCijfer(c, x, y, sz, k);
+  else scherm->drawChar(x, y, c, k, k, sz);
+}
 void tijdTekens(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t k, int alleen) {  // alleen = -1: alle tekens
+  bool rolt = rolAf > 0 && rolOudTijd && strlen(rolOudTijd) == strlen(s);
   for (int i = 0; s[i]; i++, x += 6 * sz) {
     if (alleen >= 0 && i != alleen) continue;
-    if (inst.klokStijl == 1) segmentCijfer(s[i], x, y, sz, k);
-    else scherm->drawChar(x, y, s[i], k, k, sz);
+    if (rolt && rolOudTijd[i] != s[i]) {  // dit teken rolt: het oude omhoog uit beeld, het nieuwe van onderen erin
+      scherm->rolKlem(x, y, x + 5 * sz, y + 7 * sz - 1);
+      tijdTeken(rolOudTijd[i], x, y - rolAf, sz, k);
+      tijdTeken(s[i], x, y + 8 * sz - rolAf, sz, k);
+      scherm->geenRolKlem();
+    } else tijdTeken(s[i], x, y, sz, k);
   }
 }
 void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
@@ -2274,29 +2338,37 @@ void tekenRust() {
   int16_t yDatum = metWeer ? (g ? 31 : 27) : (g ? 38 : 36);
   int16_t yOnder = metWeer ? (g ? 54 : 52) : 50;
   TijdNu t = tijdNu();
+  rolActief = false;
+  uint8_t szT = g ? 4 : 3;
+  const char *tijdNieuw = "--:--";
   if (t.ok) {
     snprintf(buf, sizeof(buf), "%02d:%02d", t.uur, t.min);
-    tekenTijd(buf, yTijd, g ? 4 : 3, th);
-    snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
-    inMidden(buf, yDatum, 1, kDatum);
-  } else {
-    tekenTijd("--:--", yTijd, g ? 4 : 3, th);
+    tijdNieuw = buf;
   }
+  char tijdKopie[8];
+  kopie(tijdKopie, tijdNieuw, sizeof(tijdKopie));
+  int16_t offT;
+  bool roltT = rolStap(rolTijd, tijdKopie, szT, offT) && strlen(rolTijd.oud) == strlen(tijdKopie);
+  rolAf = roltT ? offT : 0;
+  rolOudTijd = roltT ? rolTijd.oud : nullptr;
+  if (roltT) rolActief = true;
+  tekenTijd(tijdKopie, yTijd, szT, th);
+  rolAf = 0;
+  rolOudTijd = nullptr;
+  if (t.ok) {
+    snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
+    rolRegel(rolDatum, buf, yDatum, kDatum, false);
+  } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
   if (metWeer) tekenWeerRegel(g ? 42 : 39, rood);
-  if (geenVerbinding()) inMidden("GEEN VERBINDING", yOnder, 1, rood ? kDatum : ROOD);
+  if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
     char regels[5][24];
     bool rb[5];
     int n = rustRegels(regels, rb);
     int i = (millis() / RUST_WISSEL_MS) % n;
-    if (rb[i] && !rood) {
-      int16_t x = (128 - tekstBreedte(regels[i], 1)) / 2;
-      for (int c = 0; regels[i][c]; c++) {
-        char s[2] = {regels[i][c], 0};
-        tekst(s, x + c * 6, yOnder, 1, regenboogKleur(c, 0));
-      }
-    } else inMidden(regels[i], yOnder, 1, kDatum);
+    rolRegel(rolOnder, regels[i], yOnder, kDatum, rb[i] && !rood);
   }
+  rolReset = false;
   uint8_t st;
   bool nacht;
   if (animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();
@@ -3977,6 +4049,7 @@ void loop() {
                 : bericht.actief ? S_BERICHT : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
+  if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST;
   switch (inhoud) {
@@ -4029,6 +4102,9 @@ void loop() {
         vorigeRood = rood;
         vorigeAnim = soort;
         vorigeSterkte = sterkte;
+      } else if (rolActief) {  // letters rollen: elke ronde opnieuw tekenen tot ze stilstaan
+        tekenRust();
+        anim.stap(scherm, rustVrij, nu, true);
       } else anim.stap(scherm, rustVrij, nu, false);
       break;
     }
