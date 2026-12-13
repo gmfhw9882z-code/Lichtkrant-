@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.10 (13 dec)"
+#define VERSIE "5.11 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -252,7 +252,7 @@ struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
 Push pushRij[4];
 int nPush = 0;
 
-// Afstandsbediening via ntfy (versie 5.10): de feed-taak leest opdrachten van het onderwerp "<pushonderwerp>-bed"
+// Afstandsbediening via ntfy (versie 5.11): de feed-taak leest opdrachten van het onderwerp "<pushonderwerp>-bed"
 // en zet er één in dit postvak; loop() voert hem uit (zodat alles op dezelfde taak gebeurt als de web-API).
 struct AfstandOpdracht {
   volatile bool vol = false;
@@ -1645,7 +1645,7 @@ int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *ta
   Serial.printf("Pushbericht: HTTP %d\n", code);
   return code;
 }
-// ---------- afstandsbediening via ntfy (versie 5.10)
+// ---------- afstandsbediening via ntfy (versie 5.11)
 // Seinpost (webapp op GitHub Pages) kan niet rechtstreeks met de lichtkrant praten (https -> http wordt geblokkeerd).
 // Daarom publiceert hij een opdracht ("c=bericht&tekst=...", url-gecodeerd) op ntfy.sh/<pushonderwerp>-bed en
 // vraagt de lichtkrant elke 15 seconden of er iets staat. Het onderwerp is het wachtwoord: minstens 16 tekens.
