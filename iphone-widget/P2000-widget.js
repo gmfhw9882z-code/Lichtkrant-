@@ -16,7 +16,7 @@ const INSTELLING = {
   striping: true,
   voertuigen: true,
   reserve: "https://www.p2000-online.net/p2000.py?aantal=30",
-  recentMin: 720,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
+  recentMin: 60,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
   diensten: null,  // bijv. ["brw", "mmt"]: alleen deze diensten
 };
 const DIENST = {
