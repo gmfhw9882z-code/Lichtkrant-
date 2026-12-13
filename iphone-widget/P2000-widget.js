@@ -13,7 +13,8 @@ const INSTELLING = {
     "Veghel, Erp, Schijndel, Sint-Oedenrode, Heesch, Nistelrode, Heeswijk-Dinther, Boekel, Cuijk, Haps, Grave, " +
     "Boxmeer, Sint Anthonis, Mill").split(/\s*,\s*/),
   lifelinerCaps: ["0923993", "1420059", "0120901"],
-  striping: true,
+  striping: false,  // parameter "striping" zet de baantjes weer aan
+  punten: false,  // parameter "punten": losse ronde ledpunten in plaats van dichte letters
   voertuigen: true,
   reserve: "https://www.p2000-online.net/p2000.py?aantal=30",
   recentMin: 60,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
@@ -253,7 +254,7 @@ function tekenMelding(sc, y0, m, nu, opties) {
   sc.tekst(r[0], 2, y0 + 44, 1, WIT);
   if (r[1]) sc.tekst(r[1], 2, y0 + 53, 1, WIT);
   const vrij = Math.max(2 + sc.breedte(r[0], 1), r[1] ? 2 + sc.breedte(r[1], 1) : 2);
-  if (opties.voertuigen && 126 - (vrij + 3) >= 30 && !m.vws) {
+  if (opties.voertuigen && m.dienst !== "ambu" && 126 - (vrij + 3) >= 30 && !m.vws) {
     const zwaai = m.crit || m.prio === "A1" || m.prio === "P1" || m.dienst === "mmt" || m.dienst === "pol";
     tekenVoertuig(sc, y0, vrij + 3, m.dienst, zwaai);
   }
@@ -390,10 +391,12 @@ async function start() {
     const delen = args.widgetParameter.split(";").map((s) => s.trim());
     const laag = delen.map((s) => s.toLowerCase());
     if (laag.includes("mono")) mono = true;
+    if (laag.includes("striping")) inst.striping = true;
+    if (laag.includes("punten")) inst.punten = true;
     if (laag.includes("oud")) alleOud = true;  // toon altijd de laatste melding, ook als die oud is
     const ds = laag.filter((s) => DK.includes(s)); if (ds.length) inst.diensten = ds;
     const getal = delen.find((s) => /^\d+$/.test(s)); if (getal) idx = Math.max(0, Math.min(19, +getal - 1));
-    const pl = delen.filter((s) => s && !["mono", "oud", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
+    const pl = delen.filter((s) => s && !["mono", "oud", "striping", "punten", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
     if (pl) inst.plaatsen = pl.split(",").map((s) => s.trim()).filter(Boolean);
   }
   const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), "p2000-widget-cache.xml");
@@ -450,21 +453,24 @@ async function start() {
     const t = MAAT[Math.round(br)] || MAAT[402];
     const pt = fam === "small" ? [t[0], t[0]] : fam === "large" ? [t[1], t[2]] : [t[1], t[0]];
     const pw = Math.round(pt[0] * sch), ph = Math.round(pt[1] * sch);
-    const cel = Math.max(2, Math.floor(Math.min(pw / 128, (plek ? ph / 2 : ph) / sc.H)));
-    const ox = Math.floor((pw - 128 * cel) / 2), oy = plek ? 0 : Math.floor((ph - sc.H * cel) / 2);
+    // Vul de hele widget: cellen net zo breed/hoog als nodig (alleen als dat niet te veel vervormt, anders gecentreerd)
+    let cw = pw / 128, ch = (plek ? ph / 2 : ph) / sc.H;
+    if (Math.max(cw, ch) / Math.min(cw, ch) > 1.2) cw = ch = Math.min(cw, ch);
+    const ox = (pw - 128 * cw) / 2, oy = plek ? 0 : (ph - sc.H * ch) / 2;
     const dc = new DrawContext();
     dc.size = new Size(pw, ph); dc.opaque = true; dc.respectScreenScale = false;
     dc.setFillColor(new Color("#000000")); dc.fillRect(new Rect(0, 0, pw, ph));
-    const kaartY = sc.H * cel + 6;
+    const kaartY = Math.round(sc.H * ch) + 6;
     if (plek) {  // kaartje onder het ledscherm
       try { await tekenKaart(dc, plek, 0, kaartY, pw, ph - kaartY); } catch (e) { /* zonder kaartje verder */ }
       dc.setFillColor(new Color("#000000")); dc.fillRect(new Rect(0, 0, pw, kaartY));
     }
-    const d = cel * 0.92, o = (cel - d) / 2;
     for (let y = 0; y < sc.H; y++) for (let x = 0; x < 128; x++) {
       const k = sc.px[y * 128 + x]; if (!k) continue;
       dc.setFillColor(new Color("#" + k.map((v) => ("0" + v.toString(16)).slice(-2)).join("")));
-      dc.fillEllipse(new Rect(ox + x * cel + o, oy + y * cel + o, d, d));
+      const x0 = Math.round(ox + x * cw), x1 = Math.round(ox + (x + 1) * cw), y0 = Math.round(oy + y * ch), y1 = Math.round(oy + (y + 1) * ch);
+      if (inst.punten) dc.fillEllipse(new Rect(x0 + (x1 - x0) * 0.04, y0 + (y1 - y0) * 0.04, (x1 - x0) * 0.92, (y1 - y0) * 0.92));
+      else dc.fillRect(new Rect(x0, y0, x1 - x0, y1 - y0));  // dichte, niet-doorzichtige letters
     }
     w.backgroundColor = new Color("#000000"); w.setPadding(0, 0, 0, 0);
     // Als gewone afbeelding (niet als achtergrond): in het Helder/Getint-thema van iOS verdwijnen achtergronden.

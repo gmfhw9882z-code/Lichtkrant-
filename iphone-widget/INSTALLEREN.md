@@ -20,6 +20,7 @@ Delen gescheiden door `;`:
 - een getal: welke melding (1 = nieuwste);
 - `mono`: wit-op-zwart voor het Helder/Getint-thema van iOS;
 - `oud`: toon altijd de laatste melding, ook als die ouder is dan een uur (anders staat er een klok met "LAATSTE: ...");
+- `striping`: de schuine baantjes in de kop weer aan; `punten`: losse ronde ledpunten in plaats van dichte letters;
 - `ambu`, `brw`, `pol`, `mmt`: alleen deze diensten (meer mag, bijv. `brw; mmt`);
 - plaatsen, bijv. `Den Bosch, Rosmalen, Vught`.
 Voorbeeld: `2; mono; brw; mmt`.
