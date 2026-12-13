@@ -1,5 +1,5 @@
 // Seinpost: bewaart alleen het app-skelet (offline openen). Meldingen worden nooit gecachet.
-const NAAM = "seinpost-v2";
+const NAAM = "seinpost-v3";
 const SKELET = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(NAAM).then((c) => c.addAll(SKELET)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== NAAM).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
