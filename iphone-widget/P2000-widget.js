@@ -15,7 +15,7 @@ const INSTELLING = {
   lifelinerCaps: ["0923993", "1420059", "0120901"],
   striping: false,  // parameter "striping" zet de baantjes weer aan
   punten: false,  // parameter "punten": losse ronde ledpunten in plaats van dichte letters
-  voertuigen: true,
+  voertuigen: false,  // parameter "voertuigen": tekeningen van brandweer, politie en helikopter weer aan
   reserve: "https://www.p2000-online.net/p2000.py?aantal=30",
   recentMin: 60,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
   diensten: null,  // bijv. ["brw", "mmt"]: alleen deze diensten
@@ -393,10 +393,11 @@ async function start() {
     if (laag.includes("mono")) mono = true;
     if (laag.includes("striping")) inst.striping = true;
     if (laag.includes("punten")) inst.punten = true;
+    if (laag.includes("voertuigen")) inst.voertuigen = true;
     if (laag.includes("oud")) alleOud = true;  // toon altijd de laatste melding, ook als die oud is
     const ds = laag.filter((s) => DK.includes(s)); if (ds.length) inst.diensten = ds;
     const getal = delen.find((s) => /^\d+$/.test(s)); if (getal) idx = Math.max(0, Math.min(19, +getal - 1));
-    const pl = delen.filter((s) => s && !["mono", "oud", "striping", "punten", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
+    const pl = delen.filter((s) => s && !["mono", "oud", "striping", "punten", "voertuigen", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
     if (pl) inst.plaatsen = pl.split(",").map((s) => s.trim()).filter(Boolean);
   }
   const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), "p2000-widget-cache.xml");
