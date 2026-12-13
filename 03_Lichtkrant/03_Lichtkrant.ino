@@ -72,7 +72,6 @@
 #include "Emoji.h"     // versie 5.2
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
-#include "Proeftijd.h" // nieuwe versie pas goedkeuren als hij goed draait (versie 5.3)
 
 #define VERSIE "5.3 (13 dec)"
 
@@ -3505,7 +3504,7 @@ void apiUpdateZoek() {
 
 // Proeftijd van een nieuwe versie (zie boven). Arduino keurt een nieuwe versie normaal meteen goed;
 // met verifyRollbackLater() doen we dat zelf, pas na 3 minuten goed draaien met wifi en een werkende feed-taak.
-// (verifyRollbackLater() staat in Proeftijd.h: hij moet extern "C" zijn, dat gaat mis met de Arduino-prototypes)
+// (verifyRollbackLater() staat in Proeftijd.cpp: hij moet extern "C" zijn, dat gaat mis in de .ino)
 void proefperiode() {
   static bool klaar = false;
   if (klaar) return;
