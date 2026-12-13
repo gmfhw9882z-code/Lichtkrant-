@@ -502,21 +502,31 @@ const demo={
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
+// Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
+const VOORAF={};
 async function api(pad,data){
   if(DEMO)return demoApi(pad,data);
+  if(!data&&VOORAF[pad]!==undefined){const v=VOORAF[pad];delete VOORAF[pad];return v}
   const o=data?{method:"POST",body:new URLSearchParams(data)}:{};
-  // niet eindeloos wachten als de lichtkrant even niet antwoordt (13 dec): status 8 s, de rest 25 s
-  const ac=typeof AbortController==="function"?new AbortController():null;
-  const tm=ac?setTimeout(()=>ac.abort(),pad==="/api/status"?8000:25000):0;
-  if(ac)o.signal=ac.signal;
-  try{
-    const r=await fetch(pad,o);
-    if(!r.ok){let m="HTTP "+r.status;try{const j=await r.json();if(j.fout)m=j.fout}catch(e){}throw new Error(m)}
-    return await r.json();
-  }catch(e){
-    if(e&&e.name==="AbortError")throw new Error("De lichtkrant antwoordt niet");
-    throw e;
-  }finally{if(tm)clearTimeout(tm)}
+  // De lichtkrant helpt maar één verbinding tegelijk; een telefoon die er even een openhoudt kan hem tot 5 s
+  // laten wachten. Daarom: kort wachten en opnieuw proberen. Alleen vragen die niets veranderen (GET) worden
+  // opnieuw gestuurd; een bericht of instelling nooit dubbel.
+  const poging=async ms=>{
+    const ac=typeof AbortController==="function"?new AbortController():null;
+    const tm=ac?setTimeout(()=>ac.abort(),ms):0;
+    const oo=Object.assign({},o);if(ac)oo.signal=ac.signal;
+    try{
+      const r=await fetch(pad,oo);
+      if(!r.ok){let m="HTTP "+r.status;try{const j=await r.json();if(j.fout)m=j.fout}catch(e){}const f=new Error(m);f.http=1;throw f}
+      return await r.json();
+    }catch(e){
+      if(e&&e.name==="AbortError")throw new Error("De lichtkrant antwoordt niet");
+      throw e;
+    }finally{if(tm)clearTimeout(tm)}
+  };
+  if(data)return poging(25000);
+  try{return await poging(pad==="/api/status"||pad==="/api/start"?6000:12000)}
+  catch(e){if(e&&e.http)throw e;await new Promise(r=>setTimeout(r,300));return poging(pad==="/api/status"||pad==="/api/start"?8000:15000)}
 }
 function demoApi(pad,d){
   return new Promise(res=>setTimeout(()=>{
@@ -1447,7 +1457,7 @@ let eersteKeer=true;
 // Op de echte lichtkrant komt deze pagina via http. Alleen elders (bijvoorbeeld als voorbeeld op internet of als
 // los bestand) mag hij in de voorbeeldstand; op de lichtkrant zelf gewoon opnieuw proberen (13 dec).
 const OP_LICHTKRANT=location.protocol==="http:";
-let verversBezig=false;
+let verversBezig=false,mislukt=0;
 async function ververs(){
   if(verversBezig)return;  // vorige vraag loopt nog: niet opstapelen (13 dec; anders werd alles steeds trager)
   verversBezig=true;
@@ -1455,10 +1465,17 @@ async function ververs(){
 }
 async function verversNu(){
   let s;
-  try{s=await api("/api/status")}catch(e){
+  try{
+    if(eersteKeer&&!DEMO){
+      // alles in één keer: status, eigen deuntjes, favorieten en geplande berichten
+      const a=await api("/api/start");
+      s=a.s;VOORAF["/api/eigen"]=a.eigen;VOORAF["/api/fav"]=a.fav;VOORAF["/api/plan"]=a.plan;
+    }else s=await api("/api/status");
+  }catch(e){
     if(eersteKeer&&!OP_LICHTKRANT){DEMO=true;$("demo").hidden=false;s=await api("/api/status")}
-    else{toonChips(null);return}
+    else{if(++mislukt>=2||!S)toonChips(null);return}
   }
+  mislukt=0;
   Object.assign(s.inst,netOpgeslagen,wachtend); // nog niet (of net) opgeslagen keuzes niet overschrijven
   S=s;toonChips(s);
   const b=s.bericht;
@@ -1514,7 +1531,8 @@ function frame(t){
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
 ververs().then(()=>requestAnimationFrame(frame));
-setInterval(()=>{if(!document.hidden)ververs()},5000);
+// elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
+(function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?15000:5000)})();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});
 </script>
 </body>

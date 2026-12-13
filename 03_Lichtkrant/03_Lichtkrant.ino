@@ -2744,16 +2744,20 @@ void stuurFout(const char *waarom) {
 
 void paginaHoofd() {
   if (server.header("If-None-Match") == PAGINA_ETAG) {  // telefoon heeft hem al: niets opnieuw sturen
+    server.sendHeader("ETag", PAGINA_ETAG);
+    server.sendHeader("Cache-Control", "max-age=300");
     server.send(304);
     return;
   }
   server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("ETag", PAGINA_ETAG);
-  server.sendHeader("Cache-Control", "no-cache");
+  // 5 minuten in het geheugen van de telefoon: openen kost dan geen verbinding met de lichtkrant (13 dec).
+  // Daarna vraagt de telefoon met de ETag of er iets nieuws is (304 = niets opnieuw sturen).
+  server.sendHeader("Cache-Control", "max-age=300");
   server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)PAGINA_GZ, PAGINA_GZ_LEN);
 }
 
-void apiStatus() {
+String bouwStatus() {
   String o;
   o.reserve(4500);
   o += '{';
@@ -2864,8 +2868,9 @@ void apiStatus() {
   jsVeld(o, "kleur", bericht.kleur, true);
   jsGetal(o, "rest", berichtRestSeconden(), true);
   o += "}}";
-  stuurJson(o);
+  return o;
 }
+void apiStatus() { stuurJson(bouwStatus()); }
 
 void apiMeldingen() {
   String o;
@@ -3036,7 +3041,7 @@ void apiSpeel() {
 
 // ---------- eigen melodieën
 
-void apiEigenLijst() {
+String bouwEigen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   String o = "[";
   char k[4];
@@ -3052,8 +3057,9 @@ void apiEigenLijst() {
   }
   prefs.end();
   o += ']';
-  stuurJson(o);
+  return o;
 }
+void apiEigenLijst() { stuurJson(bouwEigen()); }
 
 void apiEigen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -3074,7 +3080,7 @@ void apiEigen() {
 
 // ---------- favorieten (de telefoon bepaalt wat erin staat; hier alleen bewaren)
 
-void apiFavLijst() {
+String bouwFav() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   String o = "[";
   char k[4];
@@ -3093,8 +3099,9 @@ void apiFavLijst() {
   }
   prefs.end();
   o += ']';
-  stuurJson(o);
+  return o;
 }
+void apiFavLijst() { stuurJson(bouwFav()); }
 
 void apiFav() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -3142,7 +3149,7 @@ void bewaarPlanModus(int i) {
   prefs.end();
 }
 
-void apiPlanLijst() {
+String bouwPlan() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   String o = "[";
   bool eerste = true;
@@ -3171,6 +3178,24 @@ void apiPlanLijst() {
   }
   prefs.end();
   o += ']';
+  return o;
+}
+void apiPlanLijst() { stuurJson(bouwPlan()); }
+
+// Alles wat de app bij het openen nodig heeft in één antwoord (13 dec): de webserver helpt maar één verbinding
+// tegelijk, dus vier aparte vragen achter elkaar maakten het laden traag en gevoelig voor haperingen.
+void apiStart() {
+  String o;
+  o.reserve(9000);
+  o += "{\"s\":";
+  o += bouwStatus();
+  o += ",\"eigen\":";
+  o += bouwEigen();
+  o += ",\"fav\":";
+  o += bouwFav();
+  o += ",\"plan\":";
+  o += bouwPlan();
+  o += '}';
   stuurJson(o);
 }
 
@@ -4024,6 +4049,8 @@ void setup() {
   server.collectHeaders(kopjes, 1);
   server.on("/", HTTP_GET, paginaHoofd);
   server.on("/api/status", HTTP_GET, apiStatus);
+  server.on("/api/start", HTTP_GET, apiStart);
+  server.on("/favicon.ico", HTTP_GET, []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); });
   server.on("/api/meldingen", HTTP_GET, apiMeldingen);
   server.on("/api/inst", HTTP_POST, apiInstellingen);
   server.on("/api/bericht", HTTP_POST, apiBericht);
