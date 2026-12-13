@@ -4,8 +4,8 @@ Seinpost is een eigen webapp (PWA, één bestand `index.html`) met:
 - **Meldingen**: lijst per dag, eigen filters (plaatsen, regio's, diensten, prioriteit, capcodes, woorden), zoeken, details, delen, Apple Kaarten.
 - **Kaart**: meldingen op een OpenStreetMap-kaart (straat uit de tekst, nooit het huisnummer; standaard niet bij ambulance).
 - **Melden**: geluid en banner bij een nieuwe melding terwijl de app open staat, systeemmelding via het beginscherm, en ntfy voor de achtergrond.
-- **Lichtkrant**: bericht, deuntje, testmeldingen, helderheid en volume sturen naar de grote lichtkrant.
-- **Pocket en widget**: widget-parameter samenstellen en het widget-script kopiëren; profiel voor de pocket-lichtkrant.
+- **Lichtkrant**: alles wat de lichtkrant-app ook kan, in vijf onderdelen: Bericht (tekst, emoji, kleur, deuntje, duur, inplannen, favorieten), Status (testmeldingen, dagoverzicht, laatste 50 meldingen), Instellingen (helderheid, geluid, geluid per soort, eigen melodieën, plaatsen, striping), Klok (thema's, eigen thema's, weer, verjaardag) en Meer (push, slimme stilte, Siri, back-up, software).
+- **Pocket en widget**: widget samenstellen en **naar de widget sturen** (de widget leest zijn instellingen zelf), profiel voor de pocket-lichtkrant.
 
 ## 1. Eenmalig: GitHub Pages aanzetten
 1. Repo op github.com, tabblad **Actions** > links **Seinpost** > **Run workflow** (dit maakt de branch `gh-pages`).
@@ -27,17 +27,17 @@ De feed van de brandweer (`p2000.brandweer-berkel-enschot.nl/rss.asp`) geeft bro
 3. Plak de worker-URL bij Seinpost: **Meer > Bron van de meldingen > Eigen proxy-adres**.
 De worker haalt de feed hooguit eens per 30 seconden op, ook al verversen meerdere apparaten vaker.
 
-## 4. Lichtkrant bedienen (thuis én onderweg)
-Een https-pagina mag niet met `http://lichtkrant.local` praten (browser blokkeert dat). Daarom werkt de bediening zo:
-- **Thuis, volledige bediening**: knop **Open lichtkrant-app (thuis)** opent de app die op de lichtkrant zelf draait.
-- **Afstandsbediening vanuit Seinpost**: de knoppen sturen een bericht naar het ntfy-onderwerp `<jouw-onderwerp>-bed`. Software **5.11 of nieuwer** op de lichtkrant luistert daarnaar (elke 15 s) en voert het uit. Zet in de lichtkrant-app *Push* aan, kies een **lang, willekeurig onderwerp (minstens 16 tekens, anders doet de lichtkrant niet mee)** (het onderwerp is het wachtwoord: wie het kent kan de lichtkrant bedienen) en vul hetzelfde onderwerp in bij Seinpost > Lichtkrant.
-- Er komt geen bevestiging terug; de knop meldt alleen dat het bericht is verstuurd.
+## 4. Lichtkrant bedienen: twee manieren
+Een https-pagina (GitHub Pages) mag niet met `http://lichtkrant.local` praten: de browser blokkeert dat. Daarom heeft Seinpost twee wegen, en kiest hij zelf:
+- **Thuis, rechtstreeks en live**: open **http://lichtkrant.local/seinpost** (of `http://<ip van de lichtkrant>/seinpost`). Dezelfde Seinpost draait dan op de lichtkrant zelf: je ziet de echte stand, alles werkt meteen. Vereist software **5.12 of nieuwer** op de lichtkrant.
+- **Onderweg of vanaf de Pages-versie**: de knoppen sturen een bericht naar het ntfy-onderwerp `<jouw-onderwerp>-bed`. De lichtkrant leest dat elke 15 seconden en voert het uit alsof je thuis op een knop tikte (dus met dezelfde grenzen en controles). Dit werkt niet voor: wifi, opnieuw opstarten, wachtwoord of een eigen .bin; dat doe je thuis. Er komt geen live stand terug; Seinpost toont de laatst bekende stand van thuis, met de datum erbij.
+- Instellen: zet in de lichtkrant-app *Pushbericht* aan met een **lang, willekeurig onderwerp (16 tot 40 tekens)** en vul hetzelfde onderwerp in bij Seinpost > Lichtkrant > Meer > Verbinding (de knop *Maak er een* verzint er een). Het onderwerp is het wachtwoord: wie het kent kan de lichtkrant bedienen.
 
 ## 5. Meldingen als de app dicht is
 Een webapp op iOS kan niet op de achtergrond wakker worden. Voor een melding op het vergrendelscherm gebruik je de gratis app **ntfy** (onderwerp van je lichtkrant: A0, Lifeliner, GRIP en A1/P1 als je dat aanzet) of de Scriptable-widget.
 
-## 6. iPhone-widget
-Tab **Pocket**: kies diensten/stijl, kopieer het widget-script en de parameter, plak ze in Scriptable (zie `../iphone-widget/INSTALLEREN.md`).
+## 6. iPhone-widget (ook te sturen vanuit Seinpost)
+Tab **Pocket**: kies diensten, stijl, plaatsen en opmaak. Tik op **Stuur naar widget**: Seinpost zet de instellingen op `<jouw-onderwerp>-wcfg` (ntfy). De widget leest ze zelf (hooguit eens per 10 minuten), bewaart ze op de telefoon en gebruikt ze bij elke verversing. Eenmalig: tik op **Kopieer widget-script** (of de lader) en plak het in Scriptable; het script bevat dan je onderwerp, deel het dus niet. Wie ouder script heeft, moet het één keer opnieuw plakken. Zie ook `../iphone-widget/INSTALLEREN.md`.
 
 ## Privacy
 - Meldingen en instellingen blijven in `localStorage` op je toestel.
@@ -45,4 +45,4 @@ Tab **Pocket**: kies diensten/stijl, kopieer het widget-script en de parameter, 
 - Het ntfy-onderwerp staat bij ntfy.sh; kies een lang willekeurig onderwerp.
 
 ## Niet getest
-Getest met een nagebouwde iPhone-weergave in Chromium en de echte feed. **Niet** getest op een echte iPhone: Zet op beginscherm, systeemmeldingen, geluid, tikgedrag van de kaart. De Pages-workflow en de Cloudflare-worker zijn nog niet gedraaid.
+Getest met een nagebouwde iPhone-weergave in Chromium, de echte feed, een nagebootste lichtkrant-API (rechtstreeks) en een nagebootste ntfy (afstandsbediening). **Niet** getest: een echte iPhone (Zet op beginscherm, systeemmeldingen, geluid), de echte lichtkrant (firmware alleen gecompileerd door GitHub), de afstandsbediening en widget-synchronisatie tegen het echte ntfy.sh, en de Cloudflare-worker.

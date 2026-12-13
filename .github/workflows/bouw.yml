@@ -7,9 +7,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Seinpost.h is up to date met p2000-app/index.html
+        run: |
+          python3 p2000-app/maak_seinpost.py
+          git diff --exit-code -- 03_Lichtkrant/Seinpost.h || { echo "Seinpost.h is niet bijgewerkt: draai python3 p2000-app/maak_seinpost.py en commit het resultaat"; exit 1; }
 
       - uses: arduino/setup-arduino-cli@v2
 

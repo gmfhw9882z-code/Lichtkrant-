@@ -34,3 +34,6 @@ Delen gescheiden door `;`. Voorbeeld: `2; vlak; brw; mmt`.
 Maak in Opdrachten een nieuwe opdracht "Laatste P2000": actie **Voer script uit** (Scriptable, script P2000, invoer `1`), daarna **Lees tekst voor**. Zeg "Hey Siri, laatste P2000". Invoer `3` leest de laatste drie voor.
 
 Werkt iets niet, tik in Scriptable op ▶: bij een fout laat het script de foutmelding zien.
+
+## Instellingen vanuit Seinpost (versie 2)
+In Seinpost (tab Pocket) kun je de widget samenstellen en met **Stuur naar widget** versturen: de widget leest zijn instellingen dan zelf (hooguit eens per 10 minuten), je hoeft de parameter niet meer te plakken. Dat werkt als bovenaan het script `const WCFG_TOPIC = "<jouw onderwerp>";` staat; Seinpost zet die regel erbij als je op **Kopieer widget-script** (of de lader) tikt. Plak het script eenmalig opnieuw in Scriptable. Een parameter die je zelf in de widget zet blijft werken; de verstuurde instellingen worden erachter gezet.
