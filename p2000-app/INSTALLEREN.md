@@ -46,10 +46,19 @@ Tab **Pocket**: kies diensten, stijl, plaatsen en opmaak. Tik op **Stuur naar wi
 - **Snelste ambulance en tankautospuit**: vanaf de gekozen melding zoekt Seinpost de dichtstbijzijnde posten, vraagt de rijtijd aan OSRM (router.project-osrm.org, een openbare demo-server) en tekent de route. Totaal = rijtijd met spoed (standaard 25% sneller dan gewoon verkeer) plus uitruktijd (standaard ambulance 1 min, brandweer 5 min, instelbaar bij Meer). **Echte voertuigposities en gemeten uitruktijden zijn niet openbaar**, dus dit is een schatting vanaf de post.
 - **Capcodes en eenheden** (Meer): de capcodes die in de meldingen langskomen, met dienst, regio en laatst gezien. Een complete officiële lijst voor heel Nederland is niet openbaar.
 
+## 8. Actueel, afstand, geluid en uiterlijk
+- **Actueel**: nieuws van de regionale 112-sites (met plaats en afstand) en weerwaarschuwingen van MeteoAlarm. De GitHub-actie haalt ze elke 5 minuten op (`haal_extra.py`) en zet ze naast `feed.xml`. Zonder die actie blijft de tab leeg. NL-Alert en AMBER Alert hebben geen openbare bron: die komen via de iPhone zelf.
+- **Lifeliner live**: positie van de traumahelikopter uit adsb.lol, tot ongeveer 10 minuten oud, en alleen als hij vliegt. Staat bij Kaart > Lifeliner live.
+- **Afstand**: Meer > Mijn locatie. De plaats van elke melding wordt via PDOK of OpenStreetMap opgezocht en blijft alleen op je toestel.
+- **Stille modus**, **geluid en volume** en **uiterlijk** (donker, licht, accentkleur) staan bij Meer. Kritieke meldingen (A0, MMT) blijven geluid houden.
+- **Statistieken** en **voertuigen en roepnummers** uit de meldingen die op dit toestel bewaard zijn.
+- **Beheer van de lichtkrant** (alleen rechtstreeks via het wifi-adres van de lichtkrant): wifi kiezen, eigen `.bin` installeren en het updatewachtwoord wijzigen.
+- **Rondleiding** bij het eerste gebruik, opnieuw te starten bij Meer.
+
 ## Privacy
 - Meldingen en instellingen blijven in `localStorage` op je toestel.
 - Plekken zoeken stuurt straat + plaats naar nominatim.openstreetmap.org, posten laden stuurt het zichtbare kaartgebied naar overpass-api.de (of overpass.kumi.systems) en een route stuurt de coördinaten van post en melding naar router.project-osrm.org; kaarttegels komen van tile.openstreetmap.org. Beide zijn uit te zetten (Meer > Kaart en privacy).
-- Het ntfy-onderwerp staat bij ntfy.sh; kies een lang willekeurig onderwerp.
+- Weer ter plaatse komt van open-meteo.com; afstanden en adressen van api.pdok.nl. Het ntfy-onderwerp staat bij ntfy.sh; kies een lang willekeurig onderwerp.
 
 ## Niet getest
 Getest met een nagebouwde iPhone-weergave in Chromium, de echte feed, een nagebootste lichtkrant-API (rechtstreeks) en een nagebootste ntfy (afstandsbediening). **Niet** getest: een echte iPhone (Zet op beginscherm, systeemmeldingen, geluid), de echte lichtkrant (firmware alleen gecompileerd door GitHub), de afstandsbediening en widget-synchronisatie tegen het echte ntfy.sh, en de Cloudflare-worker.
