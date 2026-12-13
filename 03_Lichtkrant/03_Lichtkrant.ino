@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.6 (13 dec)"
+#define VERSIE "5.7 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3615,26 +3615,48 @@ void updZet(const char *t) {
   Serial.printf("Update: %s\n", t);
 }
 
-// Bouwnummer van de nieuwste versie op GitHub, of -1 als dat niet lukt.
-int haalBouwnummer() {
-  WiFiClientSecure veilig;
-  veilig.setInsecure();  // net als de feed en het weer; het bestand zelf wordt door de ESP32 gecontroleerd
-  veilig.setTimeout(15);
-  HTTPClient http;
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // github.com stuurt door naar de downloadserver
-  http.setTimeout(15000);
-  http.setUserAgent("lichtkrant");
-  int nr = -1;
-  if (http.begin(veilig, String(UPDATE_ADRES) + "bouw.txt")) {
+// Haalt een adres op en volgt omleidingen zelf, elke stap met een nieuwe verbinding (versie 5.7). GitHub stuurt eerst
+// door naar .../releases/download/... en dan naar een downloadserver op een ander adres; dat liep met de ingebouwde
+// omleiding niet goed ("kon niet bij GitHub"). Geeft de statuscode van het laatste adres (200 = goed), of een negatief
+// getal bij een verbindingsfout. eind = het laatste adres; body = de tekst (alleen bij 200, mag nullptr zijn).
+int haalGithub(String url, String &eind, String *body) {
+  for (int stap = 0; stap < 5; stap++) {
+    WiFiClientSecure veilig;
+    veilig.setInsecure();  // net als de feed en het weer; het bestand zelf wordt door de ESP32 gecontroleerd
+    veilig.setTimeout(15);
+    HTTPClient http;       // na de verbinding: wordt eerder opgeruimd
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    http.setTimeout(15000);
+    http.setUserAgent("lichtkrant");
+    const char *kop[] = {"Location"};
+    http.collectHeaders(kop, 1);
+    if (!http.begin(veilig, url)) return -100;
     int code = http.GET();
-    if (code == 200) {
-      String t = http.getString();
-      t.trim();
-      if (t.length() && t.length() < 8 && isdigit((unsigned char)t[0])) nr = t.toInt();
-    } else Serial.printf("Update: bouw.txt gaf %d\n", code);
+    feedHartslag = millis();
+    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+      String l = http.header("Location");
+      http.end();
+      if (!l.length() || !l.startsWith("https://")) return -101;
+      url = l;
+      continue;
+    }
+    if (code == 200 && body) *body = http.getString();
     http.end();
+    eind = url;
+    return code;
   }
-  return nr;
+  return -102;  // te veel omleidingen
+}
+
+// Bouwnummer van de nieuwste versie op GitHub, of -1 als dat niet lukt (updCode = wat er mis ging).
+int updCode = 0;
+int haalBouwnummer() {
+  String eind, t;
+  updCode = haalGithub(String(UPDATE_ADRES) + "bouw.txt", eind, &t);
+  if (updCode != 200) { Serial.printf("Update: bouw.txt gaf %d\n", updCode); return -1; }
+  t.trim();
+  if (!t.length() || t.length() >= 8 || !isdigit((unsigned char)t[0])) { updCode = -103; return -1; }
+  return t.toInt();
 }
 
 void updVoortgang(int nu, int totaal) {
@@ -3656,7 +3678,14 @@ void autoBijwerken() {
   updBezig = true;
   updVraag = false;
   int nr = haalBouwnummer();
-  if (nr < 0) { updZet("kon niet bij GitHub (later opnieuw)"); if (!vraag) updDag = -1; updBezig = false; return; }
+  if (nr < 0) {
+    char f[56];
+    snprintf(f, sizeof(f), "kon niet bij GitHub (fout %d)", updCode);
+    updZet(f);
+    if (!vraag) updDag = -1;
+    updBezig = false;
+    return;
+  }
   char t[48];
   if (nr <= BOUW) {
     snprintf(t, sizeof(t), "al de nieuwste (bouw %d)", BOUW);
@@ -3666,6 +3695,16 @@ void autoBijwerken() {
   }
   snprintf(t, sizeof(t), "bouw %d gevonden, bezig...", nr);
   updZet(t);
+  // Eerst het echte downloadadres opzoeken (de omleidingen), dan pas het scherm overnemen
+  String binAdres;
+  int bc = haalGithub(String(UPDATE_ADRES) + "lichtkrant.bin", binAdres, nullptr);
+  if (bc != 200) {
+    snprintf(t, sizeof(t), "download niet gevonden (fout %d)", bc);
+    updZet(t);
+    if (!vraag) updDag = -1;
+    updBezig = false;
+    return;
+  }
   // scherm en geluid overnemen: loop() stopt met tekenen zodra otaBezig aan staat
   otaBezig = true;
   vTaskDelay(pdMS_TO_TICKS(200));
@@ -3678,7 +3717,7 @@ void autoBijwerken() {
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
-  t_httpUpdate_return r = httpUpdate.update(veilig, String(UPDATE_ADRES) + "lichtkrant.bin");
+  t_httpUpdate_return r = httpUpdate.update(veilig, binAdres);
   feedHartslag = millis();
   if (r == HTTP_UPDATE_OK) {
     snprintf(t, sizeof(t), "bouw %d erop gezet, herstart", nr);
