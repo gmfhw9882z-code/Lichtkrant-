@@ -1672,7 +1672,7 @@ String urlVeld(const String &q, const char *naam) {
   return urlOntcijfer(sl.substring(a, e < 0 ? sl.length() : e));
 }
 // Haal een tekstveld uit een JSON-regel van ntfy ("key":"waarde"); waarden uit onze opdrachten bevatten geen escapes.
-String jsonTekst(const String &r, const char *sleutel) {
+String ntfyJsonTekst(const String &r, const char *sleutel) {
   String zoek = String("\"") + sleutel + "\":\"";
   int a = r.indexOf(zoek);
   if (a < 0) return "";
@@ -1717,9 +1717,9 @@ void pollAfstand() {
       String regel = body.substring(pos, e < 0 ? body.length() : e);
       pos = e < 0 ? body.length() : e + 1;
       if (regel.indexOf("\"event\":\"message\"") < 0) continue;
-      String id = jsonTekst(regel, "id");
+      String id = ntfyJsonTekst(regel, "id");
       if (id.length()) afstandVorigeId = id;
-      zetAfstandOpdracht(jsonTekst(regel, "message"));
+      zetAfstandOpdracht(ntfyJsonTekst(regel, "message"));
       n++;
     }
   }
