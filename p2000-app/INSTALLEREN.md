@@ -39,9 +39,16 @@ Een webapp op iOS kan niet op de achtergrond wakker worden. Voor een melding op 
 ## 6. iPhone-widget (ook te sturen vanuit Seinpost)
 Tab **Pocket**: kies diensten, stijl, plaatsen en opmaak. Tik op **Stuur naar widget**: Seinpost zet de instellingen op `<jouw-onderwerp>-wcfg` (ntfy). De widget leest ze zelf (hooguit eens per 10 minuten), bewaart ze op de telefoon en gebruikt ze bij elke verversing. Eenmalig: tik op **Kopieer widget-script** (of de lader) en plak het in Scriptable; het script bevat dan je onderwerp, deel het dus niet. Wie ouder script heeft, moet het één keer opnieuw plakken. Zie ook `../iphone-widget/INSTALLEREN.md`.
 
+## 7. Kaart, posten en snelste eenheid
+- **Gekoppelde meldingen**: berichten in dezelfde plaats binnen een uur worden één melding met alle tijden, als de straat gelijk is of als het een andere dienst is en een van de berichten geen straat noemt. Uit te zetten bij Meer.
+- **Kaart**: iconen per dienst (ambulance, brandweer, politie, Lifeliner), een cijfer bij gekoppelde meldingen. Tik op een pin voor details.
+- **Posten tonen**: ambulanceposten, brandweerkazernes en politiebureaus uit OpenStreetMap (Overpass), per gebied geladen terwijl je de kaart verschuift (zoom 11 of dichterbij) en 30 dagen bewaard. Zoek met "Ga naar een plaats" een ander deel van Nederland. De gegevens zijn van vrijwilligers en niet compleet.
+- **Snelste ambulance en tankautospuit**: vanaf de gekozen melding zoekt Seinpost de dichtstbijzijnde posten, vraagt de rijtijd aan OSRM (router.project-osrm.org, een openbare demo-server) en tekent de route. Totaal = rijtijd met spoed (standaard 25% sneller dan gewoon verkeer) plus uitruktijd (standaard ambulance 1 min, brandweer 5 min, instelbaar bij Meer). **Echte voertuigposities en gemeten uitruktijden zijn niet openbaar**, dus dit is een schatting vanaf de post.
+- **Capcodes en eenheden** (Meer): de capcodes die in de meldingen langskomen, met dienst, regio en laatst gezien. Een complete officiële lijst voor heel Nederland is niet openbaar.
+
 ## Privacy
 - Meldingen en instellingen blijven in `localStorage` op je toestel.
-- Plekken zoeken stuurt straat + plaats naar nominatim.openstreetmap.org; kaarttegels komen van tile.openstreetmap.org. Beide zijn uit te zetten (Meer > Kaart en privacy).
+- Plekken zoeken stuurt straat + plaats naar nominatim.openstreetmap.org, posten laden stuurt het zichtbare kaartgebied naar overpass-api.de (of overpass.kumi.systems) en een route stuurt de coördinaten van post en melding naar router.project-osrm.org; kaarttegels komen van tile.openstreetmap.org. Beide zijn uit te zetten (Meer > Kaart en privacy).
 - Het ntfy-onderwerp staat bij ntfy.sh; kies een lang willekeurig onderwerp.
 
 ## Niet getest

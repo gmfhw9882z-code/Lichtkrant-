@@ -5,7 +5,7 @@
 <title>Seinpost</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0c0f14">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="P2000-meldingen met filters en kaart, en de bediening van je lichtkrant, pocket en widget.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,19 +15,19 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-/* Seinpost: rustig, exact, ledscherm-warm. Neutrals getint naar de nachtblauwe meldkamer, één amber accent (de led),
-   signatuur: de stippenrand (pixelraster) onder de kop en in de ledvoorbeelden. */
+/* Seinpost: rustig, exact, ledscherm-warm. Neutrale grijzen op zuiver zwart, één amber accent (de led).
+   Opzet volgt de iOS-regels: grote titel, gegroepeerde lijsten, 44 punten raakvlak, vaste tab-balk. */
 :root{
-  --bg:#0c0f14;--vlak:#151a21;--vlak2:#1d232c;--vlak3:#262d38;--lijn:rgba(255,255,255,.09);--lijn2:rgba(255,255,255,.16);
-  --tekst:#e8edf3;--zacht:#a1acbb;--stil:#7f8a9a;
-  --accent:#ffb020;--accent-t:#1c1300;--rand:#6b7686;--goed:#4cc38a;--fout:#ff6a5c;--waarschuw:#ffb020;
+  --bg:#000;--vlak:#1c1c1e;--vlak2:#2c2c2e;--vlak3:#3a3a3c;--lijn:rgba(255,255,255,.12);--lijn2:rgba(255,255,255,.22);--glas:rgba(28,28,30,.82);
+  --tekst:#fff;--zacht:#aeaeb2;--stil:#98989e;
+  --accent:#ffb020;--accent-t:#1c1300;--rand:#8e8e93;--goed:#4cc38a;--fout:#ff6a5c;--waarschuw:#ffb020;
   --ambu:#ffc800;--brw:#ff4632;--pol:#4696ff;--mmt:#ff7d00;--meld:#00c8c8;
-  --r1:10px;--r2:14px;--r3:20px;--ease:cubic-bezier(.2,.8,.2,1);--tab:60px;
-  --schaduw:0 8px 28px rgba(0,0,0,.45);
+  --r1:10px;--r2:14px;--r3:18px;--ease:cubic-bezier(.2,.8,.2,1);--tab:60px;
+  --schaduw:0 8px 28px rgba(0,0,0,.6);
 }
 @media (prefers-color-scheme:light){:root{
-  --bg:#eaeef3;--vlak:#fff;--vlak2:#f1f4f8;--vlak3:#e3e8ee;--lijn:rgba(12,24,40,.1);--lijn2:rgba(12,24,40,.2);
-  --tekst:#121923;--zacht:#475264;--stil:#5d6878;--accent:#935700;--accent-t:#fff;--rand:#6f7a8b;--goed:#13794f;--fout:#c0392b;--waarschuw:#7a4d00;
+  --bg:#f2f2f7;--vlak:#fff;--vlak2:#f2f2f7;--vlak3:#e5e5ea;--lijn:rgba(60,60,67,.16);--lijn2:rgba(60,60,67,.3);--glas:rgba(249,249,249,.86);
+  --tekst:#000;--zacht:#48484c;--stil:#66666b;--accent:#935700;--accent-t:#fff;--rand:#7c7c80;--goed:#13794f;--fout:#c0392b;--waarschuw:#7a4d00;
   --ambu:#a97c00;--pol:#1a62d6;--meld:#007f86;--mmt:#c25a00;--brw:#d12a15;--schaduw:0 8px 28px rgba(20,30,50,.18)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tekst);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overscroll-behavior:none;-webkit-text-size-adjust:100%}
@@ -39,20 +39,17 @@ button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulati
 a.skip{position:absolute;left:8px;top:-60px;background:var(--accent);color:var(--accent-t);padding:10px 14px;border-radius:var(--r1);z-index:99;font-weight:600}
 a.skip:focus{top:8px}
 
-header.kop{padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;
-  background:linear-gradient(var(--bg),var(--bg)) padding-box;position:relative}
-header.kop::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:5px;opacity:.55;
-  background:radial-gradient(circle,var(--lijn2) 1.1px,transparent 1.6px) 0 0/6px 6px repeat-x}
-header.kop h1{font-size:24px;line-height:1.15;margin:0;font-weight:600;flex:1;letter-spacing:0}
-.status{font-size:13px;color:var(--zacht);display:flex;align-items:center;gap:7px;max-width:55%;text-align:right}
-.punt{width:9px;height:9px;border-radius:50%;background:var(--stil);flex:none}.punt.ok{background:var(--goed)}.punt.slecht{background:var(--fout)}.punt.oud{background:var(--waarschuw)}
-main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 28px;scroll-padding-top:12px}
+header.kop{padding:calc(env(safe-area-inset-top) + 10px) 20px 4px;background:var(--bg)}
+header.kop h1{font-size:34px;line-height:1.12;margin:0;font-weight:700}
+.status{font-size:13px;color:var(--zacht);display:flex;align-items:center;gap:6px;margin-top:2px;min-height:20px}
+.punt{width:8px;height:8px;border-radius:50%;background:var(--stil);flex:none}.punt.ok{background:var(--goed)}.punt.slecht{background:var(--fout)}.punt.oud{background:var(--waarschuw)}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 28px;scroll-padding-top:12px}
 .sectie{display:none}.sectie.aan{display:block;animation:in .22s var(--ease)}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (min-width:760px){main{padding:20px calc(50% - 360px) 32px}header.kop{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)}header.kop::after{left:calc(50% - 360px);right:calc(50% - 360px)}}
+@media (min-width:760px){main{padding:12px calc(50% - 360px) 32px}header.kop{padding-left:calc(50% - 340px);padding-right:calc(50% - 340px)}}
 
-nav.tabs{display:flex;background:var(--vlak);border-top:1px solid var(--lijn);padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
+nav.tabs{display:flex;background:var(--glas);-webkit-backdrop-filter:saturate(1.5) blur(20px);backdrop-filter:saturate(1.5) blur(20px);border-top:1px solid var(--lijn);padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--stil);min-height:52px;position:relative;border-radius:var(--r1);transition:color .15s}
 nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button[aria-current=page]{color:var(--accent)}
@@ -75,18 +72,20 @@ input[type=color]{width:44px;min-width:44px;height:44px;padding:3px;border-radiu
 .knop.gevaar{color:var(--fout)}.knop.klein{min-height:40px;padding:6px 12px;font-size:15px}
 .knop svg,.chip svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .knop.vol{width:100%}
-.dag{font-size:13px;color:var(--stil);margin:18px 4px 8px;font-weight:500}
-.kaart{display:flex;gap:12px;background:var(--vlak);border-radius:var(--r2);padding:12px;margin-bottom:8px;border:1px solid transparent;width:100%;text-align:left;min-height:68px;transition:background .15s}
-.kaart:active{background:var(--vlak2)}.kaart.nieuw{border-color:var(--accent)}
+.dag{font-size:13px;color:var(--stil);margin:20px 16px 6px;font-weight:600}
+.groep{background:var(--vlak);border-radius:var(--r2);overflow:hidden;margin-bottom:4px}
+.kaart{display:flex;gap:12px;background:var(--vlak);border-radius:0;padding:12px 14px;margin:0;border:0;border-top:1px solid var(--lijn);width:100%;text-align:left;min-height:68px;transition:background .15s;position:relative}
+.groep>.kaart:first-child{border-top:0}
+.kaart:active{background:var(--vlak2)}.kaart.nieuw::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
 .badge{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:14px;color:#10131a;line-height:1.05;text-align:center}
 .d-ambu{background:var(--ambu)}.d-brw{background:var(--brw);color:#fff}.d-pol{background:var(--pol);color:#fff}.d-mmt{background:var(--mmt);color:#10131a}.d-meld{background:var(--meld);color:#04181a}
 .kb{flex:1;min-width:0}
-.k1{display:flex;gap:8px;align-items:baseline}.k1 b{font-size:17px;font-weight:600}.k1 .tijd{margin-left:auto;font:14px ui-monospace,Menlo,monospace;color:var(--zacht);font-variant-numeric:tabular-nums}
+.k1{display:flex;gap:8px;align-items:baseline}.k1 b{font-size:17px;font-weight:600}.k1 .tijd{margin-left:auto;font-size:15px;color:var(--zacht);font-variant-numeric:tabular-nums}
 .k2{color:var(--zacht);font-size:15px;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--vlak3);color:var(--tekst);margin-right:4px}
 .tag.spoed{background:var(--fout);color:#fff}
 .leeg{text-align:center;color:var(--zacht);padding:44px 16px}
-.blok{background:var(--vlak);border-radius:var(--r3);padding:16px;margin:0 0 12px}
+.blok{background:var(--vlak);border-radius:var(--r2);padding:16px;margin:0 0 14px}
 .blok>h2{margin:0 0 4px;font-size:18px;font-weight:600}
 .blok h3{margin:18px 0 8px;font-size:14px;font-weight:600;color:var(--zacht)}
 .blok p,.uitleg{margin:6px 0;color:var(--zacht);font-size:15px}
@@ -115,7 +114,7 @@ pre.code{background:var(--vlak2);border:1px solid var(--lijn);border-radius:var(
 .verbinding{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--zacht);margin:10px 2px 0}
 .nuop{display:flex;align-items:center;gap:12px;background:var(--vlak2);border-radius:var(--r1);padding:10px 12px;margin-top:10px}
 .nuop[hidden]{display:none}.nuop .l{flex:1;min-width:0}.nuop small{color:var(--stil);display:block;font-size:13px}.nuop b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.segm{display:flex;background:var(--vlak);border-radius:var(--r2);padding:4px;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;position:sticky;top:-14px;z-index:5}
+.segm{display:flex;background:var(--vlak);border-radius:var(--r2);padding:3px;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;position:sticky;top:-8px;z-index:5}
 .segm::-webkit-scrollbar{display:none}
 .segm button{flex:1 0 auto;min-height:40px;padding:6px 14px;border-radius:var(--r1);color:var(--zacht);font-weight:500;font-size:15px;white-space:nowrap;transition:background .15s,color .15s}
 .segm button[aria-selected=true]{background:var(--vlak3);color:var(--tekst);box-shadow:inset 0 0 0 1px var(--lijn2)}
@@ -154,7 +153,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeri
 table.tab th,table.tab td{padding:7px 4px;text-align:right;border-top:1px solid var(--lijn)}
 table.tab th:first-child,table.tab td:first-child{text-align:left}table.tab th{font-weight:500;color:var(--stil);font-size:13px;border-top:0}
 .logrij{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--lijn);font-size:15px}
-.logrij:first-child{border-top:0}.logrij time{font:14px ui-monospace,Menlo,monospace;color:var(--zacht);flex:none;font-variant-numeric:tabular-nums}
+.logrij:first-child{border-top:0}.logrij time{font-size:15px;color:var(--zacht);flex:none;font-variant-numeric:tabular-nums}
 .logrij .p{flex:none;font-weight:700;min-width:26px}
 .logrij span.t{flex:1;min-width:0}
 .statrij{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -163,20 +162,35 @@ table.tab th:first-child,table.tab td:first-child{text-align:left}table.tab th{f
 /* lades: sheet, kaart, banner */
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
 .sheet-bg.aan{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92dvh;background:var(--bg);border-radius:var(--r3) var(--r3) 0 0;z-index:21;transform:translateY(102%);transition:transform .28s var(--ease);display:flex;flex-direction:column;box-shadow:var(--schaduw);max-width:760px;margin:0 auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92dvh;background:var(--bg);border:1px solid var(--lijn);border-bottom:0;border-radius:var(--r3) var(--r3) 0 0;z-index:21;transform:translateY(102%);transition:transform .28s var(--ease);display:flex;flex-direction:column;box-shadow:var(--schaduw);max-width:760px;margin:0 auto}
 .sheet.aan{transform:none}
 .sheet .greep{width:40px;height:5px;border-radius:3px;background:var(--lijn2);margin:8px auto 0}
 .sheet .kop2{display:flex;align-items:center;padding:8px 16px;gap:10px}.sheet .kop2 h2{flex:1;margin:0;font-size:19px;font-weight:600}
 .sheet .inhoud{overflow-y:auto;padding:0 14px calc(env(safe-area-inset-bottom) + 20px)}
-.kaartbak{position:relative;height:calc(100dvh - 250px);min-height:300px;border-radius:var(--r2);overflow:hidden;background:#cfd8dc;touch-action:none;user-select:none}
-.kaartbak.klein{height:190px;min-height:0}
+.kaartbak{position:relative;height:min(58dvh,560px);min-height:300px;border-radius:var(--r2);overflow:hidden;background:#cfd8dc;touch-action:none;user-select:none}
+.kaartbak:focus-visible{outline-offset:-3px}
+.kaartbak.klein{height:190px;min-height:0;margin:10px 0 0}
 .kaartbak .tegels{position:absolute;left:0;top:0;will-change:transform}
 .kaartbak img.t{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}
-.mark{position:absolute;width:26px;height:26px;margin:-26px 0 0 -13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-.mark.sel{outline:3px solid #fff;z-index:3}
-.kzoom{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:5}
-.kzoom button{width:44px;height:44px;border-radius:var(--r1);background:var(--vlak);font-size:24px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.attr{position:absolute;right:4px;bottom:2px;font-size:11px;background:rgba(255,255,255,.8);color:#222;padding:0 4px;border-radius:4px;z-index:5}
+.mlaag{position:absolute;inset:0;pointer-events:none}
+.mlaag .mark{pointer-events:auto}
+.route{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.route path{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke}
+.mark{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:var(--k);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.55);display:grid;place-items:center;color:#10131a;padding:0;transition:transform .15s var(--ease)}
+.mark::before{content:"";position:absolute;inset:-6px;border-radius:50%}
+.mark svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mark.post{border-radius:9px;width:28px;height:28px;margin:-14px 0 0 -14px;border-width:2px}
+.mark.post::before{border-radius:9px}
+.mark.klein svg{width:16px;height:16px}
+.mark.sel{transform:scale(1.2);box-shadow:0 0 0 4px rgba(0,0,0,.45),0 1px 5px rgba(0,0,0,.55)}
+.mark .stapel{position:absolute;right:-7px;top:-7px;min-width:20px;height:20px;border-radius:10px;background:#000;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;border:1.5px solid #fff;padding:0 4px}
+.leglijst{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 4px 0;font-size:13px;color:var(--zacht)}
+.leg{display:inline-flex;align-items:center;gap:6px}
+.leg i.mark{position:static;margin:0;width:24px;height:24px;border-width:2px}.leg i.mark.post{width:22px;height:22px;margin:0}.leg i.mark::before{display:none}.leg i.mark svg{width:14px;height:14px}
+.kzoom{position:absolute;right:10px;top:10px;display:grid;gap:1px;z-index:5;border-radius:var(--r1);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.kzoom button{width:44px;height:44px;background:var(--glas);-webkit-backdrop-filter:saturate(1.5) blur(16px);backdrop-filter:saturate(1.5) blur(16px);font-size:24px}
+.attr{position:absolute;left:4px;bottom:2px;font-size:11px;background:rgba(255,255,255,.85);color:#222;padding:0 4px;border-radius:4px;z-index:5}
+.attr a{color:#0b4f9c}
 .banner{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:30;background:#8f2c22;color:#fff;border-radius:var(--r2);padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:var(--schaduw);transform:translateY(-150%);transition:transform .3s var(--ease);max-width:560px;margin:0 auto}
 .banner.aan{transform:none}.banner.ok{background:#1b6d4c}.banner.slecht{background:#8f2c22}.banner b{display:block;font-weight:600}.banner span{font-size:14px;opacity:.95}
 .nepo{font-size:13px;color:var(--stil);text-align:center;margin:18px 0}
@@ -185,6 +199,31 @@ table.tab th:first-child,table.tab td:first-child{text-align:left}table.tab th{f
 ol.stappen{counter-reset:s;padding:0;margin:0;list-style:none}
 a{color:var(--accent)}
 [hidden]{display:none!important}
+
+/* leesbare badges: donkere tekst op de heldere dienstkleuren van het donkere thema */
+.d-brw,.d-pol{color:#10131a}
+@media (prefers-color-scheme:light){.d-brw,.d-pol{color:#fff}}
+.knop.gevaar{background:var(--vlak2)}
+/* gekoppelde meldingen, verloop, route */
+.k3{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tp{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--zacht);background:var(--vlak2);border-radius:99px;padding:2px 10px 2px 8px}
+.tp i{width:8px;height:8px;border-radius:50%;flex:none}
+.k4{font-size:13px;color:var(--accent);font-weight:600;margin-top:4px}
+.badge.klein{width:34px;height:34px;border-radius:9px;font-size:11px}
+.dkop{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.dkop b{font-size:20px;font-weight:600}
+.zacht{color:var(--zacht);font-size:14px}
+.kopje{font-size:13px;font-weight:600;color:var(--stil);margin:20px 16px 6px}
+ol.verloop{list-style:none;padding:0;margin:0 0 4px;background:var(--vlak);border-radius:var(--r2);overflow:hidden}
+.vl{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--lijn);align-items:flex-start}.vl:first-child{border-top:0}
+.vl time{font-variant-numeric:tabular-nums;color:var(--zacht);width:46px;flex:none;padding-top:7px;font-size:15px}
+.vl .l{flex:1;min-width:0}.vl .l b{display:block;font-size:15px;font-weight:600}.vl .l span{display:block;font-size:15px;overflow-wrap:anywhere}.vl small{color:var(--stil);font-size:13px}
+.waarsch{font-size:14px;color:var(--waarschuw)}
+.route-uit{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px 0 4px;border-top:1px solid var(--lijn)}
+.route-uit .groot{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+ol.rest{list-style:none;padding:0;margin:8px 0 0}ol.rest li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--lijn);font-size:15px;color:var(--zacht)}ol.rest li b{color:var(--tekst);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ecap .r{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.ecap .r small{font-weight:400}
+.ecap{padding-left:14px;padding-right:14px}
+#sheet-in .groep .rij{border-top:1px solid var(--lijn)}#sheet-in .groep .rij:first-child{border-top:0}
 /* ledraster over de voorbeelden: elke led een eigen punt */
 .ledkast{position:relative}
 .ledkast::after{content:"";position:absolute;inset:8px;pointer-events:none;border-radius:6px;background-image:linear-gradient(90deg,rgba(0,0,0,.6) 1px,transparent 1px),linear-gradient(0deg,rgba(0,0,0,.6) 1px,transparent 1px);background-size:calc(100% / 128) calc(100% / 64)}
@@ -206,8 +245,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 @media (min-width:760px){nav.tabs{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)}.held .ledkast{max-width:520px;margin:0 auto}}
 
 </style>
-</head>
-<body>
+</head><body>
 <a class="skip" href="#main">Naar de inhoud</a>
 <header class="kop"><h1 id="titel">Meldingen</h1><div class="status" role="status"><span class="punt" id="punt"></span><span id="statustekst">laden…</span></div></header>
 <main id="main" tabindex="-1">
@@ -220,8 +258,12 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 </section>
 
 <section class="sectie" id="s-kaart">
+  <form class="zoek" id="kaartzoekform" role="search"><input type="search" id="kaartzoek" placeholder="Ga naar een plaats" aria-label="Ga naar een plaats" autocomplete="off"><button class="knop" type="submit">Zoek</button></form>
+  <div class="balk" id="kaartlagen"></div>
   <div class="kaartbak" id="grootkaart"></div>
-  <p class="nepo" id="kaartinfo"></p>
+  <div class="leglijst" id="kaartlegenda"></div>
+  <p class="nepo" id="kaartinfo" role="status"></p>
+  <div id="kaartpaneel"></div>
 </section>
 
 <section class="sectie" id="s-lk"><div id="lk-root"></div></section>
@@ -243,6 +285,10 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
     <input type="text" id="m-ntfy" placeholder="lichtkrant-xxxxxx" autocapitalize="off" autocorrect="off">
   </div>
   <div class="blok">
+    <h2>Gekoppelde meldingen</h2>
+    <div class="rij"><div class="l">Berichten van één gebeurtenis samenvoegen<small>zelfde plaats binnen een uur, met alle tijden bij elkaar</small></div><input type="checkbox" class="schak" id="m-koppel" aria-label="Berichten van één gebeurtenis samenvoegen"></div>
+  </div>
+  <div class="blok">
     <h2>Filters</h2>
     <p>Maak eigen filters: plaatsen, regio's, diensten, prioriteit en capcodes. Elk filter staat als knop boven de meldingenlijst.</p>
     <div id="m-profielen"></div>
@@ -262,11 +308,27 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
     <div class="rij"><div class="l">Zoek straten op bij OpenStreetMap<small>straat en plaats gaan naar nominatim.openstreetmap.org</small></div><input type="checkbox" class="schak" id="m-geo" aria-label="Straten opzoeken bij OpenStreetMap"></div>
   </div>
   <div class="blok">
+    <h2>Snelste eenheid</h2>
+    <p>Seinpost rekent vanaf de dichtstbijzijnde posten uit OpenStreetMap. Waar voertuigen werkelijk rijden is niet openbaar, dus de tijd is een schatting: rijtijd met spoed plus de uitruktijd hieronder. Dit zijn aannames, geen gemeten waarden.</p>
+    <label class="veld" for="m-u-ambu">Uitruktijd ambulance in minuten</label>
+    <input type="number" id="m-u-ambu" min="0" max="15" step="0.5" inputmode="decimal">
+    <label class="veld" for="m-u-brw">Uitruktijd brandweer in minuten</label>
+    <input type="number" id="m-u-brw" min="0" max="15" step="0.5" inputmode="decimal">
+    <p>Brandweer met beroepspersoneel is meestal ongeveer 1 minuut, vrijwilligers ongeveer 5.</p>
+    <label class="veld" for="m-spoed">Sneller dan gewoon verkeer in procenten</label>
+    <input type="number" id="m-spoed" min="0" max="50" step="5" inputmode="numeric">
+  </div>
+  <div class="blok">
+    <h2>Capcodes en eenheden</h2>
+    <p>Een volledige officiële lijst met capcodes en eenheden voor heel Nederland is niet openbaar. Seinpost verzamelt de capcodes uit de meldingen die langskomen, met dienst, regio en laatste keer gezien.</p>
+    <button class="knop vol" id="m-eenh">Bekijk capcodes</button>
+  </div>
+  <div class="blok">
     <h2>Gegevens</h2>
     <div class="vak2"><button class="knop" id="m-export">Instellingen kopiëren</button><button class="knop" id="m-import">Instellingen plakken</button></div>
     <button class="knop gevaar" id="m-wis" style="margin-top:8px">Geschiedenis wissen</button>
   </div>
-  <p class="nepo">Seinpost · eigen webapp voor P2000-meldingen en je lichtkrant<br>Meldingen komen uit de openbare P2000-monitor van Brandweer Berkel-Enschot. Niet voor levensreddend gebruik: controleer altijd je officiële alarmering.</p>
+  <p class="nepo">Seinpost is een eigen webapp voor P2000-meldingen en je lichtkrant. De meldingen komen uit de openbare P2000-monitor van Brandweer Berkel-Enschot. Niet bedoeld voor levensreddend gebruik.</p>
 </section>
 </main>
 
@@ -317,7 +379,7 @@ const STANDAARD_PROFIELEN = [
   { id: "nl", naam: "Heel Nederland", diensten: [], prio: [], plaatsen: [], ruim: [], regios: [], caps: [], zoek: "", uitsluit: "" },
 ];
 let inst = Object.assign({
-  proxy: "", actief: "omgeving", melden: true, meldPrio: "A1", meldFilter: true, ntfy: "", kaartAmbu: false, geo: true,
+  proxy: "", actief: "omgeving", melden: true, meldPrio: "A1", meldFilter: true, ntfy: "", kaartAmbu: false, geo: true, koppel: true, uitruk: { ambu: 1, brw: 5, pol: 1 }, spoed: 0.75,
   lkAdres: "", lkTopic: "", lkKleur: "#ffaa3c", lkDeuntje: "", lkDuur: 30,
   w: { diensten: [], nr: 1, stijl: "", plaatsen: "", oud: false, a1: false },
   p: { prio: "A1", stil1: "23:00", stil2: "07:00", a0: true },
@@ -462,7 +524,7 @@ function statusZet() {
   if (bronInfo.fout) { p.className = "punt slecht"; t.textContent = "geen bron bereikbaar"; return; }
   const oud = bronInfo.leeftijdMs > 12 * 60000;
   p.className = "punt " + (bronInfo.naam === "kopie via GitHub" ? "oud" : "ok");
-  t.textContent = bronInfo.naam === "kopie via GitHub" ? "kopie " + (bronInfo.leeftijdMs ? Math.round(bronInfo.leeftijdMs / 60000) + " min oud" : "") + (oud ? " (verouderd)" : "") : "live · " + bronInfo.naam;
+  t.textContent = bronInfo.naam === "kopie via GitHub" ? "kopie " + (bronInfo.leeftijdMs ? Math.round(bronInfo.leeftijdMs / 60000) + " min oud" : "") + (oud ? " (verouderd)" : "") : "live via " + bronInfo.naam;
 }
 
 /* ------------------------------------------------------------ melden */
@@ -482,8 +544,8 @@ function piep(sterk) {
 let bannerT = 0;
 function banner(m, tekst2) {
   const b = $("#banner");
-  $("#banner-b").className = "badge d-" + m.dienst; $("#banner-b").textContent = m.prio || DIENSTEN[m.dienst][0];
-  $("#banner-t").textContent = (m.prio ? m.prio + " · " : "") + (m.plaats || DIENSTEN[m.dienst][1]);
+  $("#banner-b").hidden = false; $("#banner-b").className = "badge d-" + m.dienst; $("#banner-b").textContent = m.prio || DIENSTEN[m.dienst][0];
+  $("#banner-t").textContent = (m.prio ? m.prio + " " : "") + (m.plaats || DIENSTEN[m.dienst][1]);
   $("#banner-s").textContent = tekst2 || omschrijving(m);
   b.className = "banner aan"; clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = "banner"), 9000);
   b.onclick = () => { b.className = "banner"; toonDetail(m.id); };
@@ -511,7 +573,7 @@ async function systeemMelding(m, titel, tekst) {
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     const o = { body: tekst || omschrijving(m), tag: m.id, icon: "icon-192.png", renotify: true, data: { id: m.id } };
-    const ti = titel || (m.prio ? m.prio + " · " : "") + (m.plaats || DIENSTEN[m.dienst][1]);
+    const ti = titel || (m.prio ? m.prio + " " : "") + (m.plaats || DIENSTEN[m.dienst][1]);
     if (reg) reg.showNotification(ti, o); else new Notification(ti, o);
   } catch (e) { /* niet beschikbaar */ }
 }
@@ -547,29 +609,6 @@ function gefilterd() {
   const p = actiefProfiel();
   return historie.filter((m) => past(m, p) && (!dienstFilter || m.dienst === dienstFilter) && (!zoekterm || norm(m.tekst).includes(norm(zoekterm))));
 }
-function teken() {
-  $("#profielbalk").innerHTML = profielen.map((p) => `<button class="chip ${p.id === inst.actief ? "aan" : ""}" data-p="${esc(p.id)}">${esc(p.naam)}</button>`).join("");
-  $("#dienstbalk").innerHTML = [["", "Alles"], ...Object.entries(DIENSTEN).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button class="chip ${dienstFilter === k ? "aan" : ""}" data-d="${k}">${n}</button>`).join("");
-  const l = gefilterd(), el = $("#lijst");
-  if (!l.length) {
-    el.innerHTML = `<div class="leeg">${historie.length ? "Geen meldingen in dit filter." : bronInfo.fout ? "Geen verbinding met een bron.<br><small>" + esc(bronInfo.fout) + "</small>" : "Meldingen laden…"}</div>`;
-  } else {
-    let dag = "", h = "";
-    for (const m of l.slice(0, 150)) {
-      const dn = dagNaam(m.wanneer);
-      if (dn !== dag) { dag = dn; h += `<div class="dag">${esc(dn)}</div>`; }
-      const nieuw = !gezien.has(m.id) && Date.now() - m.wanneer < 3600000;
-      h += `<button class="kaart ${nieuw ? "nieuw" : ""}" data-id="${m.id}"><div class="badge d-${m.dienst}">${m.prio || DIENSTEN[m.dienst][0]}</div><div class="kb">
-        <div class="k1"><b>${esc(m.plaats || DIENSTEN[m.dienst][1])}</b>${m.crit ? '<span class="tag spoed">A0</span>' : ""}${m.grip ? '<span class="tag spoed">GRIP</span>' : ""}${m.vws ? '<span class="tag">VWS</span>' : ""}<span class="tijd">${fmtTijd(m.wanneer)}</span></div>
-        <div class="k2">${esc(omschrijving(m))}</div></div></button>`;
-    }
-    el.innerHTML = h;
-  }
-  const nieuwN = l.filter((m) => !gezien.has(m.id) && Date.now() - m.wanneer < 3600000).length;
-  const tl = $("#teller"); tl.hidden = !nieuwN; tl.textContent = nieuwN;
-  if (typeof lkLed === "function") lkLed(); if (actief === "app") rondTeken();
-}
-
 /* ------------------------------------------------------------ details */
 function sheet(titel, html, na) {
   $("#sheet-titel").textContent = titel; $("#sheet-in").innerHTML = html;
@@ -582,127 +621,9 @@ let vorigeFocus = null;
 function sluit() { $("#bg").classList.remove("aan"); $("#sheet").classList.remove("aan"); $("#sheet").inert = true; $("#sheet").setAttribute("aria-hidden", "true"); $("#main").inert = false; $("#tabs").inert = false; if (vorigeFocus && document.contains(vorigeFocus)) vorigeFocus.focus(); if (miniKaart) { miniKaart.stop(); miniKaart = null; } }
 let miniKaart = null;
 function regioNaam(m) { return m.regio ? (REGIO_KORT[m.regio] || "regio " + m.regio) : ""; }
-function toonDetail(id) {
-  const m = historie.find((x) => x.id === id); if (!m) return;
-  gezien.add(m.id); LS.set("gezien", [...gezien].slice(-600)); teken();
-  const kaartMag = m.dienst !== "meld" && (m.dienst !== "ambu" || inst.kaartAmbu) && inst.geo;
-  const adres = [m.straat && titelCase(m.straat), m.plaats].filter(Boolean).join(", ");
-  const rij = (k, v) => v ? `<div class="rij"><div class="l"><small>${k}</small>${v}</div></div>` : "";
-  const html = `<div style="display:flex;gap:12px;align-items:center;margin:4px 0 10px"><div class="badge d-${m.dienst}">${m.prio || DIENSTEN[m.dienst][0]}</div>
-    <div><b style="font-size:18px">${esc(m.plaats || DIENSTEN[m.dienst][1])}</b><div style="color:var(--zacht);font-size:14px">${fmtTijd(m.wanneer)} · ${leeftijd(m.wanneer)}</div></div></div>
-    ${m.crit ? '<span class="tag spoed">A0 spoed</span>' : ""}${m.grip ? '<span class="tag spoed">GRIP</span>' : ""}${m.ll ? '<span class="tag">Lifeliner</span>' : ""}${m.vws ? '<span class="tag">VWS</span>' : ""}
-    <div class="blok" style="margin-top:10px"><div style="font-size:16px">${esc(m.tekst)}</div></div>
-    ${kaartMag ? '<div class="kaartbak klein" id="mini"></div><p class="nepo" id="miniinfo" style="margin:6px 0 10px">Plek zoeken…</p>' : m.dienst === "ambu" || m.dienst === "meld" ? '<p class="nepo">Geen kaart bij ambulance of overige meldingen (privacy). Aan te zetten bij Meer.</p>' : ""}
-    <div class="blok">${rij("Dienst", DIENSTEN[m.dienst][1])}${rij("Prioriteit", m.prio)}${rij("Plaats", esc(m.plaats))}${rij("Straat (afgeleid)", esc(m.straat ? titelCase(m.straat) : ""))}${rij("Regio", esc(regioNaam(m)))}
-      ${rij("Capcodes", m.caps.length ? m.caps.map((c) => `<span class="tag">${c}</span>`).join("") : "")}${rij("Tijdstip", new Date(m.wanneer).toLocaleString("nl-NL"))}</div>
-    <div class="vak2">
-      ${adres ? `<a class="knop" style="text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://maps.apple.com/?q=${encodeURIComponent(adres)}">Open in Kaarten</a>` : ""}
-      <button class="knop" id="d-deel">Delen</button>
-      <button class="knop" id="d-kopie">Kopiëren</button>
-      <button class="knop" id="d-lk">Naar lichtkrant</button>
-      ${m.plaats ? `<button class="knop" id="d-filter">Filter op ${esc(m.plaats)}</button>` : ""}
-    </div>`;
-  sheet("Melding", html, () => {
-    if (kaartMag) plaatsOp(m).then((p) => { if (!$("#mini")) return; if (!p) { $("#mini").remove(); $("#miniinfo").textContent = "Plek niet gevonden."; return; }
-      miniKaart = new Kaart($("#mini"), { lat: p.lat, lon: p.lon, zoom: p.grof ? 14 : 16, markers: [{ lat: p.lat, lon: p.lon, kleur: kleurCss(m.dienst) }], zoomknoppen: false });
-      $("#miniinfo").textContent = p.grof ? "Ongeveer: alleen de plaats is gevonden." : "Straat (niet het huisnummer) via OpenStreetMap."; });
-    $("#d-deel").onclick = () => { const t = `${m.prio} ${m.plaats} ${fmtTijd(m.wanneer)}\n${m.tekst}`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : kopieer(t, "Gekopieerd"); };
-    $("#d-kopie").onclick = () => kopieer(m.tekst, "Gekopieerd");
-    $("#d-lk").onclick = () => { sluit(); zetTab("lk"); $("#lk-tekst").value = ((m.prio ? m.prio + " " : "") + (m.plaats || "") + " " + omschrijving(m)).trim().slice(0, 120); };
-    const f = $("#d-filter"); if (f) f.onclick = () => { const p = nieuwProfiel(m.plaats); sluit(); inst.actief = p.id; bewaar(); teken(); };
-  });
-}
-async function kopieer(t, melding) {
-  try { await navigator.clipboard.writeText(t); toast(melding || "Gekopieerd"); }
-  catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); toast(melding || "Gekopieerd"); } catch (e2) { toast("Kopiëren lukt niet"); } a.remove(); }
-}
 let toastT = 0;
-function toast(t, slecht) { const b = $("#banner"); $("#banner-b").className = "badge d-meld"; $("#banner-b").textContent = slecht ? "!" : "OK"; $("#banner-t").textContent = t; $("#banner-s").textContent = ""; b.onclick = null; b.className = "banner aan " + (slecht ? "slecht" : "ok"); clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = "banner"), 2600); }
+function toast(t, slecht) { const b = $("#banner"); $("#banner-b").hidden = true; $("#banner-t").textContent = t; $("#banner-s").textContent = ""; b.onclick = null; b.className = "banner aan " + (slecht ? "slecht" : "ok"); clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = "banner"), 2600); }
 const kleurCss = (d) => "rgb(" + DIENSTKLEUR[d].join(",") + ")";
-
-/* ------------------------------------------------------------ kaart (eigen, op OpenStreetMap-tegels) */
-const geoCache = LS.get("geo", {});
-let geoWachtrij = Promise.resolve();
-function plaatsOp(m) {
-  const sleutel = norm((m.straat || "") + "|" + (m.plaats || ""));
-  if (sleutel in geoCache) return Promise.resolve(geoCache[sleutel]);
-  geoWachtrij = geoWachtrij.then(async () => {
-    if (sleutel in geoCache) return;
-    const vragen = [];
-    if (m.straat && m.plaats) vragen.push([m.straat.toLowerCase() + ", " + m.plaats, false]);
-    if (m.plaats) vragen.push([m.plaats, true]);
-    let res = null;
-    for (const [q, grof] of vragen) {
-      try {
-        const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q=" + encodeURIComponent(q + ", Nederland"), { headers: { "Accept-Language": "nl" } });
-        const j = await r.json(); await wacht(1100);
-        if (j && j[0]) { res = { lat: +j[0].lat, lon: +j[0].lon, grof }; break; }
-      } catch (e) { await wacht(1100); }
-    }
-    geoCache[sleutel] = res; LS.set("geo", geoCache);
-  });
-  return geoWachtrij.then(() => geoCache[sleutel] || null);
-}
-const tegelXY = (lat, lon, z) => { const n = 2 ** z, r = (lat * Math.PI) / 180; return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n }; };
-class Kaart {
-  constructor(el, o) {
-    this.el = el; this.z = o.zoom || 12; this.markers = []; this.alive = true; this.klik = o.klik;
-    const c = tegelXY(o.lat, o.lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.tegels = {};
-    el.innerHTML = '<div class="tegels"></div><div class="attr">© OpenStreetMap</div>' + (o.zoomknoppen === false ? "" : '<div class="kzoom"><button data-z="1" aria-label="Inzoomen">+</button><button data-z="-1" aria-label="Uitzoomen">−</button></div>');
-    this.laag = $(".tegels", el); this.mlaag = document.createElement("div"); this.mlaag.style.cssText = "position:absolute;left:0;top:0;pointer-events:none"; el.appendChild(this.mlaag);
-    this.setMarkers(o.markers || []);
-    const ptrs = new Map(); let start = null;
-    el.addEventListener("pointerdown", (e) => { if (e.target.closest(".kzoom,.mark")) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, e); start = { cx: this.cx, cy: this.cy, x: e.clientX, y: e.clientY, d: 0 }; });
-    el.addEventListener("pointermove", (e) => {
-      if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (this.pd && Math.abs(Math.log2(d / this.pd)) > 0.35) { this.zoom(d > this.pd ? 1 : -1); this.pd = d; } if (!this.pd) this.pd = d; return; }
-      this.cx = start.cx - (e.clientX - start.x); this.cy = start.cy - (e.clientY - start.y); this.render();
-    });
-    const eind = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) this.pd = 0; };
-    el.addEventListener("pointerup", eind); el.addEventListener("pointercancel", eind);
-    el.addEventListener("wheel", (e) => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-    el.addEventListener("click", (e) => { const z = e.target.closest("[data-z]"); if (z) this.zoom(+z.dataset.z); const mk = e.target.closest(".mark"); if (mk && this.klik) this.klik(this.markers[+mk.dataset.i]); });
-    this.ro = new ResizeObserver(() => this.render()); this.ro.observe(el);
-    this.render();
-  }
-  stop() { this.alive = false; this.ro.disconnect(); }
-  zoom(d) { const z = Math.max(5, Math.min(18, this.z + d)); if (z === this.z) return; const f = 2 ** (z - this.z); this.cx *= f; this.cy *= f; this.z = z; this.render(); }
-  setMarkers(l) { this.markers = l; this.mlaag.innerHTML = ""; l.forEach((m, i) => { const d = document.createElement("div"); d.className = "mark"; d.dataset.i = i; d.style.background = m.kleur; d.style.pointerEvents = "auto"; this.mlaag.appendChild(d); }); this.render(); }
-  render() {
-    if (!this.alive) return;
-    const w = this.el.clientWidth, h = this.el.clientHeight; if (!w) return;
-    const l = this.cx - w / 2, b = this.cy - h / 2, z = this.z, n = 2 ** z;
-    this.laag.style.transform = `translate(${-l}px,${-b}px)`;
-    const nodig = new Set();
-    for (let x = Math.floor(l / 256); x <= Math.floor((l + w) / 256); x++) for (let y = Math.floor(b / 256); y <= Math.floor((b + h) / 256); y++) {
-      if (y < 0 || y >= n) continue;
-      const k = z + "/" + (((x % n) + n) % n) + "/" + y + "@" + x; nodig.add(k);
-      if (!this.tegels[k]) { const i = new Image(); i.className = "t"; i.draggable = false; i.src = `https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`; i.style.left = x * 256 + "px"; i.style.top = y * 256 + "px"; this.laag.appendChild(i); this.tegels[k] = i; }
-    }
-    for (const k of Object.keys(this.tegels)) if (!nodig.has(k) && !k.startsWith(z + "/")) { this.tegels[k].remove(); delete this.tegels[k]; }
-    for (const k of Object.keys(this.tegels)) if (!nodig.has(k)) { this.tegels[k].remove(); delete this.tegels[k]; }
-    this.markers.forEach((m, i) => { const p = tegelXY(m.lat, m.lon, z), d = this.mlaag.children[i]; if (d) { d.style.left = p.x * 256 - l + "px"; d.style.top = p.y * 256 - b + "px"; d.classList.toggle("sel", !!m.sel); } });
-  }
-  middenOp(lat, lon) { const c = tegelXY(lat, lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.render(); }
-}
-let grootKaart = null, kaartVol = false;
-async function kaartOpbouwen() {
-  const el = $("#grootkaart");
-  if (!grootKaart) grootKaart = new Kaart(el, { lat: 51.69, lon: 5.30, zoom: 11, markers: [], klik: (mk) => toonDetail(mk.id) });
-  const info = $("#kaartinfo");
-  if (!inst.geo) { info.textContent = "Plekken opzoeken staat uit (Meer > Kaart en privacy)."; return; }
-  const kandidaten = gefilterd().filter((m) => m.dienst !== "meld" && (m.dienst !== "ambu" || inst.kaartAmbu) && Date.now() - m.wanneer < 24 * 3600000 && (m.straat || m.plaats)).slice(0, 25);
-  if (!kandidaten.length) { info.textContent = "Geen meldingen met een plek in je filter (laatste 24 uur)."; return; }
-  const mk = [], teken2 = () => { grootKaart.setMarkers(mk.slice()); info.textContent = `${mk.length} van ${kandidaten.length} meldingen op de kaart`; };
-  let eerste = true; const token = (kaartOpbouwen.t = (kaartOpbouwen.t || 0) + 1);
-  for (const m of kandidaten) {
-    if (kaartOpbouwen.t !== token || actief !== "kaart") return;
-    const p = await plaatsOp(m);
-    if (p) { mk.push({ lat: p.lat, lon: p.lon, kleur: kleurCss(m.dienst), id: m.id }); if (eerste) { grootKaart.middenOp(p.lat, p.lon); eerste = false; } teken2(); }
-    else info.textContent = `Plekken zoeken… ${mk.length}/${kandidaten.length}`;
-  }
-  teken2();
-}
 
 /* ------------------------------------------------------------ ledvoorbeeld (vereenvoudigd) */
 function ledTekst(c, s, x, y, sz, kl) {
@@ -775,7 +696,7 @@ function profielSheet(id) {
   });
 }
 function profielLijst() {
-  $("#m-profielen").innerHTML = profielen.map((p) => `<div class="rij"><div class="l"><b>${esc(p.naam)}</b><small>${esc([p.diensten.map((d) => DIENSTEN[d][1]).join("/"), p.plaatsen.length ? p.plaatsen.length + " plaatsen" : "", p.regios.length ? p.regios.length + " regio's" : "", p.caps.length ? p.caps.length + " capcodes" : ""].filter(Boolean).join(" · ") || "alles")}</small></div><button class="knop klein" data-pe="${esc(p.id)}">Wijzig</button></div>`).join("");
+  $("#m-profielen").innerHTML = profielen.map((p) => `<div class="rij"><div class="l"><b>${esc(p.naam)}</b><small>${esc([p.diensten.map((d) => DIENSTEN[d][1]).join("/"), p.plaatsen.length ? p.plaatsen.length + " plaatsen" : "", p.regios.length ? p.regios.length + " regio's" : "", p.caps.length ? p.caps.length + " capcodes" : ""].filter(Boolean).join(", ") || "alles")}</small></div><button class="knop klein" data-pe="${esc(p.id)}">Wijzig</button></div>`).join("");
 }
 /* ------------------------------------------------------------ gegevens uit de lichtkrant-app (zelfde tabellen als de ESP32) */
 const SIGNALEN=[
@@ -941,7 +862,7 @@ function lkKop() {
   const el = $("#lk-verb"); if (!el) return;
   const m = LK.modus, s = LK.s;
   const t = m === "direct" ? (LK.fout || "Verbonden met je lichtkrant") : m === "relay" ? "Op afstand: wijzigingen komen binnen ongeveer 15 seconden aan" : m === "?" ? "Verbinden…" : "Nog niet gekoppeld";
-  el.innerHTML = `<span class="punt ${m === "direct" && !LK.fout ? "ok" : m === "relay" ? "oud" : "slecht"}"></span><span>${esc(t)}${s && m !== "direct" && LK.t ? " · stand van " + esc(new Date(LK.t).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}</span>`;
+  el.innerHTML = `<span class="punt ${m === "direct" && !LK.fout ? "ok" : m === "relay" ? "oud" : "slecht"}"></span><span>${esc(t)}${s && m !== "direct" && LK.t ? ", stand van " + esc(new Date(LK.t).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}</span>`;
 }
 
 /* ------------------------------------------------------------ opslaan van instellingen (gebundeld) */
@@ -1010,7 +931,7 @@ function deunOpties(sel, extra) {
 /* ------------------------------------------------------------ panelen */
 function paBericht() {
   const s = LK.s, b = s && s.bericht;
-  const nu = b && b.actief ? `<div class="nuop"><div class="l"><small>${s.melding ? "Wacht op melding · " : "Nu op het scherm · "}${stopTekst(b.rest)}</small><b>${esc(hart(b.tekst))}</b></div><button class="knop klein" data-a="stop">${IC.stop} Stop</button></div>` : "";
+  const nu = b && b.actief ? `<div class="nuop"><div class="l"><small>${s.melding ? "Wacht op melding, " : "Nu op het scherm, "}${stopTekst(b.rest)}</small><b>${esc(hart(b.tekst))}</b></div><button class="knop klein" data-a="stop">${IC.stop} Stop</button></div>` : "";
   const favs = LK.fav.map((f) => { try { return Object.assign({ i: f.i }, JSON.parse(f.d)); } catch (e) { return null; } }).filter(Boolean);
   const kl = BKLEUR.map(([n, c]) => `<button data-a="kleur" data-v="${c}" aria-pressed="${concept.kleur === c}" aria-label="${n}" class="${c === "regenboog" ? "regenboog" : ""}" ${c === "regenboog" ? "" : `style="background:${c}"`}></button>`).join("");
   const eigenK = !BKLEUR.some(([, c]) => c === concept.kleur) ? concept.kleur : "#ffaa3c";
@@ -1046,7 +967,7 @@ function paStatus() {
   const dur = (sec) => sec < 90 ? Math.round(sec) + " s" : sec < 5400 ? Math.round(sec / 60) + " min" : sec < 172800 ? Math.round(sec / 3600) + " uur" : Math.round(sec / 86400) + " dagen";
   let st = "";
   if (s) {
-    st = `<div class="statrij">${rij("Wifi", s.modus === "ap" ? "instelmodus" : esc(s.ssid || "") + " · " + s.rssi + " dBm")}${rij("Feed", s.feed ? "werkt" : "geen verbinding")}${rij("Vandaag", s.teller + (s.teller === 1 ? " melding" : " meldingen") + (s.wacht ? ", " + s.wacht + " wachten" : ""))}${rij("Helderheid", s.helder + " van 255")}${rij("Zoemer", s.nacht ? "nacht: stil" : s.inst.gl ? "aan" : "uit")}${s.inst.wa ? rij("Weer", s.weerOk ? s.temp + " °C" + (s.regen >= 20 ? ", regen " + s.regen + "%" : "") : "nog niet opgehaald" + (s.weerFout ? " (fout " + s.weerFout + ")" : "")) : ""}${rij("Aan sinds", dur(s.uptime))}${rij("Versie", esc(s.v) + (s.bouw ? " (bouw " + s.bouw + ")" : ""))}${s.afstand ? rij("Afstandsbediening", s.afstandUit === 1 ? "aan, laatste opdracht gelukt" : s.afstandUit === 2 ? "aan, laatste opdracht mislukt" : "aan, nog geen opdracht") : ""}</div>`;
+    st = `<div class="statrij">${rij("Wifi", s.modus === "ap" ? "instelmodus" : esc(s.ssid || "") + ", " + s.rssi + " dBm")}${rij("Feed", s.feed ? "werkt" : "geen verbinding")}${rij("Vandaag", s.teller + (s.teller === 1 ? " melding" : " meldingen") + (s.wacht ? ", " + s.wacht + " wachten" : ""))}${rij("Helderheid", s.helder + " van 255")}${rij("Zoemer", s.nacht ? "nacht: stil" : s.inst.gl ? "aan" : "uit")}${s.inst.wa ? rij("Weer", s.weerOk ? s.temp + " °C" + (s.regen >= 20 ? ", regen " + s.regen + "%" : "") : "nog niet opgehaald" + (s.weerFout ? " (fout " + s.weerFout + ")" : "")) : ""}${rij("Aan sinds", dur(s.uptime))}${rij("Versie", esc(s.v) + (s.bouw ? " (bouw " + s.bouw + ")" : ""))}${s.afstand ? rij("Afstandsbediening", s.afstandUit === 1 ? "aan, laatste opdracht gelukt" : s.afstandUit === 2 ? "aan, laatste opdracht mislukt" : "aan, nog geen opdracht") : ""}</div>`;
   } else st = `<p>Nog geen gegevens van de lichtkrant. Thuis (op je wifi) laadt dit vanzelf.</p>`;
   const logHtml = LK.log === null ? `<p>${LK.modus === "direct" ? "Laden…" : "De lijst van de lichtkrant is alleen thuis te zien."}</p>` : LK.log.length ? LK.log.map((m) => `<div class="logrij"><time>${esc(m.t)}</time><span class="p">${esc(m.p)}</span><span class="t"><b>${esc(m.pl)}</b> ${esc(m.e)}</span></div>`).join("") : "<p>Nog geen meldingen sinds het opstarten.</p>";
   let dag = "";
@@ -1130,7 +1051,7 @@ function paMeer() {
     ${siri ? `<pre class="code">${esc(siri)}</pre><button class="knop" data-a="kopieer" data-v="${esc(siri)}">${IC.kopie} Kopieer link</button><ol class="stappen"><li class="stap">Open de app <b>Opdrachten</b>, tik op <b>+</b>.</li><li class="stap">Kies <b>Haal inhoud van URL op</b> en plak de link.</li><li class="stap">Noem de opdracht “Lichtkrant”.</li></ol>` : `<p>De link wordt thuis, op de lichtkrant zelf, voor je gemaakt.</p>`}</div>
   <div class="blok"><h2>Back-up</h2><p>Bewaart instellingen, eigen melodieën, favorieten en geplande berichten.</p><div class="vak2">${knopje("backup", "Maak back-up")}${knopje("terugzet", "Zet terug")}</div></div>
   <div class="blok"><h2>Software</h2>${sw("au", "Automatisch bijwerken", "Elke nacht tussen 03:00 en 04:00 kijkt de lichtkrant naar een nieuwe versie")}
-    <div class="rij"><span class="l">Nu controleren<small>${s.upd ? esc((s.bouw ? "Bouw " + s.bouw : "Zelf gebouwd") + " · " + s.upd) : "Versie " + esc(s.v || "onbekend")}</small></span>${knopje("updzoek", "Zoek", "klein")}</div>
+    <div class="rij"><span class="l">Nu controleren<small>${s.upd ? esc((s.bouw ? "Bouw " + s.bouw : "Zelf gebouwd") + ", " + s.upd) : "Versie " + esc(s.v || "onbekend")}</small></span>${knopje("updzoek", "Zoek", "klein")}</div>
     <p>Een eigen .bin installeren, het wifi-netwerk veranderen en opnieuw opstarten doe je in de lichtkrant-app zelf (<b>http://lichtkrant.local</b>).</p>
     ${thuis ? `<button class="knop gevaar" data-a="herstart">Lichtkrant opnieuw opstarten</button>` : ""}</div>`;
 }
@@ -1382,10 +1303,399 @@ function appKoppel() {
   });
 }
 
+/* ------------------------------------------------------------ gekoppelde meldingen */
+// Eén gebeurtenis levert vaak meerdere P2000-berichten op (ambulance, brandweer, politie, een update). Berichten in dezelfde plaats
+// binnen 60 minuten horen bij elkaar als de straat gelijk is, of als het een andere dienst is en een van de twee geen straat noemt.
+const GROEP_MIN = 60;
+const zelfde = (a, b) => (a.straat && b.straat ? a.straat === b.straat : a.dienst !== b.dienst);
+function maakGroepen(l) {
+  const een = (m) => ({ m, leden: [m], van: m.wanneer, tot: m.wanneer, id: m.id });
+  if (!inst.koppel) return l.map(een);
+  const asc = l.slice().sort((a, b) => a.wanneer - b.wanneer), gr = [];
+  for (const m of asc) {
+    const sl = norm(m.plaats || ""); let doel = null;
+    if (sl) for (let i = gr.length - 1; i >= 0 && !doel; i--) {
+      const g = gr[i];
+      if (g.sl === sl && m.wanneer - g.tot <= GROEP_MIN * 60000 && g.leden.some((x) => zelfde(x, m))) doel = g;
+    }
+    if (doel) { doel.leden.push(m); doel.tot = m.wanneer; } else gr.push({ ...een(m), sl });
+  }
+  const mag = (x) => x.dienst !== "ambu" || inst.kaartAmbu;  // kop van de groep: liefst een melding die op de kaart mag
+  for (const g of gr) { g.m = g.leden.find((x) => x.crit && mag(x)) || g.leden.find((x) => spoed(x) && mag(x)) || g.leden.find(mag) || g.leden.find((x) => x.crit) || g.leden.find(spoed) || g.leden[0]; g.id = g.m.id; }
+  return gr.sort((a, b) => b.tot - a.tot);
+}
+const groepVan = (id) => maakGroepen(historie).find((g) => g.leden.some((x) => x.id === id)) || maakGroepen(historie.filter((x) => x.id === id))[0];
+const dienstNaam = (d) => DIENSTEN[d][1];
+const dienstGlyf = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYF[d] || GLYF.meld}</svg>`;
+
+/* ------------------------------------------------------------ meldingenlijst */
+function teken() {
+  $("#profielbalk").innerHTML = profielen.map((p) => `<button class="chip ${p.id === inst.actief ? "aan" : ""}" data-p="${esc(p.id)}">${esc(p.naam)}</button>`).join("");
+  $("#dienstbalk").innerHTML = [["", "Alles"], ...Object.entries(DIENSTEN).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button class="chip ${dienstFilter === k ? "aan" : ""}" data-d="${k}">${n}</button>`).join("");
+  const l = gefilterd(), el = $("#lijst"), groepen = maakGroepen(l);
+  if (!groepen.length) {
+    el.innerHTML = `<div class="leeg">${historie.length ? "Geen meldingen in dit filter." : bronInfo.fout ? "Geen verbinding met een bron.<br><small>" + esc(bronInfo.fout) + "</small>" : "Meldingen laden…"}</div>`;
+  } else {
+    let dag = "", h = "";
+    for (const g of groepen.slice(0, 120)) {
+      const m = g.m, dn = dagNaam(g.tot), n = g.leden.length;
+      if (dn !== dag) { if (dag) h += "</div>"; dag = dn; h += `<h2 class="dag">${esc(dn)}</h2><div class="groep">`; }
+      const nieuw = g.leden.some((x) => !gezien.has(x.id) && Date.now() - x.wanneer < 3600000);
+      const tags = (m.crit ? '<span class="tag spoed">A0</span>' : "") + (m.grip ? '<span class="tag spoed">GRIP</span>' : "") + (m.vws ? '<span class="tag">VWS</span>' : "");
+      const tijden = n > 1 ? `<div class="k3" aria-label="${n} gekoppelde meldingen">${g.leden.slice(0, 5).map((x) => `<span class="tp"><i class="d-${x.dienst}"></i>${fmtTijd(x.wanneer)}</span>`).join("")}${n > 5 ? `<span class="tp">+${n - 5}</span>` : ""}</div>` : "";
+      h += `<button class="kaart ${nieuw ? "nieuw" : ""}" data-id="${m.id}"><div class="badge d-${m.dienst}">${esc(m.prio || DIENSTEN[m.dienst][0])}</div><div class="kb">
+        <div class="k1"><b>${esc(m.plaats || dienstNaam(m.dienst))}</b>${tags}<span class="tijd">${fmtTijd(g.tot)}</span></div>
+        <div class="k2">${esc(omschrijving(m))}</div>${n > 1 ? `<div class="k4">${n} gekoppelde meldingen</div>` : ""}${tijden}</div></button>`;
+    }
+    el.innerHTML = h + "</div>";
+  }
+  const nieuwN = l.filter((m) => !gezien.has(m.id) && Date.now() - m.wanneer < 3600000).length;
+  const tl = $("#teller"); tl.hidden = !nieuwN; tl.textContent = nieuwN;
+  ledTeken(); rondTeken(); if (actief === "app") widgetParam();
+}
+
+/* ------------------------------------------------------------ details */
+function toonDetail(id) {
+  const g = groepVan(id); if (!g) return;
+  const m = g.m;
+  g.leden.forEach((x) => gezien.add(x.id)); LS.set("gezien", [...gezien].slice(-600)); teken();
+  const kaartMag = m.dienst !== "meld" && (m.dienst !== "ambu" || inst.kaartAmbu) && inst.geo;
+  const adres = [m.straat && titelCase(m.straat), m.plaats].filter(Boolean).join(", ");
+  const rij = (k, v) => v ? `<div class="rij"><div class="l"><small>${k}</small>${v}</div></div>` : "";
+  const n = g.leden.length;
+  const verloop = g.leden.map((x) => `<li class="vl"><time datetime="${new Date(x.wanneer).toISOString()}">${fmtTijd(x.wanneer)}</time><div class="badge klein d-${x.dienst}">${esc(x.prio || DIENSTEN[x.dienst][0])}</div><div class="l"><b>${dienstNaam(x.dienst)}</b><span>${esc(x.tekst)}</span><small>${x.caps.length ? x.caps.join(", ") : "geen capcode"}</small></div></li>`).join("");
+  const html = `<div class="dkop"><div class="badge d-${m.dienst}">${esc(m.prio || DIENSTEN[m.dienst][0])}</div>
+    <div><b>${esc(m.plaats || dienstNaam(m.dienst))}</b><div class="zacht">${n > 1 ? `${fmtTijd(g.van)} tot ${fmtTijd(g.tot)}, ${n} meldingen` : `${fmtTijd(m.wanneer)}, ${leeftijd(m.wanneer)}`}</div></div></div>
+    ${m.crit ? '<span class="tag spoed">A0 spoed</span>' : ""}${m.grip ? '<span class="tag spoed">GRIP</span>' : ""}${m.ll ? '<span class="tag">Lifeliner</span>' : ""}${m.vws ? '<span class="tag">VWS</span>' : ""}
+    ${kaartMag ? '<div class="kaartbak klein" id="mini"></div><p class="nepo" id="miniinfo">Plek zoeken…</p>' : m.dienst === "ambu" || m.dienst === "meld" ? '<p class="nepo">Geen kaart bij ambulance of overige meldingen. Aan te zetten bij Meer, Kaart en privacy.</p>' : ""}
+    <h3 class="kopje">${n > 1 ? "Verloop van deze melding" : "Bericht"}</h3>
+    <ol class="verloop">${verloop}</ol>
+    <h3 class="kopje">Gegevens</h3>
+    <div class="blok">${rij("Plaats", esc(m.plaats))}${rij("Straat (afgeleid uit de tekst)", esc(m.straat ? titelCase(m.straat) : ""))}${rij("Regio", esc(regioNaam(m)))}${rij("Eerste bericht", new Date(g.van).toLocaleString("nl-NL"))}</div>
+    <div class="vak">
+      ${kaartMag ? '<button class="knop hoofd vol" id="d-kaart">Toon op kaart en bereken snelste eenheid</button>' : ""}
+      <div class="vak2">${adres ? `<a class="knop" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?q=${encodeURIComponent(adres)}">Open in Kaarten</a>` : ""}
+      <button class="knop" id="d-deel">Delen</button><button class="knop" id="d-kopie">Kopiëren</button><button class="knop" id="d-lk">Naar lichtkrant</button>
+      ${m.plaats ? `<button class="knop" id="d-filter">Filter op ${esc(m.plaats)}</button>` : ""}</div>
+    </div>`;
+  sheet("Melding", html, () => {
+    if (kaartMag) plaatsOp(m).then((p) => { if (!$("#mini")) return; if (!p) { $("#mini").remove(); $("#miniinfo").textContent = "Plek niet gevonden."; return; }
+      miniKaart = new Kaart($("#mini"), { lat: p.lat, lon: p.lon, zoom: p.grof ? 14 : 16, markers: [{ lat: p.lat, lon: p.lon, kleur: kleurCss(m.dienst), soort: m.dienst, titel: "Melding" }], zoomknoppen: false });
+      $("#miniinfo").textContent = p.grof ? "Alleen de plaats is gevonden, dus dit is een ongeveer-plek." : "Straat, niet het huisnummer. Bron: OpenStreetMap."; });
+    const tekst = () => g.leden.map((x) => `${fmtTijd(x.wanneer)} ${x.tekst}`).join("\n");
+    $("#d-deel").onclick = () => { const t = `${m.prio} ${m.plaats}\n${tekst()}`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : kopieer(t, "Gekopieerd"); };
+    $("#d-kopie").onclick = () => kopieer(tekst(), "Gekopieerd");
+    $("#d-lk").onclick = () => { sluit(); concept.tekst = ((m.prio ? m.prio + " " : "") + (m.plaats || "") + " " + omschrijving(m)).trim().slice(0, 100); bewaarConcept(); LK.deel = "bericht"; zetTab("lk"); if (lkGebouwd) lkBouw(); };
+    const f = $("#d-filter"); if (f) f.onclick = () => { const p = nieuwProfiel(m.plaats); sluit(); inst.actief = p.id; bewaar(); teken(); };
+    const k = $("#d-kaart"); if (k) k.onclick = () => { sluit(); zetTab("kaart"); kaartFocus(g); };
+  });
+}
+async function kopieer(t, melding) {
+  try { await navigator.clipboard.writeText(t); toast(melding || "Gekopieerd"); }
+  catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); toast(melding || "Gekopieerd"); } catch (e2) { toast("Kopiëren lukt niet", true); } a.remove(); }
+}
+
+/* ------------------------------------------------------------ kaart: gekozen melding, snelste eenheid */
+async function kaartFocus(g) {
+  if (!g) return;
+  const m = g.m, pn = $("#kaartpaneel");
+  if (m.dienst === "ambu" && !inst.kaartAmbu) { toast("Kaart bij ambulance staat uit (Meer)", true); return; }
+  pn.innerHTML = `<div class="blok"><p>Plek zoeken…</p></div>`;
+  const p = await plaatsOp(m);
+  if (!p) { pn.innerHTML = `<div class="blok"><p>Voor deze melding is geen plek te vinden.</p></div>`; return; }
+  kaartExtra = [{ lat: p.lat, lon: p.lon, kleur: kleurCss(m.dienst), soort: m.dienst, id: m.id, sel: true, stapel: g.leden.length > 1 ? g.leden.length : "", titel: `${m.prio} ${m.plaats}` }];
+  kaartZet(); grootKaart.setLijn(null); grootKaart.z = Math.max(grootKaart.z, p.grof ? 12 : 14); grootKaart.middenOp(p.lat, p.lon);
+  const n = g.leden.length;
+  pn.innerHTML = `<div class="blok" id="kp"><div class="dkop"><div class="badge d-${m.dienst}">${esc(m.prio || DIENSTEN[m.dienst][0])}</div><div><b>${esc(m.plaats || dienstNaam(m.dienst))}</b><div class="zacht">${n > 1 ? `${n} meldingen, ${fmtTijd(g.van)} tot ${fmtTijd(g.tot)}` : fmtTijd(m.wanneer)}</div></div></div>
+    <p>${esc(omschrijving(m))}</p>${p.grof ? '<p class="waarsch">Alleen de plaats is gevonden. De rijtijd is dan gemeten tot het midden van de plaats.</p>' : ""}
+    <div class="vak2"><button class="knop hoofd" data-r="ambu">Snelste ambulance</button><button class="knop hoofd" data-r="brw">Snelste tankautospuit</button></div>
+    <div id="routeuit" aria-live="polite"></div>
+    <button class="knop vol" data-detail="${m.id}" style="margin-top:8px">Alle details en verloop</button></div>`;
+  pn.onclick = (e) => { const r = e.target.closest("[data-r]"); if (r) kaartRoute(g, p, r.dataset.r, r); const d = e.target.closest("[data-detail]"); if (d) toonDetail(d.dataset.detail); };
+  pn.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+async function kaartRoute(g, p, soort, knop) {
+  const uit = $("#routeuit"), naam = soort === "ambu" ? "ambulance" : "tankautospuit", kleur = kleurCss(soort);
+  uit.innerHTML = `<p class="nepo">Snelste ${naam} zoeken…</p>`; knop.disabled = true;
+  try {
+    const r = await snelstePost(soort, p);
+    if (!r || !r.lijst.length) { uit.innerHTML = `<div class="melding fout">Geen ${POST_SOORT[soort][0].toLowerCase()} gevonden in OpenStreetMap binnen ongeveer 15 km.</div>`; return; }
+    const b = r.lijst[0];
+    kaartExtra = [kaartExtra[0], ...r.lijst.map((x, i) => ({ lat: x.lat, lon: x.lon, soort, post: true, kleur, sel: i === 0, titel: `${x.naam}, ongeveer ${Math.round(x.totaalMin)} min`, postInfo: x }))].filter(Boolean);
+    kaartZet(); grootKaart.setLijn(r.route ? r.route.geometry.coordinates : [[b.lon, b.lat], [p.lon, p.lat]], kleur); grootKaart.fit([p, ...r.lijst.slice(0, 1)]);
+    uit.innerHTML = `<div class="route-uit"><div class="groot">${Math.max(1, Math.round(b.totaalMin))} min</div><div><b>${esc(b.naam)}</b><div class="zacht">${(r.route ? r.route.distance / 1000 : b.km).toFixed(1).replace(".", ",")} km${r.route ? "" : " hemelsbreed"}, rijden ${Math.max(1, Math.round(b.spoedMin))} min met spoed, uitruktijd ${b.uitrukMin.toString().replace(".", ",")} min</div></div></div>
+      ${r.lijst.length > 1 ? `<ol class="rest">${r.lijst.slice(1).map((x) => `<li><span>${esc(x.naam)}</span><b>${Math.max(1, Math.round(x.totaalMin))} min</b></li>`).join("")}</ol>` : ""}
+      <p class="nepo" style="text-align:left;margin:8px 0 0">Dit is een schatting vanaf de post. Waar voertuigen echt zijn weten alleen de meldkamer en de regio; dat is niet openbaar. Rijtijd: route van OSRM (OpenStreetMap), ${Math.round((1 - spoedFactor()) * 100)}% sneller gerekend dan gewoon verkeer. De uitruktijd is een aanname die je bij Meer kunt aanpassen. Posten komen uit OpenStreetMap en zijn niet compleet.</p>`;
+  } catch (e) { uit.innerHTML = `<div class="melding fout">Berekenen mislukt: ${esc(e.message || e)}<small>Dit gebruikt OpenStreetMap-diensten (Overpass en OSRM) en werkt dus alleen met internet.</small></div>`; }
+  finally { knop.disabled = false; }
+}
+async function kaartZoekPlaats(q) {
+  q = q.trim(); if (!q) return;
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "nl" } });
+    const j = await r.json();
+    if (!j[0]) return toast("Plaats niet gevonden", true);
+    grootKaart.z = 13; grootKaart.middenOp(+j[0].lat, +j[0].lon); grootKaart.beweeg();
+  } catch (e) { toast("Zoeken lukt niet zonder internet", true); }
+}
+
+/* ------------------------------------------------------------ eenheden en capcodes (geleerd uit de meldingen) */
+function eenhedenLijst() {
+  const per = new Map();
+  for (const m of historie) for (const c of m.caps) {
+    const e = per.get(c) || { cap: c, n: 0, laatst: 0, diensten: {}, regio: 0, voorbeeld: "" };
+    e.n++; e.diensten[m.dienst] = (e.diensten[m.dienst] || 0) + 1;
+    if (m.wanneer > e.laatst) { e.laatst = m.wanneer; e.voorbeeld = m.plaats || ""; }
+    const r = AMBU_VV[c.slice(0, 4)]; if (r && /[1-4]/.test(c.charAt(4))) e.regio = r; else if (!e.regio && m.regio) e.regio = m.regio;
+    per.set(c, e);
+  }
+  return [...per.values()].map((e) => ({ ...e, dienst: Object.entries(e.diensten).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.n - a.n);
+}
+function eenhedenSheet() {
+  const l = eenhedenLijst(); let filter = "", zoek = "";
+  const html = () => {
+    const rijen = l.filter((e) => (!filter || e.dienst === filter) && (!zoek || (e.cap + " " + (REGIO_KORT[e.regio] || "") + " " + e.voorbeeld).toLowerCase().includes(zoek.toLowerCase())));
+    return `<p class="uitleg">Capcodes die Seinpost in de meldingen heeft gezien (${historie.length} meldingen op dit toestel). Een volledige officiële lijst van capcodes en eenheden voor heel Nederland is niet openbaar, dus dit groeit met wat er binnenkomt. Regio is afgeleid uit de capcode en kan ontbreken.</p>
+      <input type="search" id="e-zoek" placeholder="Zoek capcode, regio of plaats" value="${esc(zoek)}" aria-label="Zoek capcode, regio of plaats">
+      <div class="balk" style="margin-top:8px">${[["", "Alles"], ...Object.entries(DIENSTEN).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button class="chip ${filter === k ? "aan" : ""}" data-ef="${k}">${n}</button>`).join("")}</div>
+      <div class="groep">${rijen.slice(0, 200).map((e) => `<div class="rij ecap"><div class="badge klein d-${e.dienst}">${DIENSTEN[e.dienst][0]}</div><div class="l"><b>${e.cap}</b><small>${esc(LIFELINER_CAPS.includes(e.cap) ? "Lifeliner" : REGIO_KORT[e.regio] || "regio onbekend")}${e.voorbeeld ? ", laatst bij " + esc(e.voorbeeld) : ""}</small></div><div class="r">${e.n}<small>${leeftijd(e.laatst)}</small></div></div>`).join("") || '<div class="leeg">Nog geen capcodes gezien.</div>'}</div>
+      ${rijen.length > 200 ? `<p class="nepo">${rijen.length - 200} meer, zoek om te verfijnen.</p>` : ""}`;
+  };
+  const teken2 = () => { $("#sheet-in").innerHTML = html(); const z = $("#e-zoek"); z.oninput = (e) => { zoek = e.target.value; const p = z.selectionStart; teken2(); const n = $("#e-zoek"); n.focus(); n.setSelectionRange(p, p); }; };
+  sheet("Capcodes en eenheden", html(), () => { const z = $("#e-zoek"); z.oninput = (e) => { zoek = e.target.value; const p = z.selectionStart; teken2(); const n = $("#e-zoek"); n.focus(); n.setSelectionRange(p, p); }; });
+  $("#sheet-in").onclick = (e) => { const f = e.target.closest("[data-ef]"); if (f) { filter = f.dataset.ef; teken2(); } };
+}
+
+/* ------------------------------------------------------------ kaart (eigen, op OpenStreetMap-tegels) */
+const geoCache = LS.get("geo", {});
+let geoWachtrij = Promise.resolve();
+function plaatsOp(m) {
+  const sleutel = norm((m.straat || "") + "|" + (m.plaats || ""));
+  if (sleutel in geoCache) return Promise.resolve(geoCache[sleutel]);
+  geoWachtrij = geoWachtrij.then(async () => {
+    if (sleutel in geoCache) return;
+    const vragen = [];
+    if (m.straat && m.plaats) vragen.push([m.straat.toLowerCase() + ", " + m.plaats, false]);
+    if (m.plaats) vragen.push([m.plaats, true]);
+    let res = null;
+    for (const [q, grof] of vragen) {
+      try {
+        const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q=" + encodeURIComponent(q + ", Nederland"), { headers: { "Accept-Language": "nl" } });
+        const j = await r.json(); await wacht(1100);
+        if (j && j[0]) { res = { lat: +j[0].lat, lon: +j[0].lon, grof }; break; }
+      } catch (e) { await wacht(1100); }
+    }
+    geoCache[sleutel] = res; LS.set("geo", geoCache);
+  });
+  return geoWachtrij.then(() => geoCache[sleutel] || null);
+}
+const tegelXY = (lat, lon, z) => { const n = 2 ** z, r = (lat * Math.PI) / 180; return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n }; };
+const GLYF = {
+  ambu: '<path d="M12 5.5v13M5.5 12h13"/>',
+  brw: '<path d="M12 3.5c.8 3.6 5 4.6 5 9.4a5 5 0 0 1-10 0c0-1.8.9-3 2-3.9 0 1.7.8 2.8 2 3 .2-3-.8-5 1-8.5z"/>',
+  pol: '<path d="M12 3.5l7 2.8v5.2c0 4.4-2.8 7.4-7 9-4.2-1.6-7-4.6-7-9V6.3z"/>',
+  mmt: '<path d="M4 6h16M12 6v3M6 15h8a5 5 0 0 0 5-5H9a4 4 0 0 0-3 5zM14 15v3h5"/>',
+  meld: '<circle cx="12" cy="12" r="3.2"/>',
+};
+const glyfSvg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYF[d] || GLYF.meld}</svg>`;
+const DONKER_GLYF = new Set(["ambu", "mmt", "meld", "pol", "brw"]);
+class Kaart {
+  constructor(el, o) {
+    this.el = el; this.z = o.zoom || 12; this.markers = []; this.alive = true; this.klik = o.klik; this.opBeweeg = o.opBeweeg; this.lijn = null;
+    const c = tegelXY(o.lat, o.lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.tegels = {};
+    el.innerHTML = '<div class="tegels"></div><div class="attr"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>' + (o.zoomknoppen === false ? "" : '<div class="kzoom"><button data-z="1" aria-label="Inzoomen">+</button><button data-z="-1" aria-label="Uitzoomen">−</button></div>');
+    this.laag = $(".tegels", el);
+    this.mlaag = document.createElement("div"); this.mlaag.className = "mlaag"; el.appendChild(this.mlaag);
+    this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.svg.setAttribute("class", "route"); this.svg.setAttribute("aria-hidden", "true");
+    this.pad = document.createElementNS("http://www.w3.org/2000/svg", "path"); this.svg.appendChild(this.pad); this.mlaag.appendChild(this.svg);
+    el.tabIndex = 0; el.setAttribute("role", "application"); el.setAttribute("aria-label", "Kaart. Sleep om te schuiven, pijltjestoetsen en plus en min om te zoomen.");
+    this.setMarkers(o.markers || []);
+    const ptrs = new Map(); let start = null, bewogen = false;
+    el.addEventListener("pointerdown", (e) => { if (e.target.closest(".kzoom,.mark,.attr")) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, e); start = { cx: this.cx, cy: this.cy, x: e.clientX, y: e.clientY }; bewogen = false; });
+    el.addEventListener("pointermove", (e) => {
+      if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (this.pd && Math.abs(Math.log2(d / this.pd)) > 0.35) { this.zoom(d > this.pd ? 1 : -1); this.pd = d; } if (!this.pd) this.pd = d; bewogen = true; return; }
+      if (!start) return; bewogen = true; this.cx = start.cx - (e.clientX - start.x); this.cy = start.cy - (e.clientY - start.y); this.render();
+    });
+    const eind = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) this.pd = 0; if (bewogen) this.beweeg(); bewogen = false; };
+    el.addEventListener("pointerup", eind); el.addEventListener("pointercancel", eind);
+    el.addEventListener("wheel", (e) => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    el.addEventListener("dblclick", (e) => { if (!e.target.closest(".mark,.kzoom")) this.zoom(1); });
+    el.addEventListener("keydown", (e) => {
+      const stap = 80, k = e.key;
+      if (k === "+" || k === "=") this.zoom(1); else if (k === "-") this.zoom(-1);
+      else if (k === "ArrowLeft") this.cx -= stap; else if (k === "ArrowRight") this.cx += stap; else if (k === "ArrowUp") this.cy -= stap; else if (k === "ArrowDown") this.cy += stap; else return;
+      e.preventDefault(); this.render(); this.beweeg();
+    });
+    el.addEventListener("click", (e) => { const z = e.target.closest("[data-z]"); if (z) this.zoom(+z.dataset.z); const mk = e.target.closest(".mark"); if (mk && this.klik) this.klik(this.markers[+mk.dataset.i]); });
+    this.ro = new ResizeObserver(() => this.render()); this.ro.observe(el);
+    this.render();
+  }
+  beweeg() { clearTimeout(this.bt); this.bt = setTimeout(() => this.alive && this.opBeweeg && this.opBeweeg(this.grenzen(), this.z), 500); }
+  stop() { this.alive = false; this.ro.disconnect(); clearTimeout(this.bt); }
+  zoom(d) { const z = Math.max(5, Math.min(18, this.z + d)); if (z === this.z) return; const f = 2 ** (z - this.z); this.cx *= f; this.cy *= f; this.z = z; this.render(); this.beweeg(); }
+  grenzen() {
+    const w = this.el.clientWidth, h = this.el.clientHeight, n = 2 ** this.z * 256, l = this.cx - w / 2, b = this.cy - h / 2;
+    const lat = (y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180) / Math.PI, lon = (x) => (x / n) * 360 - 180;
+    return { n: lat(b), s: lat(b + h), w: lon(l), e: lon(l + w) };
+  }
+  setMarkers(l) {
+    this.markers = l; this.mlaag.querySelectorAll(".mark").forEach((x) => x.remove());
+    l.forEach((m, i) => {
+      const d = document.createElement("button"); d.type = "button"; d.className = "mark " + (m.post ? "post " : "") + (m.klein ? "klein " : ""); d.dataset.i = i; d.setAttribute("aria-label", m.titel || "Markering");
+      d.style.setProperty("--k", m.kleur || "#888"); d.classList.toggle("donker", DONKER_GLYF.has(m.soort)); d.innerHTML = glyfSvg(m.soort);
+      if (m.stapel) { const s = document.createElement("span"); s.className = "stapel"; s.textContent = m.stapel; d.appendChild(s); }
+      this.mlaag.appendChild(d);
+    }); this.render();
+  }
+  setLijn(coords, kleur) { this.lijn = coords && coords.length > 1 ? { c: coords, kleur: kleur || "#4da3ff" } : null; this.render(); }
+  fit(punten, marge = 56) {
+    if (!punten.length) return;
+    const w = this.el.clientWidth - marge * 2, h = this.el.clientHeight - marge * 2; if (w <= 0 || h <= 0) return;
+    let z = 17;
+    for (; z > 5; z--) { const xs = punten.map((p) => tegelXY(p.lat, p.lon, z).x * 256), ys = punten.map((p) => tegelXY(p.lat, p.lon, z).y * 256); if (Math.max(...xs) - Math.min(...xs) <= w && Math.max(...ys) - Math.min(...ys) <= h) break; }
+    const xs = punten.map((p) => tegelXY(p.lat, p.lon, z).x * 256), ys = punten.map((p) => tegelXY(p.lat, p.lon, z).y * 256);
+    this.z = z; this.cx = (Math.max(...xs) + Math.min(...xs)) / 2; this.cy = (Math.max(...ys) + Math.min(...ys)) / 2; this.render(); this.beweeg();
+  }
+  render() {
+    if (!this.alive) return;
+    const w = this.el.clientWidth, h = this.el.clientHeight; if (!w) return;
+    const l = this.cx - w / 2, b = this.cy - h / 2, z = this.z, n = 2 ** z;
+    this.laag.style.transform = `translate(${-l}px,${-b}px)`;
+    const nodig = new Set();
+    for (let x = Math.floor(l / 256); x <= Math.floor((l + w) / 256); x++) for (let y = Math.floor(b / 256); y <= Math.floor((b + h) / 256); y++) {
+      if (y < 0 || y >= n) continue;
+      const k = z + "/" + (((x % n) + n) % n) + "/" + y + "@" + x; nodig.add(k);
+      if (!this.tegels[k]) { const i = new Image(); i.className = "t"; i.alt = ""; i.draggable = false; i.src = `https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`; i.style.left = x * 256 + "px"; i.style.top = y * 256 + "px"; this.laag.appendChild(i); this.tegels[k] = i; }
+    }
+    for (const k of Object.keys(this.tegels)) if (!nodig.has(k)) { this.tegels[k].remove(); delete this.tegels[k]; }
+    const marks = this.mlaag.querySelectorAll(".mark");
+    this.markers.forEach((m, i) => { const p = tegelXY(m.lat, m.lon, z), d = marks[i]; if (d) { d.style.left = p.x * 256 - l + "px"; d.style.top = p.y * 256 - b + "px"; d.classList.toggle("sel", !!m.sel); d.style.zIndex = m.sel ? 3 : m.post ? 1 : 2; } });
+    if (this.lijn) { this.pad.setAttribute("d", this.lijn.c.map(([lo, la], i) => { const p = tegelXY(la, lo, z); return (i ? "L" : "M") + (p.x * 256 - l).toFixed(1) + " " + (p.y * 256 - b).toFixed(1); }).join("")); this.pad.setAttribute("stroke", this.lijn.kleur); this.pad.style.display = ""; } else this.pad.style.display = "none";
+  }
+  middenOp(lat, lon) { const c = tegelXY(lat, lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.render(); }
+}
+
+/* ------------------------------------------------------------ posten (OpenStreetMap), route en tijd */
+// Er is geen openbare lijst met posten of echte voertuigposities. Posten komen uit OpenStreetMap (niet compleet); de tijd is een
+// schatting: route van OSRM, een spoedfactor en een instelbare uitruktijd. Alles wat geschat is, staat zo in het scherm.
+const POST_SOORT = { ambu: ["Ambulancepost", '"emergency"="ambulance_station"'], brw: ["Brandweerkazerne", '"amenity"="fire_station"'], pol: ["Politiebureau", '"amenity"="police"'] };
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const postCache = LS.get("posten", {});
+const celSleutel = (lat, lon) => Math.floor(lat * 10) + "|" + Math.floor(lon * 10);
+async function overpassVraag(q) {
+  let fout = null;
+  for (const u of OVERPASS) {
+    try { const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q) }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } catch (e) { fout = e; }
+  }
+  throw fout || new Error("geen antwoord");
+}
+function postSoortVan(tags) { return tags.emergency === "ambulance_station" ? "ambu" : tags.amenity === "fire_station" ? "brw" : tags.amenity === "police" ? "pol" : ""; }
+async function postenCel(ci, cj) {
+  const key = ci + "|" + cj, c = postCache[key];
+  if (c && Date.now() - c.t < 30 * 864e5) return c.l;
+  const s = ci / 10, w = cj / 10, n = s + 0.1, e = w + 0.1;
+  const b = `${s},${w},${n},${e}`;
+  const j = await overpassVraag(`[out:json][timeout:25];(${Object.values(POST_SOORT).map((v) => `nwr[${v[1]}](${b});`).join("")});out center tags;`);
+  const l = [];
+  for (const x of j.elements || []) {
+    const lat = x.lat ?? (x.center && x.center.lat), lon = x.lon ?? (x.center && x.center.lon), t = x.tags || {}, soort = postSoortVan(t);
+    if (lat === undefined || !soort) continue;
+    l.push({ soort, naam: t.name || t.operator || POST_SOORT[soort][0], lat: +lat.toFixed(5), lon: +lon.toFixed(5) });
+  }
+  postCache[key] = { t: Date.now(), l }; try { LS.set("posten", postCache); } catch (e) { /* vol */ }
+  return l;
+}
+async function postenGebied(g, max = 9) {  // g = {s,w,n,e}; geeft null als het gebied te groot is
+  const i0 = Math.floor(g.s * 10), i1 = Math.floor(g.n * 10), j0 = Math.floor(g.w * 10), j1 = Math.floor(g.e * 10);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > max) return null;
+  const alle = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) alle.push(...(await postenCel(i, j)));
+  return alle;
+}
+const afstandKm = (a, b) => { const r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r, x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const UITRUK_STD = { ambu: 1, brw: 5, pol: 1 };
+const uitrukMin = (soort) => { const v = (inst.uitruk || {})[soort]; return Number.isFinite(+v) && v !== "" && v !== undefined ? +v : UITRUK_STD[soort]; };
+const spoedFactor = () => (inst.spoed > 0 && inst.spoed <= 1 ? inst.spoed : 0.75);
+async function osrmTijden(posten, doel) {
+  const co = [...posten, doel].map((p) => p.lon.toFixed(5) + "," + p.lat.toFixed(5)).join(";");
+  const src = posten.map((_, i) => i).join(";");
+  const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${co}?sources=${src}&destinations=${posten.length}&annotations=duration,distance`);
+  const j = await r.json(); if (j.code !== "Ok") throw new Error(j.code || "geen route");
+  return posten.map((p, i) => ({ ...p, duur: j.durations[i][0], meter: j.distances ? j.distances[i][0] : null }));
+}
+async function osrmRoute(a, b) {
+  const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon.toFixed(5)},${a.lat.toFixed(5)};${b.lon.toFixed(5)},${b.lat.toFixed(5)}?overview=full&geometries=geojson`);
+  const j = await r.json(); if (j.code !== "Ok" || !j.routes[0]) throw new Error(j.code || "geen route");
+  return j.routes[0];
+}
+// Snelste post voor een melding: de 6 dichtstbij (hemelsbreed), daarvan de rijtijd via OSRM. Geeft { lijst, route } terug.
+async function snelstePost(soort, p) {
+  if (!POST_SOORT[soort]) return null;
+  const g = { s: p.lat - 0.1, n: p.lat + 0.1, w: p.lon - 0.16, e: p.lon + 0.16 };
+  const posten = await postenGebied(g, 16); if (posten === null) throw new Error("gebied te groot");
+  let mogelijk = posten.filter((x) => x.soort === soort).map((x) => ({ ...x, km: afstandKm(x, p) })).sort((a, b) => a.km - b.km).slice(0, 6);
+  if (!mogelijk.length) return { lijst: [], route: null };
+  const gemeten = (await osrmTijden(mogelijk, p)).map((x) => ({ ...x, spoedMin: (x.duur * spoedFactor()) / 60, uitrukMin: uitrukMin(soort) })).map((x) => ({ ...x, totaalMin: x.spoedMin + x.uitrukMin })).sort((a, b) => a.totaalMin - b.totaalMin);
+  const route = await osrmRoute(gemeten[0], p).catch(() => null);
+  return { lijst: gemeten.slice(0, 3), route };
+}
+const minTekst = (m) => (m < 1 ? "minder dan 1 min" : "ongeveer " + Math.round(m) + " min");
+
+let grootKaart = null, kaartPostenAan = false, kaartMeldingen = [], kaartExtra = [], kaartPostenLijst = [];
+const kaartZet = () => grootKaart && grootKaart.setMarkers([...kaartPostenLijst, ...kaartExtra, ...kaartMeldingen.filter((x) => !kaartExtra.some((e) => e.id && e.id === x.id))]);
+const KAART_LEGENDA = [["ambu", "Ambulance"], ["brw", "Brandweer"], ["pol", "Politie"], ["mmt", "Lifeliner"]];
+function kaartLegenda() {
+  $("#kaartlegenda").innerHTML = KAART_LEGENDA.map(([k, n]) => `<span class="leg"><i class="mark klein ${DONKER_GLYF.has(k) ? "donker" : ""}" style="--k:${kleurCss(k)}">${glyfSvg(k)}</i>${n}</span>`).join("") + `<span class="leg"><i class="mark post klein" style="--k:#8e8e93">${glyfSvg("brw")}</i>Vierkant is een post</span>`;
+}
+function kaartLagen() {
+  $("#kaartlagen").innerHTML = `<button class="chip" data-kl="posten" aria-pressed="${kaartPostenAan}">Posten tonen</button><button class="chip" data-kl="mijn">Dichtbij mij</button>`;
+}
+async function kaartPostenLaden() {
+  if (!grootKaart || !kaartPostenAan) { kaartPostenLijst = []; kaartZet(); return; }
+  const info = $("#kaartinfo");
+  if (grootKaart.z < 11) { kaartPostenLijst = []; kaartZet(); info.textContent = "Zoom verder in om posten te zien."; return; }
+  info.textContent = "Posten laden…";
+  try {
+    const p = await postenGebied(grootKaart.grenzen(), 12);
+    if (p === null) { info.textContent = "Zoom verder in om posten te zien."; return; }
+    const mk = p.map((x) => ({ lat: x.lat, lon: x.lon, soort: x.soort, post: true, klein: true, kleur: kleurCss(x.soort), titel: x.naam + ", " + POST_SOORT[x.soort][0], postInfo: x }));
+    kaartPostenLijst = mk; kaartZet();
+    info.textContent = `${kaartMeldingen.length} ${kaartMeldingen.length === 1 ? "melding" : "meldingen"} en ${p.length} ${p.length === 1 ? "post" : "posten"} in beeld. Posten komen uit OpenStreetMap en zijn niet compleet.`;
+  } catch (e) { info.textContent = "Posten laden mislukt: " + (e.message || e); }
+}
+async function kaartOpbouwen() {
+  const el = $("#grootkaart");
+  if (!grootKaart) { grootKaart = new Kaart(el, { lat: 51.69, lon: 5.30, zoom: 11, markers: [], klik: kaartKlik, opBeweeg: () => { if (kaartPostenAan) kaartPostenLaden(); } }); kaartLegenda(); }
+  kaartLagen();
+  const info = $("#kaartinfo");
+  if (!inst.geo) { info.textContent = "Plekken opzoeken staat uit (Meer, Kaart en privacy)."; return; }
+  const groepen = maakGroepen(gefilterd().filter((m) => m.dienst !== "meld" && (m.dienst !== "ambu" || inst.kaartAmbu) && Date.now() - m.wanneer < 24 * 3600000 && (m.straat || m.plaats))).slice(0, 25);
+  if (!groepen.length) { info.textContent = "Geen meldingen met een plek in je filter (laatste 24 uur)."; kaartMeldingen = []; kaartPostenLaden(); return; }
+  const mk = [], zet = () => { kaartMeldingen = mk.slice(); if (kaartPostenAan) kaartPostenLaden(); else { kaartZet(); info.textContent = `${mk.length} van ${groepen.length} ${groepen.length === 1 ? "melding" : "meldingen"} op de kaart`; } };
+  let eerste = true; const token = (kaartOpbouwen.t = (kaartOpbouwen.t || 0) + 1);
+  for (const g of groepen) {
+    if (kaartOpbouwen.t !== token || actief !== "kaart") return;
+    const m = g.m, p = await plaatsOp(m);
+    if (p) { mk.push({ lat: p.lat, lon: p.lon, kleur: kleurCss(m.dienst), soort: m.dienst, id: m.id, stapel: g.leden.length > 1 ? g.leden.length : "", titel: `${m.prio} ${m.plaats}, ${fmtTijd(m.wanneer)}` }); if (eerste && !kaartExtra.length) { grootKaart.middenOp(p.lat, p.lon); } eerste = false; zet(); }
+    else info.textContent = `Plekken zoeken… ${mk.length}/${groepen.length}`;
+  }
+  zet();
+}
+function kaartKlik(mk) {
+  if (mk.postInfo) { const x = mk.postInfo; sheet(x.naam, `<div class="blok"><div class="rij"><div class="l"><small>Soort</small>${POST_SOORT[x.soort][0]}</div></div><div class="rij"><div class="l"><small>Bron</small>OpenStreetMap, door vrijwilligers bijgehouden. Niet altijd compleet of actueel.</div></div></div><a class="knop vol" rel="noopener noreferrer" target="_blank" href="https://maps.apple.com/?ll=${x.lat},${x.lon}&q=${encodeURIComponent(x.naam)}">Open in Kaarten</a>`); return; }
+  if (mk.id) kaartFocus(groepVan(mk.id));
+}
+function kaartMijn() {
+  if (!navigator.geolocation) return toast("Locatie is niet beschikbaar", true);
+  navigator.geolocation.getCurrentPosition((p) => { grootKaart.z = 13; grootKaart.middenOp(p.coords.latitude, p.coords.longitude); grootKaart.beweeg(); }, () => toast("Locatie niet toegestaan", true), { timeout: 8000 });
+}
+
 /* ------------------------------------------------------------ Meer */
 function meerBouw() {
   $("#m-aan").checked = inst.melden; $("#m-filter").checked = inst.meldFilter; $("#m-ntfy").value = inst.ntfy; $("#m-proxy").value = inst.proxy;
-  $("#m-kaartambu").checked = inst.kaartAmbu; $("#m-geo").checked = inst.geo;
+  $("#m-kaartambu").checked = inst.kaartAmbu; $("#m-geo").checked = inst.geo; $("#m-koppel").checked = inst.koppel;
+  $("#m-u-ambu").value = uitrukMin("ambu"); $("#m-u-brw").value = uitrukMin("brw"); $("#m-spoed").value = Math.round((1 - spoedFactor()) * 100);
   $("#m-prio").innerHTML = ["A0", "A1", "A2", "B1"].map((p) => `<button class="chip" aria-pressed="${inst.meldPrio === p}" data-mp="${p}">${p}</button>`).join("");
   const n = "Notification" in window ? Notification.permission : "nee";
   $("#m-sys").textContent = n === "granted" ? "toegestaan" : n === "denied" ? "geweigerd (zet aan in iOS-instellingen)" : n === "nee" ? "niet beschikbaar: zet Seinpost eerst op je beginscherm (iOS 16.4+)" : "nog niet gevraagd";
@@ -1425,6 +1735,13 @@ function koppel() {
   $("#m-proxy").onchange = (e) => { inst.proxy = e.target.value.trim(); bewaar(); };
   $("#m-ververs").onclick = async () => { $("#m-ververs").disabled = true; await ververs(); $("#m-ververs").disabled = false; meerBouw(); };
   $("#m-kaartambu").onchange = (e) => { inst.kaartAmbu = e.target.checked; bewaar(); };
+  $("#m-koppel").onchange = (e) => { inst.koppel = e.target.checked; bewaar(); teken(); };
+  const uitruk = (k) => (e) => { const v = Math.max(0, Math.min(15, parseFloat(String(e.target.value).replace(",", ".")))); inst.uitruk = { ...inst.uitruk, [k]: Number.isFinite(v) ? v : UITRUK_STD[k] }; bewaar(); e.target.value = inst.uitruk[k]; };
+  $("#m-u-ambu").onchange = uitruk("ambu"); $("#m-u-brw").onchange = uitruk("brw");
+  $("#m-spoed").onchange = (e) => { const v = Math.max(0, Math.min(50, parseFloat(e.target.value))); inst.spoed = Number.isFinite(v) ? 1 - v / 100 : 0.75; bewaar(); e.target.value = Math.round((1 - inst.spoed) * 100); };
+  $("#m-eenh").onclick = eenhedenSheet;
+  $("#kaartzoekform").onsubmit = (e) => { e.preventDefault(); kaartZoekPlaats($("#kaartzoek").value); };
+  $("#kaartlagen").onclick = (e) => { const b = e.target.closest("[data-kl]"); if (!b) return; if (b.dataset.kl === "posten") { kaartPostenAan = !kaartPostenAan; b.setAttribute("aria-pressed", kaartPostenAan); kaartPostenLaden(); } else kaartMijn(); };
   $("#m-geo").onchange = (e) => { inst.geo = e.target.checked; bewaar(); };
   $("#m-nieuwprofiel").onclick = () => { const p = nieuwProfiel(); profielSheet(p.id); };
   $("#m-profielen").onclick = (e) => { const b = e.target.closest("[data-pe]"); if (b) profielSheet(b.dataset.pe); };
