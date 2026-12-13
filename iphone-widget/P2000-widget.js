@@ -131,6 +131,8 @@ function leesFeed(xml) {
   }
   return [...kaart.values()]; // nieuwste eerst, zoals in de feed
 }
+const GRIP = /(^|[^a-z0-9])grip(?![a-z])/i;
+const spoed = (m) => !!(m.crit || m.grip || m.dienst === "mmt" || ["A0", "A1", "P1"].includes(m.prio));
 function beoordeel(m, inst) {
   const t = m.tekst.trim();
   let dienst = "meld", prio = "", x;
@@ -145,10 +147,10 @@ function beoordeel(m, inst) {
   if (ll) {
     const plaats = stad || vindPlaats(t, inst.regio);
     if (!plaats) return null;
-    return { ...m, dienst: "mmt", prio, crit, plaats };
+    return { ...m, dienst: "mmt", prio, crit, plaats, grip: GRIP.test(t) };
   }
   if (!stad) return null;
-  return { ...m, dienst, prio, crit, plaats: stad, vws: dienst === "ambu" && !crit && (/(^|[^a-z])vws([^a-z]|$)/i.test(t) || /voorwaarde/i.test(t)) };
+  return { ...m, dienst, prio, crit, grip: GRIP.test(t), plaats: stad, vws: dienst === "ambu" && !crit && (/(^|[^a-z])vws([^a-z]|$)/i.test(t) || /voorwaarde/i.test(t)) };
 }
 function plaatsNaam(p) { const n = norm(p); return n === "s hertogenbosch" || n === "den bosch" ? "DEN BOSCH" : ascii(p).toUpperCase(); }
 function omschrijving(m) {
@@ -232,10 +234,12 @@ function tekenVoertuig(sc, y0, x0, dienst, zwaai) {
 }
 function tekenMelding(sc, y0, m, nu, opties) {
   const k = DIENST[m.dienst].kleur;
-  sc.tekst(DIENST[m.dienst].kort + " " + m.tijd, 2, y0 + 2, 1, k);
+  const balk = spoed(m) && opties.spoedBalk !== false, tk = balk ? [0, 0, 0] : k;  // dringend: gekleurde balk met zwarte letters
+  if (balk) sc.rect(0, y0, 128, 11, k);
+  sc.tekst(DIENST[m.dienst].kort + " " + m.tijd, 2, y0 + 2, 1, tk);
   const pr = (m.vws ? "VWS" : "") + (m.vws && m.prio ? " " : "") + m.prio;
   const xp = 126 - sc.breedte(pr, 1);
-  if (pr) sc.tekst(pr, xp, y0 + 2, 1, k);
+  if (pr) sc.tekst(pr, xp, y0 + 2, 1, tk);
   sc.rect(2, y0 + 11, 124, 1, k);
   sc.rect(2, y0 + 41, 124, 1, k);
   if (opties.striping && m.dienst !== "meld") sc.striping(m.dienst, 66, y0 + 2, pr ? Math.min(44, xp - 3 - 66) : 44, 7);
@@ -261,21 +265,34 @@ function tekenMelding(sc, y0, m, nu, opties) {
   if (m.crit) { const rood = [255, 0, 0]; sc.rect(0, y0, 128, 2, rood); sc.rect(0, y0 + 62, 128, 2, rood); sc.rect(0, y0, 2, 64, rood); sc.rect(126, y0, 2, 64, rood); }
 }
 const WD = ["ZO", "MA", "DI", "WO", "DO", "VR", "ZA"], MO = ["JAN", "FEB", "MRT", "APR", "MEI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEC"];
-function tekenRust(sc, y0, nu, tekst, kleur) {
+function tekenRust(sc, y0, nu, onder, kleur, telling) {
   const d = new Date(nu), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-  sc.tekst(hm, Math.floor((128 - sc.breedte(hm, 3)) / 2), y0 + 8, 3, [255, 170, 60]);
-  const ds = WD[d.getDay()] + " " + d.getDate() + " " + MO[d.getMonth()];
-  sc.tekst(ds, Math.floor((128 - sc.breedte(ds, 1)) / 2), y0 + 36, 1, AMBER);
-  sc.tekst(tekst, Math.floor((128 - sc.breedte(tekst, 1)) / 2), y0 + 50, 1, kleur || AMBER);
+  const mid = (t, y, k) => sc.tekst(t, Math.floor((128 - sc.breedte(t, 1)) / 2), y0 + y, 1, k);
+  sc.tekst(hm, Math.floor((128 - sc.breedte(hm, 3)) / 2), y0 + 6, 3, [255, 170, 60]);
+  mid(WD[d.getDay()] + " " + d.getDate() + " " + MO[d.getMonth()], 31, AMBER);
+  if (telling) mid(telling, 42, AMBER);
+  if (onder) mid(onder, 53, kleur || AMBER);
+}
+function maakOverzicht(meldingen, n, nu) {  // regels: tijd, prio, plaats, in de kleur van de dienst
+  const sc = new Scherm(64 * n), rijen = Math.floor((64 * n - 2) / 10);
+  meldingen.slice(0, rijen).forEach((m, i) => {
+    const y = 3 + i * 10, k = DIENST[m.dienst].kleur;
+    if (spoed(m)) sc.rect(0, y - 2, 128, 10, k);
+    const tk = spoed(m) ? [0, 0, 0] : k;
+    sc.tekst(m.tijd, 2, y, 1, tk); sc.tekst(m.prio || (m.dienst === "mmt" ? "MMT" : "--"), 36, y, 1, tk);
+    sc.tekst(plaatsNaam(m.plaats).slice(0, 12), 56, y, 1, spoed(m) ? [0, 0, 0] : WIT);
+  });
+  if (!meldingen.length) tekenRust(sc, 0, nu, "GEEN MELDINGEN", AMBER, "");
+  return sc;
 }
 // n = aantal meldingen onder elkaar (1 = klein/middel, 2 = groot). fout = tekst bij geen verbinding.
-function maakScherm(meldingen, n, nu, fout, opties, rustTekst) {
+function maakScherm(meldingen, n, nu, fout, opties, rustTekst, telling) {
   const sc = new Scherm(64 * n);
   for (let i = 0; i < n; i++) {
     const y0 = i * 64;
     if (meldingen[i]) tekenMelding(sc, y0, meldingen[i], nu, opties);
-    else if (i === 0) tekenRust(sc, y0, nu, fout ? "GEEN VERBINDING" : rustTekst || "GEEN MELDINGEN", fout ? [255, 0, 0] : AMBER);
-    else tekenRust(sc, y0, nu, "", AMBER);
+    else if (i === 0) tekenRust(sc, y0, nu, fout ? "GEEN VERBINDING" : rustTekst, fout ? [255, 0, 0] : AMBER, telling);
+    else tekenRust(sc, y0, nu, "", AMBER, "");
   }
   return sc;
 }
@@ -380,12 +397,40 @@ async function toonLijst(lijst, nu, fm) {
   await tabel.present(false);
 }
 
+
+// ------------------------------------------------------------------ waarschuwing bij een nieuwe dringende melding
+async function waarschuwNieuw(fm, lijst, nu, metA1) {
+  const pad = fm.joinPath(fm.documentsDirectory(), "p2000-gemeld.json");
+  const eerste = !fm.fileExists(pad);
+  let gezien = []; try { if (!eerste) gezien = JSON.parse(fm.readString(pad)); } catch (e) { gezien = []; }
+  const set = new Set(gezien), nieuw = [];
+  for (const m of lijst) { const k = m.tijd + "|" + m.tekst; if (!set.has(k)) { set.add(k); nieuw.push(m); } }
+  try { fm.writeString(pad, JSON.stringify([...set].slice(-300))); } catch (e) { /* bijzaak */ }
+  if (eerste) return;  // eerste keer alles als gezien markeren
+  for (const m of nieuw.reverse()) {
+    const dringend = m.crit || m.grip || m.dienst === "mmt" || (metA1 && m.prio === "A1");
+    if (!dringend || (m.wanneer && nu - m.wanneer.getTime() > 30 * 60000)) continue;
+    try {
+      const n = new Notification();
+      n.title = DIENST[m.dienst].kort + (m.prio ? " " + m.prio : "") + " " + plaatsNaam(m.plaats);
+      n.body = m.tijd + " " + omschrijving(m); n.sound = "alert"; n.openURL = URLScheme.forRunningScript();
+      await n.schedule();
+    } catch (e) { /* geen toestemming: stil overslaan */ }
+  }
+}
+function spreekTekst(lijst, aantal, nu) {  // voor Siri/Opdrachten
+  const LANG = { ambu: "ambulance", brw: "brandweer", pol: "politie", mmt: "Lifeliner", meld: "melding" };
+  if (!lijst.length) return "Er zijn geen recente P2000 meldingen voor jouw plaatsen.";
+  return lijst.slice(0, aantal).map((m) => LANG[m.dienst] + (m.prio ? " " + m.prio.split("").join(" ") : "") + " om " + m.tijd + " in " + plaatsNaam(m.plaats).toLowerCase() + ". " + omschrijving(m).toLowerCase() + ".").join(" ");
+}
+
 // ------------------------------------------------------------------ Scriptable (alleen op de iPhone)
+const hexKleur = (k) => "#" + k.map((v) => ("0" + v.toString(16)).slice(-2)).join("");
 async function start() {
   const inst = { ...INSTELLING };
   // Widget-parameter, delen gescheiden door ; : "mono" (wit-op-zwart voor het Helder/Getint-thema), een getal (2 = de
   // tweede nieuwste melding, handig in een widgetstapel om doorheen te vegen) en/of plaatsen, bijv. "2; mono; Den Bosch".
-  let mono = false, idx = 0, alleOud = false;
+  let mono = false, idx = 0, alleOud = false, vlak = false, lijstModus = false, tekstModus = false, metA1 = false;
   const DK = ["ambu", "brw", "pol", "mmt"];
   if (args.widgetParameter && args.widgetParameter.trim()) {
     const delen = args.widgetParameter.split(";").map((s) => s.trim());
@@ -394,10 +439,14 @@ async function start() {
     if (laag.includes("striping")) inst.striping = true;
     if (laag.includes("punten")) inst.punten = true;
     if (laag.includes("voertuigen")) inst.voertuigen = true;
+    if (laag.includes("vlak")) vlak = true;  // hele widget in de kleur van de dienst, zwarte letters
+    if (laag.includes("lijst")) lijstModus = true;  // overzicht van de laatste meldingen
+    if (laag.includes("tekst")) tekstModus = true;  // vergrendelscherm als gewone tekst
+    if (laag.includes("a1")) metA1 = true;  // ook waarschuwen bij A1
     if (laag.includes("oud")) alleOud = true;  // toon altijd de laatste melding, ook als die oud is
     const ds = laag.filter((s) => DK.includes(s)); if (ds.length) inst.diensten = ds;
     const getal = delen.find((s) => /^\d+$/.test(s)); if (getal) idx = Math.max(0, Math.min(19, +getal - 1));
-    const pl = delen.filter((s) => s && !["mono", "oud", "striping", "punten", "voertuigen", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
+    const pl = delen.filter((s) => s && !["mono", "oud", "striping", "punten", "voertuigen", "vlak", "lijst", "tekst", "a1", ...DK].includes(s.toLowerCase()) && !/^\d+$/.test(s)).join(",");
     if (pl) inst.plaatsen = pl.split(",").map((s) => s.trim()).filter(Boolean);
   }
   const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), "p2000-widget-cache.xml");
@@ -422,23 +471,38 @@ async function start() {
   const nieuw = xml ? verwerk(xml, { ...inst, diensten: null }, 80) : [];
   const alles = bewaarHistorie(fm, nieuw, nu);  // de feed houdt maar ~15 minuten bij; wij bewaren een week
   const lijst = inst.diensten ? alles.filter((m) => inst.diensten.includes(m.dienst)) : alles;
+  if (args.shortcutParameter !== undefined && args.shortcutParameter !== null) {  // Siri/Opdrachten: tekst teruggeven
+    const aantal = Math.max(1, Math.min(5, parseInt(args.shortcutParameter, 10) || 1));
+    Script.setShortcutOutput(spreekTekst(lijst, aantal, nu)); Script.complete(); return;
+  }
+  if (config.runsInWidget) await waarschuwNieuw(fm, lijst, nu, metA1);
   if (!config.runsInWidget) { await toonLijst(lijst, nu, fm); Script.complete(); return; }  // tik op de widget: scrollbare lijst
   const fam = config.widgetFamily || "";
   const recent = alleOud ? lijst : lijst.filter((m) => !m.wanneer || nu - m.wanneer.getTime() <= inst.recentMin * 60000);
   const m0 = recent[idx] || null;
   const rustTekst = !recent.length && lijst.length ? "LAATSTE: " + kortLeeftijd(lijst[0], nu) : "";
-  const plek = fam === "large" && m0 ? await zoekPlek(m0, fm) : null;  // kaartje alleen op groot, nooit bij ambulance
+  const dagStart = new Date(nu); dagStart.setHours(0, 0, 0, 0);
+  const vandaag = lijst.filter((m) => m.wanneer && m.wanneer.getTime() >= dagStart.getTime()).length;
+  const telling = vandaag === 1 ? "1 MELDING VANDAAG" : (vandaag || "GEEN") + " MELDINGEN VANDAAG";
+  const lockLed = fam === "accessoryRectangular" && !tekstModus;  // vergrendelscherm: ledscherm in wit
+  if (lockLed) mono = true;
+  if (vlak) inst.spoedBalk = false;
+  const plek = fam === "large" && m0 && !lijstModus ? await zoekPlek(m0, fm) : null;  // kaartje alleen op groot, nooit bij ambulance
   const n = fam === "large" && !plek ? 2 : 1;
-  const sc = maakScherm(recent.slice(idx, idx + n), n, nu, fout, inst, rustTekst);
-  if (mono) for (let i = 0; i < sc.px.length; i++) {  // iOS maakt het toch eenkleurig: kies zelf de helderheid
+  const sc = lijstModus ? maakOverzicht(recent.slice(idx), n, nu) : maakScherm(recent.slice(idx, idx + n), n, nu, fout, inst, rustTekst, telling);
+  let bg = [0, 0, 0];
+  if (vlak && m0 && !lijstModus) {  // vlak thema: achtergrond in dienstkleur, alle letters zwart
+    bg = DIENST[m0.dienst].kleur;
+    for (let i = 0; i < sc.px.length; i++) { const k = sc.px[i]; if (k) sc.px[i] = k === GRIJS ? [70, 70, 70] : [0, 0, 0]; }
+  } else if (mono) for (let i = 0; i < sc.px.length; i++) {  // iOS maakt het toch eenkleurig: kies zelf de helderheid
     const k = sc.px[i]; if (!k) continue;
     const g = Math.min(255, Math.round(255 * Math.pow((0.299 * k[0] + 0.587 * k[1] + 0.114 * k[2]) / 255, 0.6) * 1.1));
     sc.px[i] = [g, g, g];
   }
   const w = new ListWidget();
   w.url = URLScheme.forRunningScript();  // tik = scrollbare lijst met kaartje
-  w.refreshAfterDate = new Date(nu + 5 * 60 * 1000);
-  if (fam.startsWith("accessory")) {  // vergrendelscherm: gewone tekst (iOS maakt het zelf eenkleurig)
+  w.refreshAfterDate = new Date(nu + 60 * 1000);  // iOS beslist zelf; wij vragen elke minuut
+  if (fam.startsWith("accessory") && !lockLed) {  // vergrendelscherm: gewone tekst (iOS maakt het zelf eenkleurig)
     const k1 = m0 ? DIENST[m0.dienst].kort + (m0.prio ? " " + m0.prio : "") + " " + m0.tijd : "P2000";
     if (fam === "accessoryInline") w.addText(m0 ? k1 + " " + plaatsNaam(m0.plaats) : "P2000: geen recente melding");
     else if (fam === "accessoryCircular") { const t = w.addText(m0 ? DIENST[m0.dienst].kort : "P2000"); t.font = Font.boldSystemFont(14); t.centerAlignText(); const t2 = w.addText(m0 ? m0.prio || m0.tijd : "-"); t2.font = Font.systemFont(12); t2.centerAlignText(); }
@@ -452,7 +516,7 @@ async function start() {
     const sch = Device.screenScale(), br = Device.screenSize().width;
     const MAAT = { 440: [170, 364, 382], 430: [170, 364, 382], 428: [170, 364, 382], 414: [169, 360, 376], 402: [158, 338, 354], 393: [158, 338, 354], 390: [158, 338, 354], 375: [155, 329, 345] };
     const t = MAAT[Math.round(br)] || MAAT[402];
-    const pt = fam === "small" ? [t[0], t[0]] : fam === "large" ? [t[1], t[2]] : [t[1], t[0]];
+    const pt = lockLed ? [172, 76] : fam === "small" ? [t[0], t[0]] : fam === "large" ? [t[1], t[2]] : [t[1], t[0]];
     const pw = Math.round(pt[0] * sch), ph = Math.round(pt[1] * sch);
     // Vul de hele widget: cellen net zo breed/hoog als nodig (alleen als dat niet te veel vervormt, anders gecentreerd)
     let cw = pw / 128, ch = (plek ? ph / 2 : ph) / sc.H;
@@ -460,7 +524,7 @@ async function start() {
     const ox = (pw - 128 * cw) / 2, oy = plek ? 0 : (ph - sc.H * ch) / 2;
     const dc = new DrawContext();
     dc.size = new Size(pw, ph); dc.opaque = true; dc.respectScreenScale = false;
-    dc.setFillColor(new Color("#000000")); dc.fillRect(new Rect(0, 0, pw, ph));
+    dc.setFillColor(new Color(hexKleur(bg))); dc.fillRect(new Rect(0, 0, pw, ph));
     const kaartY = Math.round(sc.H * ch) + 6;
     if (plek) {  // kaartje onder het ledscherm
       try { await tekenKaart(dc, plek, 0, kaartY, pw, ph - kaartY); } catch (e) { /* zonder kaartje verder */ }
@@ -468,12 +532,12 @@ async function start() {
     }
     for (let y = 0; y < sc.H; y++) for (let x = 0; x < 128; x++) {
       const k = sc.px[y * 128 + x]; if (!k) continue;
-      dc.setFillColor(new Color("#" + k.map((v) => ("0" + v.toString(16)).slice(-2)).join("")));
+      dc.setFillColor(new Color(hexKleur(k)));
       const x0 = Math.round(ox + x * cw), x1 = Math.round(ox + (x + 1) * cw), y0 = Math.round(oy + y * ch), y1 = Math.round(oy + (y + 1) * ch);
       if (inst.punten) dc.fillEllipse(new Rect(x0 + (x1 - x0) * 0.04, y0 + (y1 - y0) * 0.04, (x1 - x0) * 0.92, (y1 - y0) * 0.92));
       else dc.fillRect(new Rect(x0, y0, x1 - x0, y1 - y0));  // dichte, niet-doorzichtige letters
     }
-    w.backgroundColor = new Color("#000000"); w.setPadding(0, 0, 0, 0);
+    w.backgroundColor = new Color(hexKleur(bg)); w.setPadding(0, 0, 0, 0);
     // Als gewone afbeelding (niet als achtergrond): in het Helder/Getint-thema van iOS verdwijnen achtergronden.
     const im = w.addImage(dc.getImage());
     im.imageSize = new Size(pt[0], pt[1]); im.centerAlignImage();
@@ -490,4 +554,4 @@ async function startVeilig() {
   }
 }
 if (typeof config !== "undefined" && typeof P2000_LOADER === "undefined") startVeilig();
-if (typeof module !== "undefined") module.exports = { leesReserve, tekenVoertuig, kortLeeftijd, leesFeed, beoordeel, verwerk, maakScherm, INSTELLING, omschrijving };
+if (typeof module !== "undefined") module.exports = { maakOverzicht, spoed, leesReserve, tekenVoertuig, kortLeeftijd, leesFeed, beoordeel, verwerk, maakScherm, INSTELLING, omschrijving };
