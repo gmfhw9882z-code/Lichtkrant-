@@ -467,7 +467,9 @@ async function start() {
       dc.fillEllipse(new Rect(ox + x * cel + o, oy + y * cel + o, d, d));
     }
     w.backgroundColor = new Color("#000000"); w.setPadding(0, 0, 0, 0);
-    w.backgroundImage = dc.getImage();
+    // Als gewone afbeelding (niet als achtergrond): in het Helder/Getint-thema van iOS verdwijnen achtergronden.
+    const im = w.addImage(dc.getImage());
+    im.imageSize = new Size(pt[0], pt[1]); im.centerAlignImage();
   }
   Script.setWidget(w);
   Script.complete();
