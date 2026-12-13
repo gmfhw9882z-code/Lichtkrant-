@@ -1,5 +1,6 @@
 # Zet Seinpost (p2000-app/) op GitHub Pages en maakt elke 5 minuten een verse kopie van de P2000-feed
-# (feed.xml), want de feedbeheerder geeft browsers geen toestemming (CORS) om de feed zelf te lezen.
+# (feed.xml) en van nieuws, weerwaarschuwingen en Lifeliner-posities (haal_extra.py), want die bronnen geven browsers
+# geen toestemming (CORS) om ze zelf te lezen.
 # Eenmalig instellen: Settings > Pages > Source: Deploy from a branch > Branch gh-pages, map / (root) > Save.
 # (De workflow zet de site elke keer als nieuwe, losse commit op de branch gh-pages: geen groeiende geschiedenis.)
 name: Seinpost
@@ -29,7 +30,7 @@ jobs:
         run: |
           mkdir -p _site/widget
           cp -r p2000-app/. _site/
-          rm -rf _site/worker _site/*.md
+          rm -rf _site/worker _site/*.md _site/*.py
           cp iphone-widget/P2000-widget.js iphone-widget/P2000-loader.js _site/widget/
           # verse feedkopie; lukt dat niet, dan blijft feed.xml weg en gebruikt de app een andere bron
           if curl -fsS --max-time 25 -A "Seinpost-kopie (GitHub Actions, 1x per 5 min)" https://p2000.brandweer-berkel-enschot.nl/rss.asp -o /tmp/feed.xml && grep -q "<item>" /tmp/feed.xml; then
@@ -38,6 +39,8 @@ jobs:
           else
             echo "Feed ophalen mislukt, geen feed.xml in deze versie"
           fi
+          # extra bronnen (nieuws, weerwaarschuwingen, Lifeliner); mislukt er een, dan ontbreekt alleen dat bestand
+          python3 p2000-app/haal_extra.py _site || true
           ls -la _site
 
       - name: Op de branch gh-pages zetten
