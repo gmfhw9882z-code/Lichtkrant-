@@ -35,6 +35,33 @@ class Scherm128 : public Adafruit_GFX {
     if (x < 0 || y < 0 || x >= 128 || y >= 64) return;
     if (x < kx0_ || x > kx1_ || y < ky0_ || y > ky1_) return;  // buiten het venster (voor schuiftekst)
     if (x < rx0_ || x > rx1_ || y < ry0_ || y > ry1_) return;  // tweede venster (voor rollende letters)
+    if (naarBuf_) {  // rollende letters: eerst in het geheugen, pas klaar op het scherm (geen flits)
+      if (y < by0_ || y > by1_) return;
+      buf_[y * 128 + x] = kleur;
+      return;
+    }
+    zet(x, y, kleur);
+  }
+
+  // Een strook (rijen y0..y1) eerst in het geheugen opbouwen en dan in één keer naar het scherm zetten.
+  // Zo is er nooit een half getekende strook zichtbaar. Lukt het geheugen niet, dan geeft het false.
+  bool startBuf(int16_t y0, int16_t y1) {
+    if (!buf_) buf_ = (uint16_t *)malloc(128 * 64 * sizeof(uint16_t));
+    if (!buf_ || y0 < 0 || y1 > 63 || y0 > y1) return false;
+    by0_ = y0;
+    by1_ = y1;
+    memset(buf_ + y0 * 128, 0, (size_t)(y1 - y0 + 1) * 128 * sizeof(uint16_t));
+    naarBuf_ = true;
+    return true;
+  }
+  void eindBuf() {
+    if (!naarBuf_) return;
+    naarBuf_ = false;
+    for (int16_t y = by0_; y <= by1_; y++)
+      for (int16_t x = 0; x < 128; x++) zet(x, y, buf_[y * 128 + x]);
+  }
+
+  void zet(int16_t x, int16_t y, uint16_t kleur) {
     int16_t kolom = x / 64, rij = y / 32;
     int16_t px = x % 64, py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
@@ -66,4 +93,7 @@ class Scherm128 : public Adafruit_GFX {
   bool onderGedraaid_;
   int16_t kx0_ = 0, ky0_ = 0, kx1_ = 127, ky1_ = 63;
   int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
+  uint16_t *buf_ = nullptr;
+  bool naarBuf_ = false;
+  int16_t by0_ = 0, by1_ = 63;
 };

@@ -21,7 +21,7 @@
     helderheid volgt de zon, slimme stilte (telefoon niet thuis / tv aan), pushberichten op de iPhone
     (ntfy) bij A0 en Lifeliner, Siri-snelkoppeling (/api/snel), laatste melding herhalen, zelftest en
     opstartanimatie, brandweer- en politievoertuig en Lifeliner-helikopter, vuurwerk op 1 januari 00:00.
-  - Versie 5.2 (13 dec): emoji in eigen berichten (34 pixel-emoji, Emoji.h), meer klokthema's en zelf
+  - Versie 5.2 (13 dec): emoji in eigen berichten (35 pixel-emoji, Emoji.h), meer klokthema's en zelf
     thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
     die het echte weer volgt: regen, sneeuw, wolken, onweer met bliksem, mist, zon, sterren (WeerAnim.h).
   - Versie 5.4 (13 dec): rollende letters op de klok: verandert de tijd, de datum of de regel onderaan, dan rollen de
@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.8 (13 dec)"
+#define VERSIE "5.9 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -973,7 +973,7 @@ void feedTaak(void *) {
       if ((inst.weerAan || inst.weerAnim) && (int32_t)(millis() - weerVolgende) >= 0) {  // ook voor de achtergrond (5.2)
         bool wOk = haalWeer();
         Serial.printf("Weer: %s\n", wOk ? "ok" : "mislukt");
-        weerVolgende = millis() + (wOk ? 15UL * 60 * 1000 : 2UL * 60 * 1000);
+        weerVolgende = millis() + (wOk ? 15UL * 60 * 1000 : 30UL * 1000);
         schermOpnieuw = true;
       }
       // telefoon thuis? tv aan? elke minuut
@@ -1457,6 +1457,7 @@ const char *WEER_LAT = "51.69";
 const char *WEER_LON = "5.30";
 struct Weer { bool geldig; float temp; int code; int kans; uint32_t wanneer; } weer = {false, 0, 0, 0, 0};
 volatile uint16_t weerVersie = 0;
+int weerFout = 0;  // 0 = ok, anders http-code of -1
 
 // zoek "naam": en lees het getal erachter
 bool jsonGetal(const char *s, const char *naam, float &uit) {
@@ -1475,18 +1476,32 @@ bool jsonGetal(const char *s, const char *naam, float &uit) {
 bool haalWeer() {
   WiFiClientSecure veilig;
   veilig.setInsecure();
-  HTTPClient http;
-  http.setTimeout(8000);
   char url[260];
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code"
            "&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%%2FAmsterdam",
            WEER_LAT, WEER_LON);
-  if (!http.begin(veilig, url)) return false;
-  int code = http.GET();
-  if (code != 200) { http.end(); return false; }
-  String s = http.getString();
-  http.end();
+  // Eerst gewoon http (geen TLS: kost veel geheugen, en dat ontbrak waarschijnlijk), dan pas https.
+  String s;
+  weerFout = 0;
+  for (int poging = 0; poging < 2; poging++) {
+    HTTPClient h2;
+    h2.setTimeout(8000);
+    String u = String(url);
+    bool ok = false;
+    if (poging == 0) {
+      u.replace("https://", "http://");
+      WiFiClient gewoon;
+      ok = h2.begin(gewoon, u);
+      if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
+      h2.end();
+    } else {
+      ok = h2.begin(veilig, u);
+      if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
+      h2.end();
+    }
+  }
+  if (!s.length()) { if (!weerFout) weerFout = -1; return false; }
   const char *c = strstr(s.c_str(), "\"current\":{");
   const char *h = strstr(s.c_str(), "\"hourly\":{");
   float t, w;
@@ -2233,6 +2248,9 @@ uint16_t tintKleur(int h) {  // 0 = rood ... 300 = paars
 RolItem rolTijd, rolDatum, rolOnder;
 bool rolReset = true;          // true: het rustscherm komt net terug, niet rollen maar meteen tonen
 bool rolActief = false;        // er rolt nu iets: loop() tekent dan elke ronde opnieuw
+int16_t rolBY0 = 64, rolBY1 = -1;  // de rijen waar iets rolt (voor het tekenen per strook)
+bool rolBandAan = false;       // deze ronde alleen de strook met rollende letters opnieuw tekenen
+void rolBand(int16_t y0, int16_t y1) { if (y0 < rolBY0) rolBY0 = y0; if (y1 > rolBY1) rolBY1 = y1; }
 int16_t rolAf = 0;             // hoeveel pixels de tijd nu is opgerold (0 = klaar)
 const char *rolOudTijd = nullptr;
 // Vergelijkt met wat er stond; geeft true zolang er gerold wordt. off = 0..8*sz pixels.
@@ -2275,6 +2293,7 @@ void rolRegel(RolItem &r, const char *nieuw, int16_t y, uint16_t kleur, bool reg
   scherm->geenRolKlem();
   rustVakOpnemen = op;
   rolActief = true;
+  rolBand(y, y + 7);
 }
 
 // Digitale cijfers: zeven streepjes in hetzelfde vak als een gewoon cijfer (5x7 keer de grootte).
@@ -2420,7 +2439,16 @@ void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
 }
 
 void tekenRust() {
-  scherm->fillScreen(ZWART);
+  bool strook = rolBandAan && rolBY1 >= rolBY0;
+  int16_t bandY0 = rolBY0, bandY1 = rolBY1;
+  rolBY0 = 64;
+  rolBY1 = -1;
+  if (strook) {
+    scherm->geenKlem();
+    scherm->geenRolKlem();
+    strook = scherm->startBuf(bandY0 > 0 ? bandY0 - 1 : 0, bandY1 < 63 ? bandY1 + 1 : 63);
+  }
+  if (!strook) scherm->fillScreen(ZWART);
   nRustVak = 0;
   rustVakOpnemen = true;
   char buf[24];
@@ -2455,7 +2483,7 @@ void tekenRust() {
   bool roltT = rolStap(rolTijd, tijdKopie, szT, offT) && strlen(rolTijd.oud) == strlen(tijdKopie);
   rolAf = roltT ? offT : 0;
   rolOudTijd = roltT ? rolTijd.oud : nullptr;
-  if (roltT) rolActief = true;
+  if (roltT) { rolActief = true; rolBand(yTijd, yTijd + 7 * szT); }
   tekenTijd(tijdKopie, yTijd, szT, th);
   rolAf = 0;
   rolOudTijd = nullptr;
@@ -2479,6 +2507,7 @@ void tekenRust() {
   rustVakOpnemen = false;
   (void)kKlok;
   DATUM = oudDatum;
+  scherm->eindBuf();  // strook in één keer op het scherm
 }
 
 // ===================================================================== eigen bericht tekenen
@@ -2780,6 +2809,7 @@ String bouwStatus() {
   jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
   jsGetal(o, "wacht", nWacht, true);
   jsGetal(o, "weerOk", weer.geldig ? 1 : 0, true);
+  jsGetal(o, "weerFout", weerFout, true);
   jsGetal(o, "temp", weer.geldig ? lroundf(weer.temp) : 0, true);
   jsGetal(o, "weerCode", weer.code, true);
   jsGetal(o, "regen", weer.kans, true);
@@ -4272,9 +4302,11 @@ void loop() {
         vorigeRood = rood;
         vorigeAnim = soort;
         vorigeSterkte = sterkte;
-      } else if (rolActief) {  // letters rollen: elke ronde opnieuw tekenen tot ze stilstaan
+      } else if (rolActief) {  // letters rollen: elke ronde alleen de strook opnieuw tekenen tot ze stilstaan
+        rolBandAan = true;
         tekenRust();
-        anim.stap(scherm, rustVrij, nu, true);
+        rolBandAan = false;
+        anim.stap(scherm, rustVrij, nu, false);
       } else anim.stap(scherm, rustVrij, nu, false);
       break;
     }

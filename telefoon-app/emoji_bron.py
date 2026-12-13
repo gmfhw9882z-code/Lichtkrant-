@@ -79,6 +79,8 @@ EMOJI = [
      ["...N...", "..NNN..", ".NNNNN.", ".NWNWN.", "NNNNNNN", "NNNNNNN", "NNNNNNN"]),
     ("aubergine", [0x1F346],
      ["....GG.", "...GVV.", "..VVVV.", ".VVVVV.", "VVVVV..", "VVVV...", ".VV...."]),
+    ("piemel", [0x2970],  # tekst "\u03b5\u2970" (epsilon + pijl): de epsilon wordt weggelaten, zie utf8NaarIntern
+     [".......", "PP.....", "PPPPPPR", "PPPPPPR", "PP.....", ".......", "......."]),
 ]
 assert len(EMOJI) <= 128  # intern 0x80 + nummer
 for n, cps, spr in EMOJI:
