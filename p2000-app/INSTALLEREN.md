@@ -31,7 +31,7 @@ De worker haalt de feed hooguit eens per 30 seconden op, ook al verversen meerde
 ## 4. Lichtkrant bedienen (thuis én onderweg)
 Een https-pagina mag niet met `http://lichtkrant.local` praten (browser blokkeert dat). Daarom werkt de bediening zo:
 - **Thuis, volledige bediening**: knop **Open lichtkrant-app (thuis)** opent de app die op de lichtkrant zelf draait.
-- **Afstandsbediening vanuit Seinpost**: de knoppen sturen een bericht naar het ntfy-onderwerp `<jouw-onderwerp>-bed`. Software **5.9 of nieuwer** op de lichtkrant luistert daarnaar (elke 15 s) en voert het uit. Zet in de lichtkrant-app *Push* aan, kies een **lang, willekeurig onderwerp** (het onderwerp is het wachtwoord: wie het kent kan de lichtkrant bedienen) en vul hetzelfde onderwerp in bij Seinpost > Lichtkrant.
+- **Afstandsbediening vanuit Seinpost**: de knoppen sturen een bericht naar het ntfy-onderwerp `<jouw-onderwerp>-bed`. Software **5.10 of nieuwer** op de lichtkrant luistert daarnaar (elke 15 s) en voert het uit. Zet in de lichtkrant-app *Push* aan, kies een **lang, willekeurig onderwerp (minstens 16 tekens, anders doet de lichtkrant niet mee)** (het onderwerp is het wachtwoord: wie het kent kan de lichtkrant bedienen) en vul hetzelfde onderwerp in bij Seinpost > Lichtkrant.
 - Er komt geen bevestiging terug; de knop meldt alleen dat het bericht is verstuurd.
 
 ## 5. Meldingen als de app dicht is

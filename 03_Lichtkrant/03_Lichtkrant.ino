@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.9 (13 dec)"
+#define VERSIE "5.10 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -251,6 +251,22 @@ void schoonTekst(char *doel, const String &bron, size_t n);
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
 Push pushRij[4];
 int nPush = 0;
+
+// Afstandsbediening via ntfy (versie 5.10): de feed-taak leest opdrachten van het onderwerp "<pushonderwerp>-bed"
+// en zet er één in dit postvak; loop() voert hem uit (zodat alles op dezelfde taak gebeurt als de web-API).
+struct AfstandOpdracht {
+  volatile bool vol = false;
+  char c[12] = "";
+  char tekst[130] = "";
+  char kleur[12] = "";
+  char rtttl[90] = "";
+  char soort[10] = "";
+  long duur = 30;
+  int hm = -1, hr = -1, vol_ = -1;
+};
+AfstandOpdracht afstand;
+String afstandVorigeId = "";
+uint32_t afstandVolgende = 0;
 
 Filter filter;
 // Geen gedeelde Preferences meer (13 dec, codecontrole): de feed-taak en loop() bewaarden soms tegelijk iets
@@ -966,6 +982,7 @@ void feedTaak(void *) {
       nPush = 0;
       xSemaphoreGive(slot);
       for (int i = 0; i < np; i++) stuurPush(p[i].titel, p[i].tekst, p[i].prio, p[i].tags);
+      pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
       controleerStoring(ok);
       autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
@@ -1628,6 +1645,108 @@ int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *ta
   Serial.printf("Pushbericht: HTTP %d\n", code);
   return code;
 }
+// ---------- afstandsbediening via ntfy (versie 5.10)
+// Seinpost (webapp op GitHub Pages) kan niet rechtstreeks met de lichtkrant praten (https -> http wordt geblokkeerd).
+// Daarom publiceert hij een opdracht ("c=bericht&tekst=...", url-gecodeerd) op ntfy.sh/<pushonderwerp>-bed en
+// vraagt de lichtkrant elke 15 seconden of er iets staat. Het onderwerp is het wachtwoord: minstens 16 tekens.
+String urlOntcijfer(const String &t) {
+  String o;
+  o.reserve(t.length());
+  for (unsigned i = 0; i < t.length(); i++) {
+    char c = t[i];
+    if (c == '+') o += ' ';
+    else if (c == '%' && i + 2 < t.length() + 0 && isxdigit(t[i + 1]) && isxdigit(t[i + 2])) {
+      o += (char)strtol(t.substring(i + 1, i + 3).c_str(), nullptr, 16);
+      i += 2;
+    } else o += c;
+  }
+  return o;
+}
+String urlVeld(const String &q, const char *naam) {
+  String sl = String("&") + q;
+  String zoek = String("&") + naam + "=";
+  int a = sl.indexOf(zoek);
+  if (a < 0) return "";
+  a += zoek.length();
+  int e = sl.indexOf('&', a);
+  return urlOntcijfer(sl.substring(a, e < 0 ? sl.length() : e));
+}
+// Haal een tekstveld uit een JSON-regel van ntfy ("key":"waarde"); waarden uit onze opdrachten bevatten geen escapes.
+String jsonTekst(const String &r, const char *sleutel) {
+  String zoek = String("\"") + sleutel + "\":\"";
+  int a = r.indexOf(zoek);
+  if (a < 0) return "";
+  a += zoek.length();
+  int e = r.indexOf('"', a);
+  return e < 0 ? "" : r.substring(a, e);
+}
+void zetAfstandOpdracht(const String &q) {
+  if (afstand.vol) return;
+  String c = urlVeld(q, "c");
+  if (!c.length() || c.length() >= sizeof(afstand.c)) return;
+  long t = urlVeld(q, "t").toInt();
+  if (tijdGeldig() && t > 0 && labs((long)time(nullptr) - t) > 600) return;  // te oud of van de toekomst
+  kopie(afstand.tekst, urlVeld(q, "tekst").c_str(), sizeof(afstand.tekst));
+  kopie(afstand.c, c.c_str(), sizeof(afstand.c));
+  kopie(afstand.kleur, urlVeld(q, "kleur").c_str(), sizeof(afstand.kleur));
+  kopie(afstand.rtttl, urlVeld(q, "rtttl").c_str(), sizeof(afstand.rtttl));
+  kopie(afstand.soort, urlVeld(q, "soort").c_str(), sizeof(afstand.soort));
+  afstand.duur = urlVeld(q, "duur").toInt();
+  afstand.hm = urlVeld(q, "hm").length() ? urlVeld(q, "hm").toInt() : -1;
+  afstand.hr = urlVeld(q, "hr").length() ? urlVeld(q, "hr").toInt() : -1;
+  afstand.vol_ = urlVeld(q, "vol").length() ? urlVeld(q, "vol").toInt() : -1;
+  afstand.vol = true;
+}
+void pollAfstand() {
+  if (!inst.pushAan || strlen(inst.pushTopic) < 16 || strlen(inst.pushTopic) > 40 || WiFi.status() != WL_CONNECTED) return;
+  if ((int32_t)(millis() - afstandVolgende) < 0) return;
+  afstandVolgende = millis() + 15000;
+  WiFiClientSecure veilig;
+  veilig.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  String since = afstandVorigeId.length() ? afstandVorigeId : (tijdGeldig() ? String((long)time(nullptr)) : String("30s"));
+  String url = String("https://ntfy.sh/") + inst.pushTopic + "-bed/json?poll=1&since=" + since;
+  if (!http.begin(veilig, url)) return;
+  int code = http.GET();
+  if (code == 200 && http.getSize() < 6000) {
+    String body = http.getString();
+    int n = 0, pos = 0;
+    while (pos < (int)body.length() && n < 3) {
+      int e = body.indexOf('\n', pos);
+      String regel = body.substring(pos, e < 0 ? body.length() : e);
+      pos = e < 0 ? body.length() : e + 1;
+      if (regel.indexOf("\"event\":\"message\"") < 0) continue;
+      String id = jsonTekst(regel, "id");
+      if (id.length()) afstandVorigeId = id;
+      zetAfstandOpdracht(jsonTekst(regel, "message"));
+      n++;
+    }
+  }
+  http.end();
+}
+// Wordt vanuit loop() aangeroepen.
+void verwerkAfstand() {
+  if (!afstand.vol) return;
+  String c = afstand.c;
+  Serial.printf("Afstandsbediening: %s\n", afstand.c);
+  if (c == "bericht" && afstand.tekst[0]) startBericht(String(afstand.tekst), afstand.kleur, afstand.rtttl, afstand.duur > 0 ? afstand.duur : 30);
+  else if (c == "stop") { bericht.actief = false; speler.stop(); schermOpnieuw = true; }
+  else if (c == "test") doeTest(String(afstand.soort));
+  else if (c == "herhaal") doeHerhaal();
+  else if (c == "overzicht") { char b[100]; maakOverzicht(b, sizeof(b)); startBericht(b, "#ffaa3c", "", 60); }
+  else if (c == "feest") startShow();
+  else if (c == "zoekupdate") { if (WiFi.status() == WL_CONNECTED) updVraag = true; }
+  else if (c == "inst") {
+    if (afstand.hm >= 0) inst.helderMelding = constrain(afstand.hm, 5, MAX_HELDER);
+    if (afstand.hr >= 0) inst.helderRust = constrain(afstand.hr, 1, 60);
+    if (afstand.vol_ >= 0) inst.volume = constrain(afstand.vol_, 1, 10);
+    bewaarInstellingen();
+    schermOpnieuw = true;
+  }
+  afstand.vol = false;
+}
+
 void zetPushInRij(const Melding &m) {
   if (!inst.pushAan || !inst.pushTopic[0] || nPush >= 4) return;
   bool a0 = m.crit || !strcmp(m.prio, "A0"), mmt = m.dienst == D_MMT;
@@ -2828,6 +2947,7 @@ String bouwStatus() {
   jsGetal(o, "bouw", BOUW, true);
   jsVeld(o, "upd", updInfo, true);
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
+  jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // 5.10: bediening via ntfy
   o += ",\"inst\":{";
   jsGetal(o, "hm", inst.helderMelding, false);
   jsGetal(o, "hr", inst.helderRust, true);
@@ -3307,10 +3427,10 @@ void controleerPlanning() {
 }
 
 // Testmelding: soort = a0, mmt, a1, brw, pol (standaard a1). Telt niet mee voor "vandaag".
-void apiTest() {
+// Testmelding laten zien (gebruikt door de app en door de afstandsbediening via ntfy)
+void doeTest(const String &soort) {
   Melding m;
   memset(&m, 0, sizeof(m));
-  String soort = server.arg("soort");
   Serial.printf("App: test %s ontvangen (%lu s na start)\n", soort.c_str(), (unsigned long)(millis() / 1000));
   m.dienst = D_AMBU;
   strcpy(m.prio, "A1");
@@ -3347,6 +3467,9 @@ void apiTest() {
   } else nieuweMelding(m);
   testBezig = false;
   xSemaphoreGive(slot);
+}
+void apiTest() {
+  doeTest(server.arg("soort"));
   stuurOk();
 }
 
@@ -3407,14 +3530,18 @@ void apiOverzichtNu() {
 }
 
 // Laatste echte melding nog een keer op het scherm (telt niet opnieuw mee).
-void apiHerhaal() {
-  if (!heeftLaatste) { stuurFout("nog geen melding"); return; }
+bool doeHerhaal() {
+  if (!heeftLaatste) return false;
   xSemaphoreTake(slot, portMAX_DELAY);
   if (heeftHuidig) inWachtrij(huidig);
   Melding m = laatsteMelding;
   start(m);
   xSemaphoreGive(slot);
   piep(m);
+  return true;
+}
+void apiHerhaal() {
+  if (!doeHerhaal()) { stuurFout("nog geen melding"); return; }
   stuurOk();
 }
 
@@ -4219,6 +4346,7 @@ void loop() {
   server.handleClient();
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
+  verwerkAfstand();
   speler.stap();
   uint32_t m3 = millis(); meetDeel(2, m3 - m2);
   wifiStap();

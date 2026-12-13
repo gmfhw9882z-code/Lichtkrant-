@@ -724,7 +724,7 @@ const isHttps = location.protocol === "https:";
 function lkUitleg() {
   const ok = !!inst.lkTopic;
   $("#lk-uitleg").innerHTML = `<div class="melding ${ok ? "goed" : ""}"><b>${ok ? "Afstandsbediening staat aan." : "Afstandsbediening nog niet ingesteld."}</b><br>${isHttps
-    ? "Deze pagina is https, de lichtkrant praat alleen http op je wifi: de browser blokkeert dat. Daarom gaan de knoppen via een ntfy-onderwerp (werkt thuis én onderweg). Een nieuwe lichtkrant-software (5.9 of hoger) luistert daarnaar."
+    ? "Deze pagina is https, de lichtkrant praat alleen http op je wifi: de browser blokkeert dat. Daarom gaan de knoppen via een ntfy-onderwerp (werkt thuis én onderweg). Een nieuwe lichtkrant-software (5.10 of hoger) luistert daarnaar."
     : "Je opent deze pagina via http, dus rechtstreeks praten met de lichtkrant kan."}</div>
     <p>Voor thuis staat de volledige bediening ook gewoon op de lichtkrant zelf: tik op <b>Open lichtkrant-app (thuis)</b>.</p>`;
   const a = (inst.lkAdres || "lichtkrant.local").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
@@ -732,7 +732,8 @@ function lkUitleg() {
 }
 async function lk(cmd, args = {}) {
   if (!inst.lkTopic) { toast("Vul eerst het ntfy-onderwerp in (onderaan)", true); return false; }
-  const b = JSON.stringify({ c: cmd, ...args, t: Math.floor(Date.now() / 1000) });
+  if (inst.lkTopic.length < 16) { toast("Onderwerp te kort: minstens 16 tekens (het is je wachtwoord)", true); return false; }
+  const b = new URLSearchParams({ c: cmd, ...args, t: String(Math.floor(Date.now() / 1000)) }).toString();  // url-gecodeerd: de lichtkrant leest het zonder JSON-parser
   try {
     const r = await fetch(NTFY + encodeURIComponent(inst.lkTopic + "-bed"), { method: "POST", body: b });
     if (!r.ok) throw new Error("HTTP " + r.status);
