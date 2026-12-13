@@ -54,6 +54,7 @@ class Scherm128 : public Adafruit_GFX {
     naarBuf_ = true;
     return true;
   }
+  void geefBuf() { if (buf_ && !naarBuf_) { free(buf_); buf_ = nullptr; } }  // na het rollen weer vrijgeven (16 kB)
   void eindBuf() {
     if (!naarBuf_) return;
     naarBuf_ = false;
