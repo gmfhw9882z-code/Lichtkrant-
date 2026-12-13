@@ -271,7 +271,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
     <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
     <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
-    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet, op Koningsdag een oranje klok. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
+    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
     <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
   </div>
 
@@ -973,7 +973,10 @@ $("nieuwPlaats").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDef
 // [naam, tijd, tweede kleur, datum, effect]; effect 0 effen, 1 verloop omlaag, 2 verloop opzij, 3 regenboog, 4 om en om
 const THEMA=[["oranje","#ffaa3c","#ffaa3c","#c88232",0],["wit","#ffffff","#ffffff","#969696",0],["blauw","#4696ff","#4696ff","#2864c8",0],["groen","#28dc5a","#28dc5a","#1e963c",0],["rood","#ff281e","#ff281e","#aa1e14",0],["paars","#be5aff","#be5aff","#783cb4",0],
   ["eigen kleur","#ffaa3c","#ffaa3c","#c88232",0],
-  ["regenboog","#ff0000","#ff0000","#aaaaaa",3],["zonsondergang","#ffd200","#ff1e78","#ff6e3c",1],["ijs","#ffffff","#2896ff","#6eb4ff",1],["kerst","#e6141e","#1ec83c","#ffbe3c",4],["neon","#ff32c8","#28dcff","#28dcff",2]];
+  ["regenboog","#ff0000","#ff0000","#aaaaaa",3],["zonsondergang","#ffd200","#ff1e78","#ff6e3c",1],["ijs","#ffffff","#2896ff","#6eb4ff",1],["kerst","#e6141e","#1ec83c","#ffbe3c",4],["neon","#ff32c8","#28dcff","#28dcff",2],
+  null,null,null,null, // 12-15: eigen thema's
+  ["kerstboom","#e6141e","#1ec83c","#ffbe3c",4,1],["carnaval","#ff1e1e","#ffdc00","#ffffff",4,2],["halloween","#ff7800","#aa3cff","#aa3cff",4,3],["valentijn","#ff286e","#ffffff","#ff78aa",2,4],
+  ["oud en nieuw","#ffc83c","#ffffff","#c8aa5a",1,5],["hollandse vlag","#e61e28","#3c6eff","#ffffff",4,6],["verjaardag","#ff3ca0","#ffd200","#3cc8ff",3,7],["lente","#ffe600","#3cdc5a","#ff96c8",1,8]];
 const EFFECTEN=["Effen","Verloop omlaag","Verloop opzij","Regenboog","Om en om"];
 const klokLed=new Led($("klokVoorbeeld"));
 // eigen thema: "effect,#tijd,#tijd2,#datum,naam"
@@ -985,7 +988,7 @@ function themaNu(){
   const kt=S.inst.kt|0;
   if(kt===6&&leesHex(S.inst.kk)){const k=leesHex(S.inst.kk);return{e:0,t1:k,t2:k,dat:rgbNaarHex(...hexNaarRgb(k).map(x=>Math.floor(x*7/10)))}}
   if(kt>=12&&kt<=15){const o=leesEigenThema(S.inst["e"+(kt-12)]);if(o)return o}
-  const t=THEMA[kt<12?kt:0];return{e:t[4],t1:t[1],t2:t[2],dat:t[3]};
+  const t=THEMA[(kt<12||(kt>=16&&kt<24))?kt:0];return{e:t[4],t1:t[1],t2:t[2],dat:t[3],deco:t[5]|0};
 }
 function themaAchtergrond(o){
   return o.e===1?`linear-gradient(180deg,${o.t1},${o.t2})`:o.e===2?`linear-gradient(90deg,${o.t1},${o.t2})`:o.e===3?"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)":o.e===4?`linear-gradient(90deg,${o.t1} 50%,${o.t2} 50%)`:o.t1;
@@ -1020,6 +1023,33 @@ function weerSoort(c,uur){const n=uur<7||uur>=19;if(c<=1)return n?1:0;if(c===2)r
 function regenboogKleur(i,nu){const h=(i*25+Math.floor(nu/10))%360;return hsv(h)}
 let vakken=[];const vrij=(x,y)=>!vakken.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h);
 const neemVak=(x,y,w,h)=>vakken.push([x-1,y-1,w+2,h+2]);
+// versiering bij een thema (versie 5.6), zelfde plaatjes als op de ESP32
+const DECO_KLEUR={R:"#e11e28",G:"#1eaa3c",Y:"#ffd200",B:"#824b1e",O:"#ff7800",K:"#000000",W:"#ffffff",S:"#a0a0aa",H:"#ff286e"};
+const DECO={
+  boom:[".......Y.......","......YYY......",".......G.......","......GGG......",".....GGRGG.....","....GGGGGGG....","......GGG......",".....GGGGG.....","....GGYGGGG....","...GGGGGGGGG...",".....GGGGG.....","....GGGGGRG....","...GGGGGGGGG...","..GGGGYGGGGGG..",".GGGGGGGGGGGGG.","......BBB......","......BBB......"],
+  pompoen:["......G......",".....GG......","...OOOOOOO...",".OOOOOOOOOOO.","OOOKOOOOOKOOO","OOKKKOOOKKKOO","OOOOOOKOOOOOO","OOKOKOKOKOKOO","OOOKKKKKKKOOO",".OOOOOOOOOOO.","...OOOOOOO..."],
+  hart:[".HHH...HHH.","HHHHH.HHHHH","HHHHHHHHHHH","HHHHHHHHHHH",".HHHHHHHHH.","..HHHHHHH..","...HHHHH...","....HHH....",".....H....."],
+  glinster:["...W...","...Y...","WYYYYYW","...Y...","...W..."],
+  ballon:["..PPPPP..",".PPWPPPP.","PPWPPPPPP","PPPPPPPPP","PPPPPPPPP","PPPPPPPPP",".PPPPPPP.","..PPPPP..","...PPP...","....P....","....S....","...S.....","....S....","...S....."],
+  tulp:["R.RRR.R","RRRRRRR","RRRRRRR",".RRRRR.","...G...","...G...",".G.G...",".GGG.G.","...GGG.","...G...","...G...","...G..."]};
+function decoPlaatje(l,pl,x,y,hoofd){const h=pl.length,w=pl[0].length;neemVak(x,y,w,h);
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++){const ch=pl[r][c];if(ch!==".")l.zet(x+c,y+r,ch==="P"?hoofd:DECO_KLEUR[ch])}}
+function decoRand(l,kl,dik){neemVak(0,0,128,dik);neemVak(0,64-dik,128,dik);neemVak(0,0,dik,64);neemVak(128-dik,0,dik,64);
+  const n=kl.length;
+  for(let x=0;x<128;x++)for(let d=0;d<dik;d++){l.zet(x,d,kl[Math.floor(x/4)%n]);l.zet(127-x,63-d,kl[Math.floor(x/4)%n])}
+  for(let y=0;y<64;y++)for(let d=0;d<dik;d++){l.zet(127-d,y,kl[(Math.floor(y/4)+32)%n]);l.zet(d,63-y,kl[(Math.floor(y/4)+32)%n])}}
+function tekenDeco(l,deco,groot,yM,dik){
+  if(deco===2)return decoRand(l,["#ff1e1e","#ffffff","#ffd200"],dik);
+  if(deco===6)return decoRand(l,["#e61e28","#ffffff","#285ae6"],dik);
+  if(groot)return;
+  const P=(k,x,y,c)=>decoPlaatje(l,DECO[k],x,y,c);
+  if(deco===1){P("boom",2,yM-8);P("boom",111,yM-8)}
+  else if(deco===3){P("pompoen",3,yM-5);P("pompoen",112,yM-5)}
+  else if(deco===4){P("hart",4,yM-4);P("hart",113,yM-4)}
+  else if(deco===5){P("glinster",4,yM-9);P("glinster",11,yM+3);P("glinster",116,yM-7);P("glinster",108,yM+4)}
+  else if(deco===7){P("ballon",5,yM-9,"#ff3ca0");P("ballon",114,yM-9,"#3cc8ff")}
+  else if(deco===8){P("tulp",6,yM-6);P("tulp",115,yM-6)}
+}
 function tekenKlok(nu){
   if(!S)return;nu=nu||performance.now();let o=themaNu(),[k,dk]=[o.t1,o.dat];const i=S.inst,g=!!i.kg,n=new Date(),rood=!!i.nr&&!!S.nacht;
   if(rood){k="#c80000";dk="#6e0000";o={e:0,t1:k,t2:k,dat:dk}}
@@ -1028,6 +1058,7 @@ function tekenKlok(nu){
   const metWeer=!!i.wa&&!!S.weerOk;
   const yT=metWeer?(g?1:3):(g?4:8),yD=metWeer?(g?31:27):(g?38:36),yO=metWeer?(g?54:52):50;
   klokLed.wis();
+  if(!rood)tekenDeco(klokLed,o.deco|0,g,yT+(g?14:10),(g&&metWeer)?1:2);
   neemVak(...tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,g?4:3,o,i.ks|0));
   mid(["ZO","MA","DI","WO","DO","VR","ZA"][n.getDay()]+" "+n.getDate()+" "+["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][n.getMonth()]+" "+n.getFullYear(),yD,1,dk);
   if(metWeer){
@@ -1044,6 +1075,7 @@ function tekenKlok(nu){
   if(!S.feed){mid("GEEN VERBINDING",yO,1,rood?dk:"#ff0000");tekenAnim(rood,nu);klokLed.toon();return}
   const regels=[];
   if(S.jarig){let t=(i.vn||"IEMAND")+" IS JARIG!";if(tw(t,1)>124)t="HIEP HIEP HOERA!";regels.push([t,1])}
+  if(i.wa&&S.weerOk){const c=S.weerCode,w=c<=1?"HELDER":c===2?"HALF BEWOLKT":c===3?"BEWOLKT":(c===45||c===48)?"MIST":(c>=51&&c<=57)?"MOTREGEN":((c>=71&&c<=77)||c===85||c===86)?"SNEEUW":c>=95?"ONWEER":"REGEN";regels.push([w+" "+Math.round(S.temp)+"C",0])}
   regels.push([S.teller+(S.teller===1?" MELDING VANDAAG":" MELDINGEN VANDAAG"),0]);
   if(i.ja&&jaarInfo&&jaarInfo.jaar){let t=jaarInfo.jaar+": "+jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";if(tw(t,1)>124)t=jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";regels.push([t,0]);
     if(jaarInfo.recA1||jaarInfo.recMmt)regels.push(["RECORD: "+jaarInfo.recA1+" A1 "+jaarInfo.recMmt+" MMT",0])}
@@ -1065,6 +1097,7 @@ function animKeuze(){
   if(weerBekijk!=="echt")return[weerBekijk,2,weerBekijk==="sterren"];
   const i=S.inst,u=new Date().getHours(),nacht=u<7||u>=19;
   if(i.wn&&S.weerOk){const [a,b]=weerAnimVan(S.weerCode,nacht);return[a,b,nacht]}
+  if(i.wn)return["geen",2,false]; // weer op de achtergrond aan maar geen weer: leeg, geen nep-sneeuw
   if(i.sz&&new Date().getMonth()===11)return["sneeuw",2,false];
   return["geen",2,false];
 }
@@ -1114,7 +1147,7 @@ function bouwKlok(){
   const d=$("klokKleuren");d.innerHTML="";
   const p=$("klokKiezerPlek"),kt=S.inst.kt|0;
   const kies=(i,b)=>{themaBewerk=null;$("themaBewerk").innerHTML="";zet("kt",i);p.innerHTML="";bouwKlok()};
-  THEMA.forEach(([n,t1,t2,dat,e],i)=>{if(i===6)return;const b=el("button",{className:"kleur"+(kt===i?" aan":""),title:n,ariaLabel:"Thema "+n});b.style.background=themaAchtergrond({e,t1,t2});b.onclick=()=>kies(i,b);d.append(b)});
+  THEMA.forEach((th,i)=>{if(i===6||!th)return;const [n,t1,t2,dat,e]=th;const b=el("button",{className:"kleur"+(kt===i?" aan":""),title:n,ariaLabel:"Thema "+n});b.style.background=themaAchtergrond({e,t1,t2});b.onclick=()=>kies(i,b);d.append(b)});
   const e=eigenRondje(leesHex(S.inst.kk),kt===6,"Eigen klokkleur kiezen");
   e.onclick=()=>{if(p.firstChild){p.innerHTML="";return}
     if((S.inst.kt|0)!==6)zet("kt",6);if(!leesHex(S.inst.kk))zet("kk","#ffaa3c");themaBewerk=null;$("themaBewerk").innerHTML="";
