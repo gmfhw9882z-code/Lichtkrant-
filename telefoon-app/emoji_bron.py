@@ -75,8 +75,12 @@ EMOJI = [
      ["..YYY..", ".YY....", "YY.....", "YY.....", "YY.....", ".YY....", "..YYY.."]),
     ("regenboog", [0x1F308],
      ["..RRR..", ".ROOOR.", "ROYYYOR", "OYG.GYO", "YGB.BGY", "GB...BG", "B.....B"]),
+    ("drol", [0x1F4A9],
+     ["...N...", "..NNN..", ".NNNNN.", ".NWNWN.", "NNNNNNN", "NNNNNNN", "NNNNNNN"]),
+    ("aubergine", [0x1F346],
+     ["....GG.", "...GVV.", "..VVVV.", ".VVVVV.", "VVVVV..", "VVVV...", ".VV...."]),
 ]
-assert len(EMOJI) <= 32
+assert len(EMOJI) <= 128  # intern 0x80 + nummer
 for n, cps, spr in EMOJI:
     assert len(spr) == 7 and all(len(r) == 7 for r in spr), n
     assert all(ch == "." or ch in PALET for r in spr for ch in r), n
@@ -116,7 +120,7 @@ if __name__ == "__main__":
     elif wat == "png":
         from PIL import Image, ImageDraw
         s = 14
-        im = Image.new("RGB", (8 * 9 * s, 4 * 9 * s), (8, 8, 10))
+        im = Image.new("RGB", (8 * 9 * s, 5 * 9 * s), (8, 8, 10))
         dr = ImageDraw.Draw(im)
         for i, (n, cps, spr) in enumerate(EMOJI):
             ox, oy = (i % 8) * 9 * s + s, (i // 8) * 9 * s + s

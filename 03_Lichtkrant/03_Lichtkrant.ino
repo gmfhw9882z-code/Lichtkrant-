@@ -21,7 +21,7 @@
     helderheid volgt de zon, slimme stilte (telefoon niet thuis / tv aan), pushberichten op de iPhone
     (ntfy) bij A0 en Lifeliner, Siri-snelkoppeling (/api/snel), laatste melding herhalen, zelftest en
     opstartanimatie, brandweer- en politievoertuig en Lifeliner-helikopter, vuurwerk op 1 januari 00:00.
-  - Versie 5.2 (13 dec): emoji in eigen berichten (32 pixel-emoji, Emoji.h), meer klokthema's en zelf
+  - Versie 5.2 (13 dec): emoji in eigen berichten (34 pixel-emoji, Emoji.h), meer klokthema's en zelf
     thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
     die het echte weer volgt: regen, sneeuw, wolken, onweer met bliksem, mist, zon, sterren (WeerAnim.h).
   - Versie 5.4 (13 dec): rollende letters op de klok: verandert de tijd, de datum of de regel onderaan, dan rollen de
@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.7 (13 dec)"
+#define VERSIE "5.8 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
