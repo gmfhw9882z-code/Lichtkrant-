@@ -3504,7 +3504,7 @@ void apiUpdateZoek() {
 
 // Proeftijd van een nieuwe versie (zie boven). Arduino keurt een nieuwe versie normaal meteen goed;
 // met verifyRollbackLater() doen we dat zelf, pas na 3 minuten goed draaien met wifi en een werkende feed-taak.
-// (verifyRollbackLater() staat in Proeftijd.cpp: hij moet extern "C" zijn, dat gaat mis in de .ino)
+// (verifyRollbackLater() staat in Proeftijd.cpp, los van deze schets)
 void proefperiode() {
   static bool klaar = false;
   if (klaar) return;
