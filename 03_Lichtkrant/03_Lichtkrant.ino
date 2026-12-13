@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.4 (13 dec)"
+#define VERSIE "5.6 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -148,7 +148,7 @@ struct Instellingen {
   uint16_t duurLang = 60;       // seconden, niets in de wachtrij
   uint16_t duurKort = 30;       // seconden, wel iets in de wachtrij
   uint8_t klokThema = 0;        // 0 oranje, 1 wit, 2 blauw, 3 groen, 4 rood, 5 paars, 6 eigen kleur,
-                                // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4
+                                // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4, 16-23 thema's met versiering
   uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
   char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
@@ -168,7 +168,7 @@ struct Instellingen {
   bool pushBrw = false;         // brandweer P1 in je plaatsen
   bool pushGrip = true;         // GRIP-melding
   bool pushStoring = true;      // meer dan 10 minuten geen feed of wifi
-  bool seizoen = true;          // seizoensklok: sneeuw in december, oranje op Koningsdag
+  bool seizoen = true;          // seizoensklok: groet met kerst en oud en nieuw, sneeuw in december (alleen zonder weer op de achtergrond)
   bool weerAan = true;          // weer onder de klok
   bool jaarAan = true;          // jaarteller en record onder de klok
   bool nachtRood = false;       // 's nachts een gedimde rode klok (los van "stil 's nachts")
@@ -344,7 +344,7 @@ struct DagTelling { long datum; uint16_t tot, dienst[5], a0, a1; };
 struct JaarTelling { int jaar; uint16_t mmt, a1; uint16_t recA1, recMmt; long recA1Dag, recMmtDag; };
 struct Vonk { float x, y, vx, vy; uint8_t kleur; int16_t leven; };
 struct Vak { int16_t x, y, w, h; };
-struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; };  // klokthema (versie 5.2)
+struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; uint8_t deco; };  // klokthema (versie 5.2), deco = versiering (5.6)
 struct RolItem { char huidig[32]; char oud[32]; uint32_t start; };  // rollende letters (versie 5.4)
 Info info = I_GEEN;
 uint32_t infoTot = 0;
@@ -392,7 +392,7 @@ void laadInstellingen() {
   inst.duurLang = prefs.getUShort("dl", 60);
   inst.duurKort = prefs.getUShort("dk", 30);
   inst.klokThema = prefs.getUChar("kt", 0);
-  if (inst.klokThema > 15) inst.klokThema = 0;
+  if (inst.klokThema > 23) inst.klokThema = 0;
   inst.klokStijl = prefs.getUChar("ks", 0);
   inst.weerAnim = prefs.getBool("wn", true);
   inst.autoUpdate = prefs.getBool("au", true);
@@ -1001,19 +1001,30 @@ bool geenVerbinding() {
 // tweede kleur (voor een verloop of om en om), een kleur voor de datum en de regels eronder, en een effect:
 // 0 effen, 1 verloop van boven naar onder, 2 verloop van links naar rechts, 3 regenboog, 4 cijfers om en om.
 // (struct ThemaDef staat bovenaan, bij struct Vak, voor de Arduino IDE)
-const ThemaDef THEMA[12] = {
-    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0},    // 0 oranje (zoals eerst)
-    {{255, 255, 255}, {255, 255, 255}, {150, 150, 150}, 0}, // 1 wit
-    {{70, 150, 255}, {70, 150, 255}, {40, 100, 200}, 0},    // 2 blauw
-    {{40, 220, 90}, {40, 220, 90}, {30, 150, 60}, 0},       // 3 groen
-    {{255, 40, 30}, {255, 40, 30}, {170, 30, 20}, 0},       // 4 rood
-    {{190, 90, 255}, {190, 90, 255}, {120, 60, 180}, 0},    // 5 paars
-    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0},    // 6 eigen kleur (wordt hieronder ingevuld)
-    {{255, 0, 0}, {255, 0, 0}, {170, 170, 170}, 3},         // 7 regenboog
-    {{255, 210, 0}, {255, 30, 120}, {255, 110, 60}, 1},     // 8 zonsondergang
-    {{255, 255, 255}, {40, 150, 255}, {110, 180, 255}, 1},  // 9 ijs
-    {{230, 20, 30}, {30, 200, 60}, {255, 190, 60}, 4},      // 10 kerst
-    {{255, 50, 200}, {40, 220, 255}, {40, 220, 255}, 2}};   // 11 neon
+const ThemaDef THEMA[24] = {
+    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0, 0},    // 0 oranje (zoals eerst)
+    {{255, 255, 255}, {255, 255, 255}, {150, 150, 150}, 0, 0}, // 1 wit
+    {{70, 150, 255}, {70, 150, 255}, {40, 100, 200}, 0, 0},    // 2 blauw
+    {{40, 220, 90}, {40, 220, 90}, {30, 150, 60}, 0, 0},       // 3 groen
+    {{255, 40, 30}, {255, 40, 30}, {170, 30, 20}, 0, 0},       // 4 rood
+    {{190, 90, 255}, {190, 90, 255}, {120, 60, 180}, 0, 0},    // 5 paars
+    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0, 0},    // 6 eigen kleur (wordt hieronder ingevuld)
+    {{255, 0, 0}, {255, 0, 0}, {170, 170, 170}, 3, 0},         // 7 regenboog
+    {{255, 210, 0}, {255, 30, 120}, {255, 110, 60}, 1, 0},     // 8 zonsondergang
+    {{255, 255, 255}, {40, 150, 255}, {110, 180, 255}, 1, 0},  // 9 ijs
+    {{230, 20, 30}, {30, 200, 60}, {255, 190, 60}, 4, 0},      // 10 kerst
+    {{255, 50, 200}, {40, 220, 255}, {40, 220, 255}, 2, 0},   // 11 neon
+    // 12-15 zijn de eigen thema's (worden uit het geheugen gelezen); 16-23 zijn thema's met versiering (versie 5.6)
+    {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, 0, 0}, {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, 0, 0},
+    {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, 0, 0}, {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, 0, 0},
+    {{230, 20, 30}, {30, 200, 60}, {255, 190, 60}, 4, 1},   // 16 kerstboom
+    {{255, 30, 30}, {255, 220, 0}, {255, 255, 255}, 4, 2},  // 17 carnaval: rood, wit en geel
+    {{255, 120, 0}, {170, 60, 255}, {170, 60, 255}, 4, 3},  // 18 halloween: pompoenen
+    {{255, 40, 110}, {255, 255, 255}, {255, 120, 170}, 2, 4},  // 19 valentijn: hartjes
+    {{255, 200, 60}, {255, 255, 255}, {200, 170, 90}, 1, 5},   // 20 oud en nieuw: glinsters
+    {{230, 30, 40}, {60, 110, 255}, {255, 255, 255}, 4, 6},    // 21 hollandse vlag: rood, wit en blauw
+    {{255, 60, 160}, {255, 210, 0}, {60, 200, 255}, 3, 7},     // 22 verjaardag: ballonnen
+    {{255, 230, 0}, {60, 220, 90}, {255, 150, 200}, 1, 8}};    // 23 lente: tulpen
 ThemaDef themaNu = THEMA[0];
 // "#rrggbb" geldig? (precies 7 tekens, alleen hex-cijfers)
 bool isHex(const char *h) {
@@ -1036,18 +1047,20 @@ bool leesEigenThema(const char *s, ThemaDef &t) {
   }
   if (s[25] != ',' && s[25] != 0) return false;
   t.effect = s[0] - '0';
+  t.deco = 0;
   return true;
 }
 void zetKlokKleuren() {
   uint8_t k = inst.klokThema;
-  themaNu = THEMA[k < 12 ? k : 0];
+  themaNu = THEMA[(k < 12 || (k >= 16 && k < 24)) ? k : 0];
   if (k == 6 && isHex(inst.klokEigen)) {  // eigen kleur; datum op 70 procent
     hexNaarRgb(inst.klokEigen, themaNu.t1);
     memcpy(themaNu.t2, themaNu.t1, 3);
     for (int i = 0; i < 3; i++) themaNu.dat[i] = themaNu.t1[i] * 7 / 10;
     themaNu.effect = 0;
+    themaNu.deco = 0;
   } else if (k >= 12 && k <= 15) {
-    ThemaDef t;
+    ThemaDef t = THEMA[0];
     if (leesEigenThema(inst.eigenThema[k - 12], t)) themaNu = t;
   }
   KLOK = scherm->color565(themaNu.t1[0], themaNu.t1[1], themaNu.t1[2]);
@@ -2125,13 +2138,19 @@ int rustRegels(char regels[][24], bool *regenboog) {
     const char *f = nullptr;
     if (t.ok && t.maand == 12 && t.dag >= 24 && t.dag <= 26) f = "FIJNE KERSTDAGEN";
     else if (t.ok && t.maand == 12 && t.dag == 31) f = "FIJNE JAARWISSELING";
-    else if (seizoenNu() == 2) f = "FIJNE KONINGSDAG";
     if (f) { kopie(regels[n], f, 24); regenboog[n++] = true; }
   }
   if (isJarig()) {
     snprintf(regels[n], 24, "%s IS JARIG!", inst.vjNaam[0] ? inst.vjNaam : "IEMAND");
     if (tekstBreedte(regels[n], 1) > 124) kopie(regels[n], "HIEP HIEP HOERA!", 24);
     regenboog[n++] = true;
+  }
+  if (inst.weerAan && weer.geldig && millis() - weer.wanneer < 2UL * 3600 * 1000) {  // het weer ook in de wisselregel (5.6)
+    int c = weer.code;
+    const char *w = c <= 1 ? "HELDER" : c == 2 ? "HALF BEWOLKT" : c == 3 ? "BEWOLKT" : (c == 45 || c == 48) ? "MIST" : (c >= 51 && c <= 57) ? "MOTREGEN"
+                  : ((c >= 71 && c <= 77) || c == 85 || c == 86) ? "SNEEUW" : c >= 95 ? "ONWEER" : "REGEN";
+    snprintf(regels[n], 24, "%s %dC", w, (int)lroundf(weer.temp));
+    regenboog[n++] = false;
   }
   snprintf(regels[n], 24, tellerVandaag == 1 ? "%d MELDING VANDAAG" : "%d MELDINGEN VANDAAG", tellerVandaag);
   regenboog[n++] = false;
@@ -2146,14 +2165,13 @@ int rustRegels(char regels[][24], bool *regenboog) {
   }
   return n;
 }
-// ---------- seizoensklok (versie 5.1, aan/uit in de app): december sneeuw, Koningsdag oranje
-// 0 = gewoon, 1 = december (sneeuw), 2 = Koningsdag (27 april; valt die op zondag, dan 26 april)
+// ---------- seizoensklok (versie 5.1, aan/uit in de app): december sneeuw (alleen als het weer op de achtergrond uit staat)
+// 0 = gewoon, 1 = december. Koningsdag is er in 5.6 uit.
 int seizoenNu() {
   if (!inst.seizoen) return 0;
   TijdNu t = tijdNu();
   if (!t.ok) return 0;
   if (t.maand == 12) return 1;
-  if (t.maand == 4 && ((t.dag == 27 && t.wdag != 0) || (t.dag == 26 && t.wdag == 6))) return 2;
   return 0;
 }
 // ---------- achtergrond van het rustscherm (versie 5.2): volgt het weer, anders de seizoensklok
@@ -2179,7 +2197,9 @@ uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
     weerAnimVan(weer.code, nacht, s, sterkte);
     return s;
   }
-  if (seizoenNu() == 1) return WA_SNEEUW;  // december zonder weer: sneeuw zoals eerst
+  // December-sneeuw alleen als het weer helemaal niet gevolgd wordt. Staat het weer op de achtergrond aan maar is er even
+  // geen weer (internet, de server), dan blijft het leeg: nep-sneeuw terwijl het niet sneeuwt is niet gewenst (13 dec).
+  if (!inst.weerAnim && seizoenNu() == 1) return WA_SNEEUW;
   return WA_GEEN;
 }
 void sneeuwGrond() {  // laagje sneeuw op de onderste rijen
@@ -2315,16 +2335,99 @@ void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
   rustVakOpnemen = op;
 }
 
+// ---------- versiering bij een thema (versie 5.6): plaatjes links en rechts van de klok of een gekleurde rand
+// Het plaatje wordt eerst getekend, de tekst komt erover. De vakken worden doorgegeven, zodat regen en sneeuw
+// er niet overheen vallen. De plaatjes passen naast de gewone klok; bij grote cijfers vallen ze weg (de rand blijft).
+// Letters in de plaatjes: R rood, G groen, Y geel, B bruin, O oranje, K zwart, W wit, S grijs, H hart-roze,
+// P = de kleur die bij het tekenen wordt meegegeven.
+uint16_t decoKleur(char c, uint16_t hoofd) {
+  switch (c) {
+    case 'R': return rgb(225, 30, 40);
+    case 'G': return rgb(30, 170, 60);
+    case 'Y': return rgb(255, 210, 0);
+    case 'B': return rgb(130, 75, 30);
+    case 'O': return rgb(255, 120, 0);
+    case 'K': return ZWART;
+    case 'W': return rgb(255, 255, 255);
+    case 'S': return rgb(160, 160, 170);
+    case 'H': return rgb(255, 40, 110);
+    default: return hoofd;
+  }
+}
+void decoPlaatje(const char *const *rij, int h, int w, int16_t x, int16_t y, uint16_t hoofd) {
+  neemVakOp(x, y, w, h);
+  for (int r = 0; r < h; r++)
+    for (int c = 0; c < w; c++)
+      if (rij[r][c] != '.') scherm->drawPixel(x + c, y + r, decoKleur(rij[r][c], hoofd));
+}
+const char *const DECO_BOOM[17] = {".......Y.......", "......YYY......", ".......G.......", "......GGG......", ".....GGRGG.....", "....GGGGGGG....",
+                                   "......GGG......", ".....GGGGG.....", "....GGYGGGG....", "...GGGGGGGGG...", ".....GGGGG.....", "....GGGGGRG....",
+                                   "...GGGGGGGGG...", "..GGGGYGGGGGG..", ".GGGGGGGGGGGGG.", "......BBB......", "......BBB......"};
+const char *const DECO_POMPOEN[11] = {"......G......", ".....GG......", "...OOOOOOO...", ".OOOOOOOOOOO.", "OOOKOOOOOKOOO", "OOKKKOOOKKKOO",
+                                      "OOOOOOKOOOOOO", "OOKOKOKOKOKOO", "OOOKKKKKKKOOO", ".OOOOOOOOOOO.", "...OOOOOOO..."};
+const char *const DECO_HART[9] = {".HHH...HHH.", "HHHHH.HHHHH", "HHHHHHHHHHH", "HHHHHHHHHHH", ".HHHHHHHHH.", "..HHHHHHH..", "...HHHHH...", "....HHH....",
+                                  ".....H....."};
+const char *const DECO_GLINSTER[5] = {"...W...", "...Y...", "WYYYYYW", "...Y...", "...W..."};
+const char *const DECO_BALLON[14] = {"..PPPPP..", ".PPWPPPP.", "PPWPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", ".PPPPPPP.", "..PPPPP..",
+                                     "...PPP...", "....P....", "....S....", "...S.....", "....S....", "...S....."};
+const char *const DECO_TULP[12] = {"R.RRR.R", "RRRRRRR", "RRRRRRR", ".RRRRR.", "...G...", "...G...", ".G.G...", ".GGG.G.", "...GGG.", "...G...",
+                                   "...G...", "...G..."};
+// rand van 2 pixels rondom het scherm in herhalende kleuren, stukjes van 4 pixels
+void decoRand(const uint16_t *kleuren, int n, int16_t dik) {
+  neemVakOp(0, 0, 128, dik);
+  neemVakOp(0, 64 - dik, 128, dik);
+  neemVakOp(0, 0, dik, 64);
+  neemVakOp(128 - dik, 0, dik, 64);
+  for (int16_t x = 0; x < 128; x++)
+    for (int16_t d = 0; d < dik; d++) {
+      scherm->drawPixel(x, d, kleuren[(x / 4) % n]);
+      scherm->drawPixel(127 - x, 63 - d, kleuren[(x / 4) % n]);
+    }
+  for (int16_t y = 0; y < 64; y++)
+    for (int16_t d = 0; d < dik; d++) {
+      scherm->drawPixel(127 - d, y, kleuren[(y / 4 + 32) % n]);
+      scherm->drawPixel(d, 63 - y, kleuren[(y / 4 + 32) % n]);
+    }
+}
+// yMidden = de hoogte midden in de tijd; dik = dikte van de rand
+void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
+  switch (deco) {
+    case 2: {  // carnaval: rood, wit en geel
+      const uint16_t k[3] = {rgb(255, 30, 30), rgb(255, 255, 255), rgb(255, 210, 0)};
+      decoRand(k, 3, dik);
+      return;
+    }
+    case 6: {  // rood, wit en blauw
+      const uint16_t k[3] = {rgb(230, 30, 40), rgb(255, 255, 255), rgb(40, 90, 230)};
+      decoRand(k, 3, dik);
+      return;
+    }
+  }
+  if (groot) return;  // de plaatjes passen niet naast grote cijfers
+  switch (deco) {
+    case 1: decoPlaatje(DECO_BOOM, 17, 15, 2, yMidden - 8, 0); decoPlaatje(DECO_BOOM, 17, 15, 111, yMidden - 8, 0); break;
+    case 3: decoPlaatje(DECO_POMPOEN, 11, 13, 3, yMidden - 5, 0); decoPlaatje(DECO_POMPOEN, 11, 13, 112, yMidden - 5, 0); break;
+    case 4: decoPlaatje(DECO_HART, 9, 11, 4, yMidden - 4, 0); decoPlaatje(DECO_HART, 9, 11, 113, yMidden - 4, 0); break;
+    case 5:
+      decoPlaatje(DECO_GLINSTER, 5, 7, 4, yMidden - 9, 0);
+      decoPlaatje(DECO_GLINSTER, 5, 7, 11, yMidden + 3, 0);
+      decoPlaatje(DECO_GLINSTER, 5, 7, 116, yMidden - 7, 0);
+      decoPlaatje(DECO_GLINSTER, 5, 7, 108, yMidden + 4, 0);
+      break;
+    case 7: decoPlaatje(DECO_BALLON, 14, 9, 5, yMidden - 9, rgb(255, 60, 160)); decoPlaatje(DECO_BALLON, 14, 9, 114, yMidden - 9, rgb(60, 200, 255)); break;
+    case 8: decoPlaatje(DECO_TULP, 12, 7, 6, yMidden - 6, 0); decoPlaatje(DECO_TULP, 12, 7, 115, yMidden - 6, 0); break;
+  }
+}
+
 void tekenRust() {
   scherm->fillScreen(ZWART);
   nRustVak = 0;
   rustVakOpnemen = true;
   char buf[24];
   bool rood = nachtRoodNu();
-  int seizoen = rood ? 0 : seizoenNu();
-  ThemaDef th = themaNu;  // 's nachts rood en op Koningsdag oranje, anders het gekozen thema
-  if (rood || seizoen == 2) {
-    const ThemaDef vast = rood ? ThemaDef{{200, 0, 0}, {200, 0, 0}, {110, 0, 0}, 0} : ThemaDef{{255, 110, 0}, {255, 110, 0}, {190, 80, 0}, 0};
+  ThemaDef th = themaNu;  // 's nachts rood, anders het gekozen thema
+  if (rood) {
+    const ThemaDef vast = {{200, 0, 0}, {200, 0, 0}, {110, 0, 0}, 0, 0};
     th = vast;
   }
   uint16_t kKlok = rgb(th.t1[0], th.t1[1], th.t1[2]);
@@ -2337,6 +2440,7 @@ void tekenRust() {
   int16_t yTijd = metWeer ? (g ? 1 : 3) : (g ? 4 : 8);
   int16_t yDatum = metWeer ? (g ? 31 : 27) : (g ? 38 : 36);
   int16_t yOnder = metWeer ? (g ? 54 : 52) : 50;
+  if (!rood) tekenDeco(th.deco, g, yTijd + (g ? 14 : 10), (g && metWeer) ? 1 : 2);
   TijdNu t = tijdNu();
   rolActief = false;
   uint8_t szT = g ? 4 : 3;
@@ -2362,8 +2466,8 @@ void tekenRust() {
   if (metWeer) tekenWeerRegel(g ? 42 : 39, rood);
   if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
-    char regels[5][24];
-    bool rb[5];
+    char regels[6][24];
+    bool rb[6];
     int n = rustRegels(regels, rb);
     int i = (millis() / RUST_WISSEL_MS) % n;
     rolRegel(rolOnder, regels[i], yOnder, kDatum, rb[i] && !rood);
@@ -2803,7 +2907,7 @@ void apiInstellingen() {
   inst.volume = argGetal("vol", 1, 10, inst.volume);
   inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
   inst.duurKort = argGetal("dk", 5, 120, inst.duurKort);
-  inst.klokThema = argGetal("kt", 0, 15, inst.klokThema);
+  inst.klokThema = argGetal("kt", 0, 23, inst.klokThema);
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
   inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
   inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
