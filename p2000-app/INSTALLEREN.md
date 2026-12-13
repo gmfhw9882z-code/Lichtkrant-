@@ -55,6 +55,14 @@ Tab **Pocket**: kies diensten, stijl, plaatsen en opmaak. Tik op **Stuur naar wi
 - **Beheer van de lichtkrant** (alleen rechtstreeks via het wifi-adres van de lichtkrant): wifi kiezen, eigen `.bin` installeren en het updatewachtwoord wijzigen.
 - **Rondleiding** bij het eerste gebruik, opnieuw te starten bij Meer.
 
+## 9. Kaartfilter, regenradar, luchtfoto en gebouwinfo
+- **Filter** (knop boven de kaart): periode (alles, 1, 2, 4, 12, 24 uur, vandaag, gisteren, deze week), welk meldingsprofiel de kaart gebruikt (of alle meldingen) en welke diensten zichtbaar zijn. KNRM zit niet apart in de P2000-feed.
+- **Clusters**: meldingen dicht bij elkaar worden één ronde knop met aantal en kleur van de meest voorkomende dienst. Tik om in te zoomen.
+- **Regenradar** met tijdbalk uit RainViewer (afgelopen 2 uur en een korte verwachting). Zoom 7 is de maximale detaillering van de bron; verder inzoomen rekt het beeld op. **Niet** beschikbaar: bliksem en KNMI-neerslagradar met eigen tijdbalk (geen open bron zonder sleutel gevonden).
+- **Luchtfoto** van PDOK (Beeldmateriaal Nederland) als achtergrond.
+- **Gebouwinfo**: zoom naar 16 of verder en tik op een gebouw. Seinpost vraagt het pand en de verblijfsobjecten op bij de BAG (Kadaster, via PDOK): bouwjaar, status, gebruiksdoel, oppervlakte, adressen.
+- Adressen van meldingen worden eerst bij PDOK Locatieserver opgezocht (op huisnummer nauwkeurig) en alleen als dat mislukt bij OpenStreetMap Nominatim.
+
 ## Privacy
 - Meldingen en instellingen blijven in `localStorage` op je toestel.
 - Plekken zoeken stuurt straat + plaats naar nominatim.openstreetmap.org, posten laden stuurt het zichtbare kaartgebied naar overpass-api.de (of overpass.kumi.systems) en een route stuurt de coördinaten van post en melding naar router.project-osrm.org; kaarttegels komen van tile.openstreetmap.org. Beide zijn uit te zetten (Meer > Kaart en privacy).

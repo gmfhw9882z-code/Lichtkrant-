@@ -248,6 +248,11 @@ a.nieuws:active{background:var(--vlak2)}
 .ub b{position:absolute;left:0;bottom:-18px;font-size:11px;font-weight:400;color:var(--stil)}
 .uren+p{margin-top:24px}
 .chip i+*{}
+
+.kaartbak .tegels.ov{pointer-events:none}.kaartbak img.t.o{max-width:none}
+.mark.cluster{width:42px;height:42px;margin:-21px 0 0 -21px;background:#1c1c1e;color:#fff;border:4px solid var(--k);font-size:15px;line-height:1}
+.mark.cluster b{font-weight:600;font-variant-numeric:tabular-nums}
+.radarbalk{display:flex;align-items:center;gap:10px;padding:6px 0}.radarbalk input{flex:1;min-width:0;accent-color:var(--accent);min-height:32px}.radarbalk span{min-width:92px;font-variant-numeric:tabular-nums;color:var(--zacht);font-size:14px}
 /* ledraster over de voorbeelden: elke led een eigen punt */
 .ledkast{position:relative}
 .ledkast::after{content:"";position:absolute;inset:8px;pointer-events:none;border-radius:6px;background-image:linear-gradient(90deg,rgba(0,0,0,.6) 1px,transparent 1px),linear-gradient(0deg,rgba(0,0,0,.6) 1px,transparent 1px);background-size:calc(100% / 128) calc(100% / 64)}
@@ -285,9 +290,11 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 <section class="sectie" id="s-kaart">
   <form class="zoek" id="kaartzoekform" role="search"><input type="search" id="kaartzoek" placeholder="Ga naar een plaats" aria-label="Ga naar een plaats" autocomplete="off"><button class="knop" type="submit">Zoek</button></form>
   <div class="balk" id="kaartlagen"></div>
+  <div class="radarbalk" id="radarbalk" hidden><button class="knop" id="radar-p" type="button">Afspelen</button><input type="range" id="radar-s" min="0" max="0" step="1" value="0" aria-label="Tijd van de regenradar"><span id="radar-t" aria-live="polite"></span></div>
   <div class="kaartbak" id="grootkaart"></div>
   <div class="leglijst" id="kaartlegenda"></div>
   <p class="nepo" id="kaartinfo" role="status"></p>
+  <p class="nepo">Zoom ver in en tik op een gebouw voor bouwjaar, gebruik en oppervlakte. Regenradar en luchtfoto komen van RainViewer en PDOK.</p>
   <div id="kaartpaneel"></div>
 </section>
 
@@ -1543,6 +1550,11 @@ function plaatsOp(m) {
     let res = null;
     for (const [q, grof] of vragen) {
       try {
+        const pr = await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,type&q=" + encodeURIComponent(q.replace(", ", " ")) + (grof ? "&fq=type:woonplaats" : ""));
+        const pj = await pr.json(), pd = pj && pj.response && pj.response.docs && pj.response.docs[0], pm = pd && /POINT\(([-\d.]+) ([-\d.]+)\)/.exec(pd.centroide_ll || "");
+        if (pm) { res = { lat: +pm[2], lon: +pm[1], grof }; break; }
+      } catch (e) { /* PDOK onbereikbaar: Nominatim */ }
+      try {
         const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q=" + encodeURIComponent(q + ", Nederland"), { headers: { "Accept-Language": "nl" } });
         const j = await r.json(); await wacht(1100);
         if (j && j[0]) { res = { lat: +j[0].lat, lon: +j[0].lon, grof }; break; }
@@ -1564,10 +1576,10 @@ const glyfSvg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYF[d] ||
 const DONKER_GLYF = new Set(["ambu", "mmt", "meld", "pol", "brw"]);
 class Kaart {
   constructor(el, o) {
-    this.el = el; this.z = o.zoom || 12; this.markers = []; this.alive = true; this.klik = o.klik; this.opBeweeg = o.opBeweeg; this.lijn = null;
+    this.el = el; this.z = o.zoom || 12; this.markers = []; this.alive = true; this.klik = o.klik; this.opBeweeg = o.opBeweeg; this.lijn = null; this.basis = "kaart"; this.ov = null; this.tegels2 = {}; this.opKlik = o.opKlik;
     const c = tegelXY(o.lat, o.lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.tegels = {};
     el.innerHTML = '<div class="tegels"></div><div class="attr"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>' + (o.zoomknoppen === false ? "" : '<div class="kzoom"><button data-z="1" aria-label="Inzoomen">+</button><button data-z="-1" aria-label="Uitzoomen">−</button></div>');
-    this.laag = $(".tegels", el);
+    this.laag = $(".tegels", el); this.laag2 = document.createElement("div"); this.laag2.className = "tegels ov"; this.laag.after(this.laag2); this.attrEl = $(".attr", el);
     this.mlaag = document.createElement("div"); this.mlaag.className = "mlaag"; el.appendChild(this.mlaag);
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.svg.setAttribute("class", "route"); this.svg.setAttribute("aria-hidden", "true");
     this.pad = document.createElementNS("http://www.w3.org/2000/svg", "path"); this.svg.appendChild(this.pad); this.mlaag.appendChild(this.svg);
@@ -1580,7 +1592,7 @@ class Kaart {
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (this.pd && Math.abs(Math.log2(d / this.pd)) > 0.35) { this.zoom(d > this.pd ? 1 : -1); this.pd = d; } if (!this.pd) this.pd = d; bewogen = true; return; }
       if (!start) return; bewogen = true; this.cx = start.cx - (e.clientX - start.x); this.cy = start.cy - (e.clientY - start.y); this.render();
     });
-    const eind = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) this.pd = 0; if (bewogen) this.beweeg(); bewogen = false; };
+    const eind = (e) => { const tik = e.type === "pointerup" && !bewogen && ptrs.size === 1 && !e.target.closest(".kzoom,.mark,.attr"); ptrs.delete(e.pointerId); if (tik && this.opKlik) { const r = this.el.getBoundingClientRect(); this.opKlik(this.puntOp(e.clientX - r.left, e.clientY - r.top)); } if (ptrs.size < 2) this.pd = 0; if (bewogen) this.beweeg(); bewogen = false; };
     el.addEventListener("pointerup", eind); el.addEventListener("pointercancel", eind);
     el.addEventListener("wheel", (e) => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     el.addEventListener("dblclick", (e) => { if (!e.target.closest(".mark,.kzoom")) this.zoom(1); });
@@ -1607,7 +1619,7 @@ class Kaart {
     l.forEach((m, i) => {
       const d = document.createElement("button"); d.type = "button"; d.className = "mark " + (m.post ? "post " : "") + (m.klein ? "klein " : ""); d.dataset.i = i; d.setAttribute("aria-label", m.titel || "Markering");
       d.style.setProperty("--k", m.kleur || "#888"); d.classList.toggle("donker", DONKER_GLYF.has(m.soort)); d.innerHTML = glyfSvg(m.soort);
-      if (m.stapel) { const s = document.createElement("span"); s.className = "stapel"; s.textContent = m.stapel; d.appendChild(s); }
+      if (m.cluster) { d.classList.add("cluster"); d.innerHTML = `<b>${m.stapel}</b>`; } else if (m.stapel) { const s = document.createElement("span"); s.className = "stapel"; s.textContent = m.stapel; d.appendChild(s); }
       this.mlaag.appendChild(d);
     }); this.render();
   }
@@ -1629,13 +1641,32 @@ class Kaart {
     for (let x = Math.floor(l / 256); x <= Math.floor((l + w) / 256); x++) for (let y = Math.floor(b / 256); y <= Math.floor((b + h) / 256); y++) {
       if (y < 0 || y >= n) continue;
       const k = z + "/" + (((x % n) + n) % n) + "/" + y + "@" + x; nodig.add(k);
-      if (!this.tegels[k]) { const i = new Image(); i.className = "t"; i.alt = ""; i.draggable = false; i.src = `https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`; i.style.left = x * 256 + "px"; i.style.top = y * 256 + "px"; this.laag.appendChild(i); this.tegels[k] = i; }
+      if (!this.tegels[k]) { const i = new Image(); i.className = "t"; i.alt = ""; i.draggable = false; i.src = this.basisUrl(z, ((x % n) + n) % n, y); i.style.left = x * 256 + "px"; i.style.top = y * 256 + "px"; this.laag.appendChild(i); this.tegels[k] = i; }
     }
     for (const k of Object.keys(this.tegels)) if (!nodig.has(k)) { this.tegels[k].remove(); delete this.tegels[k]; }
+    this.laag2.style.transform = `translate(${-l}px,${-b}px)`;
+    const nodig2 = new Set();
+    if (this.ov) {
+      const tz = Math.min(z, this.ov.maxZ), sz = 256 * 2 ** (z - tz), nt = 2 ** tz;
+      for (let x = Math.floor(l / sz); x <= Math.floor((l + w) / sz); x++) for (let y = Math.floor(b / sz); y <= Math.floor((b + h) / sz); y++) {
+        if (y < 0 || y >= nt) continue;
+        const xx = ((x % nt) + nt) % nt, k = this.ov.id + "/" + tz + "/" + xx + "/" + y + "@" + x; nodig2.add(k);
+        if (!this.tegels2[k]) { const i = new Image(); i.className = "t o"; i.alt = ""; i.draggable = false; i.src = this.ov.url(tz, xx, y); i.style.left = x * sz + "px"; i.style.top = y * sz + "px"; i.style.width = i.style.height = sz + "px"; i.style.opacity = this.ov.opac; this.laag2.appendChild(i); this.tegels2[k] = i; }
+      }
+    }
+    for (const k of Object.keys(this.tegels2)) if (!nodig2.has(k)) { this.tegels2[k].remove(); delete this.tegels2[k]; }
     const marks = this.mlaag.querySelectorAll(".mark");
     this.markers.forEach((m, i) => { const p = tegelXY(m.lat, m.lon, z), d = marks[i]; if (d) { d.style.left = p.x * 256 - l + "px"; d.style.top = p.y * 256 - b + "px"; d.classList.toggle("sel", !!m.sel); d.style.zIndex = m.sel ? 3 : m.post ? 1 : 2; } });
     if (this.lijn) { this.pad.setAttribute("d", this.lijn.c.map(([lo, la], i) => { const p = tegelXY(la, lo, z); return (i ? "L" : "M") + (p.x * 256 - l).toFixed(1) + " " + (p.y * 256 - b).toFixed(1); }).join("")); this.pad.setAttribute("stroke", this.lijn.kleur); this.pad.style.display = ""; } else this.pad.style.display = "none";
   }
+  basisUrl(z, x, y) { return this.basis === "lucht" ? `https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg` : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`; }
+  setBasis(naam) { if (naam === this.basis) return; this.basis = naam; for (const t of Object.values(this.tegels)) t.remove(); this.tegels = {}; this.attr(); this.render(); }
+  setOverlay(o) { this.ov = o; for (const t of Object.values(this.tegels2)) t.remove(); this.tegels2 = {}; this.attr(); this.render(); }
+  attr() {
+    const a = this.basis === "lucht" ? '<a href="https://www.pdok.nl/introductie/-/article/luchtfoto-pdok" target="_blank" rel="noopener noreferrer">Luchtfoto © Beeldmateriaal Nederland</a>' : '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
+    this.attrEl.innerHTML = a + (this.ov ? ' · <a href="https://www.rainviewer.com" target="_blank" rel="noopener noreferrer">Radar RainViewer</a>' : "");
+  }
+  puntOp(px, py) { const n = 2 ** this.z * 256, x = this.cx - this.el.clientWidth / 2 + px, y = this.cy - this.el.clientHeight / 2 + py; return { lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180) / Math.PI, lon: (x / n) * 360 - 180 }; }
   middenOp(lat, lon) { const c = tegelXY(lat, lon, this.z); this.cx = c.x * 256; this.cy = c.y * 256; this.render(); }
 }
 
@@ -1725,13 +1756,116 @@ async function snelstePost(soort, p) {
 const minTekst = (m) => (m < 1 ? "minder dan 1 min" : "ongeveer " + Math.round(m) + " min");
 
 let grootKaart = null, kaartPostenAan = false, kaartMeldingen = [], kaartExtra = [], kaartPostenLijst = [];
-const kaartZet = () => grootKaart && grootKaart.setMarkers([...kaartPostenLijst, ...kaartHeli, ...kaartExtra, ...kaartMeldingen.filter((x) => !kaartExtra.some((e) => e.id && e.id === x.id))]);
+let kaartGebouw = [];
+function clusterMk(lijst, z) {
+  if (z >= 15 || lijst.length < 3) return lijst;
+  const cel = {}, uit = [];
+  for (const m of lijst) { const p = tegelXY(m.lat, m.lon, z), s = Math.floor(p.x * 256 / 64) + "|" + Math.floor(p.y * 256 / 64); (cel[s] = cel[s] || []).push(m); }
+  for (const g of Object.values(cel)) {
+    if (g.length < 2) { uit.push(g[0]); continue; }
+    const tel = {}; let n = 0; g.forEach((m) => { const a = +m.stapel || 1; n += a; tel[m.soort] = (tel[m.soort] || 0) + a; });
+    const top = Object.keys(tel).sort((a, b) => tel[b] - tel[a])[0];
+    uit.push({ lat: g.reduce((s, m) => s + m.lat, 0) / g.length, lon: g.reduce((s, m) => s + m.lon, 0) / g.length, soort: top, kleur: kleurCss(top), cluster: true, stapel: n, titel: n + " meldingen bij elkaar, tik om in te zoomen" });
+  }
+  return uit;
+}
+const kaartZet = () => grootKaart && grootKaart.setMarkers([...kaartPostenLijst, ...kaartHeli, ...kaartGebouw, ...kaartExtra, ...clusterMk(kaartMeldingen.filter((x) => !kaartExtra.some((e) => e.id && e.id === x.id)), grootKaart.z)]);
 const KAART_LEGENDA = [["ambu", "Ambulance"], ["brw", "Brandweer"], ["pol", "Politie"], ["mmt", "Lifeliner"]];
 function kaartLegenda() {
   $("#kaartlegenda").innerHTML = KAART_LEGENDA.map(([k, n]) => `<span class="leg"><i class="mark klein ${DONKER_GLYF.has(k) ? "donker" : ""}" style="--k:${kleurCss(k)}">${glyfSvg(k)}</i>${n}</span>`).join("") + `<span class="leg"><i class="mark post klein" style="--k:#8e8e93">${glyfSvg("brw")}</i>Vierkant is een post</span>`;
 }
 function kaartLagen() {
-  $("#kaartlagen").innerHTML = `<button class="chip" data-kl="posten" aria-pressed="${kaartPostenAan}">Posten</button><button class="chip" data-kl="heli" aria-pressed="${kaartHeliAan}">Lifeliner live</button><button class="chip" data-kl="alles" aria-pressed="${kaartAlles}">Alle meldingen</button><button class="chip" data-kl="mijn">Dichtbij mij</button>`;
+  $("#kaartlagen").innerHTML = `<button class="chip" data-kl="posten" aria-pressed="${kaartPostenAan}">Posten</button><button class="chip" data-kl="heli" aria-pressed="${kaartHeliAan}">Lifeliner live</button><button class="chip" data-kl="filter">Filter: ${kFilterTekst()}</button><button class="chip" data-kl="lucht" aria-pressed="${kaartLucht}">Luchtfoto</button><button class="chip" data-kl="radar" aria-pressed="${kaartRadar}">Regenradar</button><button class="chip" data-kl="mijn">Dichtbij mij</button>`;
+}
+/* kaartfilter: periode, bron (profiel) en diensten; alles blijft op dit toestel */
+const KPERIODES = [["alles", "Alles"], ["1u", "1 uur"], ["2u", "2 uur"], ["4u", "4 uur"], ["12u", "12 uur"], ["24u", "24 uur"], ["vandaag", "Vandaag"], ["gisteren", "Gisteren"], ["week", "Deze week"]];
+let kfilter = Object.assign({ periode: "24u", bron: "actief", disc: {} }, LS.get("kfilter", {}));
+const kDisc = (d) => (d in kfilter.disc ? !!kfilter.disc[d] : d === "ambu" ? !!inst.kaartAmbu : true);
+function kPeriode(ms) {
+  const nu = Date.now(), dag = new Date(); dag.setHours(0, 0, 0, 0); const t0 = dag.getTime(), p = kfilter.periode;
+  if (p === "alles") return true;
+  if (/^\d+u$/.test(p)) return nu - ms < parseInt(p) * 3600000;
+  if (p === "vandaag") return ms >= t0;
+  if (p === "gisteren") return ms >= t0 - 864e5 && ms < t0;
+  const wd = (dag.getDay() + 6) % 7; return ms >= t0 - wd * 864e5;
+}
+function kBron() {
+  if (kfilter.bron === "alles") return historie;
+  const p = profielen.find((x) => x.id === kfilter.bron) || actiefProfiel();
+  return historie.filter((m) => past(m, p));
+}
+const kFilterTekst = () => (KPERIODES.find((x) => x[0] === kfilter.periode) || KPERIODES[5])[1].toLowerCase();
+function kaartFilterSheet() {
+  const chip = (a, v, t, aan) => `<button class="chip" data-${a}="${v}" aria-pressed="${aan}">${t}</button>`;
+  const dis = [["brw", "Brandweer"], ["ambu", "Ambulance"], ["pol", "Politie"], ["mmt", "Lifeliner en MMT"]];
+  const html = () => `<div class="blok"><h2>Periode</h2><div class="balk wrap">${KPERIODES.map(([v, t]) => chip("kp", v, t, kfilter.periode === v)).join("")}</div></div>
+    <div class="blok"><h2>Meldingen van</h2><div class="balk wrap">${chip("kb", "alles", "Alle meldingen", kfilter.bron === "alles")}${profielen.map((p) => chip("kb", p.id, esc(p.naam), kfilter.bron !== "alles" && (profielen.find((x) => x.id === kfilter.bron) || actiefProfiel()).id === p.id)).join("")}</div>
+    <p class="nepo">Profielen maak je bij Meer. Een profiel kan een plaats met straal en een selectie diensten bevatten.</p></div>
+    <div class="blok"><h2>Diensten op de kaart</h2><div class="balk wrap">${dis.map(([d, t]) => chip("kd", d, t, kDisc(d))).join("")}</div>
+    <p class="nepo">KNRM staat niet apart in de P2000-feed en kan hier dus niet gefilterd worden.</p></div>`;
+  sheet("Kaartfilter", html(), () => {
+    const bind = () => { $("#sheet-in").onclick = (e) => {
+      const b = e.target.closest("button[data-kp],button[data-kb],button[data-kd]"); if (!b) return;
+      if (b.dataset.kp) kfilter.periode = b.dataset.kp; else if (b.dataset.kb) kfilter.bron = b.dataset.kb; else kfilter.disc[b.dataset.kd] = !kDisc(b.dataset.kd);
+      LS.set("kfilter", kfilter); const top = $("#sheet-in").scrollTop; $("#sheet-in").innerHTML = html(); $("#sheet-in").scrollTop = top;
+      kaartOpbouwen(); kaartLagen();
+    }; }; bind();
+  });
+}
+/* regenradar (RainViewer) en luchtfoto (PDOK) */
+let kaartLucht = LS.get("lucht", false), kaartRadar = false, radarData = null, radarT = 0, radarFrames = [], radarI = 0, radarSpeel = null;
+async function radarLaden() {
+  if (radarData && Date.now() - radarT < 300000) return radarData;
+  const r = await fetch("https://api.rainviewer.com/public/weather-maps.json"); const j = await r.json();
+  if (!j || !j.radar) throw new Error("geen radar");
+  radarData = j; radarT = Date.now(); return j;
+}
+function radarToon() {
+  const f = radarFrames[radarI]; if (!f || !grootKaart) return;
+  grootKaart.setOverlay({ id: f.path, maxZ: 7, opac: 0.7, url: (z, x, y) => `${radarData.host}${f.path}/256/${z}/${x}/${y}/2/1_1.png` });
+  const t = new Date(f.time * 1000), nu = Date.now() / 1000, min = Math.round((f.time - nu) / 60);
+  $("#radar-t").textContent = fmtTijd(t.getTime()) + (f.nowcast ? " (verwachting)" : min > -6 ? " (nu)" : "");
+  $("#radar-s").value = radarI; $("#radar-s").setAttribute("aria-valuetext", $("#radar-t").textContent);
+}
+function radarStop() { clearInterval(radarSpeel); radarSpeel = null; const b = $("#radar-p"); if (b) b.textContent = "Afspelen"; }
+async function radarZet(aan) {
+  kaartRadar = aan; const bal = $("#radarbalk"); bal.hidden = !aan;
+  if (!aan) { radarStop(); grootKaart && grootKaart.setOverlay(null); return; }
+  try {
+    const j = await radarLaden(); const nu = Date.now() / 1000;
+    radarFrames = [...j.radar.past, ...(j.radar.nowcast || []).map((f) => ({ ...f, nowcast: true }))];
+    radarI = Math.max(0, radarFrames.findIndex((f) => f.nowcast) - 1); if (radarI < 0 || !radarFrames.some((f) => f.nowcast)) radarI = radarFrames.length - 1;
+    const s = $("#radar-s"); s.max = radarFrames.length - 1; radarToon();
+  } catch (e) { kaartRadar = false; bal.hidden = true; toast("Regenradar laden mislukt", true); kaartLagen(); }
+}
+function radarKoppel() {
+  $("#radar-s").oninput = (e) => { radarStop(); radarI = +e.target.value; radarToon(); };
+  $("#radar-p").onclick = () => { if (radarSpeel) return radarStop(); $("#radar-p").textContent = "Stoppen"; radarSpeel = setInterval(() => { radarI = (radarI + 1) % radarFrames.length; radarToon(); }, 700); };
+}
+/* gebouwinfo uit de BAG (Kadaster, via PDOK) */
+const BAG = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/";
+function inVlak(p, ring) { let b = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (yi > p.lat !== yj > p.lat && p.lon < ((xj - xi) * (p.lat - yi)) / (yj - yi) + xi) b = !b; } return b; }
+async function gebouwInfo(p) {
+  if (!grootKaart || grootKaart.z < 16) return;
+  const d = 0.00004, bb = `${(p.lon - d).toFixed(6)},${(p.lat - d / 1.6).toFixed(6)},${(p.lon + d).toFixed(6)},${(p.lat + d / 1.6).toFixed(6)}`;
+  const info = $("#kaartinfo"); info.textContent = "Gebouw opzoeken…";
+  try {
+    const pj = await (await fetch(`${BAG}pand/items?bbox=${bb}&f=json&limit=20`)).json();
+    const pn = (pj.features || []).filter((f) => f.geometry && f.geometry.type === "Polygon" && inVlak(p, f.geometry.coordinates[0]));
+    const pand = pn.find((f) => /in gebruik/i.test(f.properties.status)) || pn[0];
+    if (!pand) { info.textContent = "Geen gebouw op die plek. Tik precies op een gebouw."; return; }
+    const id = pand.properties.identificatie, ring = pand.geometry.coordinates[0];
+    const c = { lat: ring.reduce((s, q) => s + q[1], 0) / ring.length, lon: ring.reduce((s, q) => s + q[0], 0) / ring.length };
+    kaartGebouw = [{ lat: c.lat, lon: c.lon, soort: "meld", kleur: "#8e8e93", klein: true, post: true, titel: "Gekozen gebouw" }]; kaartZet(); info.textContent = "";
+    let vo = [];
+    try { const vj = await (await fetch(`${BAG}verblijfsobject/items?bbox=${bb}&f=json&limit=50`)).json(); vo = (vj.features || []).map((f) => f.properties).filter((q) => (q["pand.href"] || []).some((h) => h.includes(pand.id || "§")) || (q.pand_identificatie || []).includes(id)); const act = vo.filter((q) => /in gebruik/i.test(q.status || "")); if (act.length) vo = act; } catch (e) { /* alleen pand tonen */ }
+    const doel = [...new Set([...vo.flatMap((q) => String(q.gebruiksdoel || "").split(",")), ...String(pand.properties.gebruiksdoel || "").split(",")].map((x) => x.trim()).filter(Boolean))];
+    const opp = vo.reduce((s, q) => s + (+q.oppervlakte || 0), 0);
+    const adres = [...new Set(vo.map((q) => `${q.openbare_ruimte_naam || ""} ${q.huisnummer || ""}${q.huisletter || ""}${q.toevoeging ? "-" + q.toevoeging : ""}, ${q.postcode || ""} ${q.woonplaats_naam || ""}`.trim()))].slice(0, 8);
+    const rij = (l, v) => (v ? `<div class="rij"><div class="l"><small>${l}</small>${v}</div></div>` : "");
+    sheet("Gebouw", `<div class="blok">${rij("Bouwjaar", pand.properties.bouwjaar)}${rij("Status", esc(pand.properties.status || ""))}${rij("Gebruiksdoel", esc(doel.join(", ")))}${rij("Oppervlakte", opp ? opp + " m² (som van de verblijfsobjecten)" : "")}${rij("Aantal verblijfsobjecten", pand.properties.aantal_verblijfsobjecten)}${adres.length ? rij("Adres" + (adres.length > 1 ? "sen" : ""), adres.map(esc).join("<br>")) : ""}</div>
+      <p class="nepo">Bron: BAG, Kadaster, via PDOK. Voor gevaarlijke stoffen of bouwconstructie is dit geen vervanging van het objectinformatieblad van de brandweer.</p>`, () => { kaartGebouw = []; kaartZet(); });
+  } catch (e) { info.textContent = "Gebouwinfo laden mislukt."; }
 }
 async function kaartPostenLaden() {
   if (!grootKaart || !kaartPostenAan) { kaartPostenLijst = []; kaartZet(); return; }
@@ -1748,12 +1882,12 @@ async function kaartPostenLaden() {
 }
 async function kaartOpbouwen() {
   const el = $("#grootkaart");
-  if (!grootKaart) { grootKaart = new Kaart(el, { lat: 51.69, lon: 5.30, zoom: 11, markers: [], klik: kaartKlik, opBeweeg: () => { if (kaartPostenAan) kaartPostenLaden(); } }); kaartLegenda(); }
+  if (!grootKaart) { grootKaart = new Kaart(el, { lat: 51.69, lon: 5.30, zoom: 11, markers: [], klik: kaartKlik, opKlik: gebouwInfo, opBeweeg: () => { if (grootKaart && kaartMeldingen.length) kaartZet(); if (kaartPostenAan) kaartPostenLaden(); } }); if (kaartLucht) grootKaart.setBasis("lucht"); radarKoppel(); if (kaartRadar) radarZet(true); kaartLegenda(); }
   kaartLagen(); if (kaartHeliAan) heliLaden();
   const info = $("#kaartinfo");
   if (!inst.geo) { info.textContent = "Plekken opzoeken staat uit (Meer, Kaart en privacy)."; return; }
-  const groepen = maakGroepen((kaartAlles ? historie : gefilterd()).filter((m) => m.dienst !== "meld" && (m.dienst !== "ambu" || inst.kaartAmbu) && Date.now() - m.wanneer < 24 * 3600000 && (m.straat || m.plaats))).slice(0, 25);
-  if (!groepen.length) { info.textContent = "Geen meldingen met een plek in je filter (laatste 24 uur)."; kaartMeldingen = []; kaartPostenLaden(); return; }
+  const groepen = maakGroepen(kBron().filter((m) => m.dienst !== "meld" && kDisc(m.dienst) && kPeriode(m.wanneer) && (m.straat || m.plaats))).slice(0, 60);
+  if (!groepen.length) { info.textContent = "Geen meldingen met een plek in je filter. Pas het filter aan of kies een langere periode."; kaartMeldingen = []; kaartPostenLaden(); return; }
   const mk = [], zet = () => { kaartMeldingen = mk.slice(); if (kaartPostenAan) kaartPostenLaden(); else { kaartZet(); info.textContent = `${mk.length} van ${groepen.length} ${groepen.length === 1 ? "melding" : "meldingen"} op de kaart`; } };
   let eerste = true; const token = (kaartOpbouwen.t = (kaartOpbouwen.t || 0) + 1);
   for (const g of groepen) {
@@ -1765,6 +1899,7 @@ async function kaartOpbouwen() {
   zet();
 }
 function kaartKlik(mk) {
+  if (mk.cluster) { grootKaart.z = Math.min(18, grootKaart.z + 2); grootKaart.middenOp(mk.lat, mk.lon); grootKaart.beweeg(); return; }
   if (mk.heli) return heliSheet(mk.heli);
   if (mk.postInfo) { const x = mk.postInfo; sheet(x.naam, `<div class="blok"><div class="rij"><div class="l"><small>Soort</small>${POST_SOORT[x.soort][0]}</div></div><div class="rij"><div class="l"><small>Bron</small>OpenStreetMap, door vrijwilligers bijgehouden. Niet altijd compleet of actueel.</div></div></div><a class="knop vol" rel="noopener noreferrer" target="_blank" href="https://maps.apple.com/?ll=${x.lat},${x.lon}&q=${encodeURIComponent(x.naam)}">Open in Kaarten</a>`); return; }
   if (mk.id) kaartFocus(groepVan(mk.id));
@@ -2137,7 +2272,7 @@ function koppel() {
   $("#m-spoed").onchange = (e) => { const v = Math.max(0, Math.min(50, parseFloat(e.target.value))); inst.spoed = Number.isFinite(v) ? 1 - v / 100 : 0.75; bewaar(); e.target.value = Math.round((1 - inst.spoed) * 100); };
   $("#m-eenh").onclick = eenhedenSheet;
   $("#kaartzoekform").onsubmit = (e) => { e.preventDefault(); kaartZoekPlaats($("#kaartzoek").value); };
-  $("#kaartlagen").onclick = (e) => { const b = e.target.closest("[data-kl]"); if (!b) return; if (b.dataset.kl === "posten") { kaartPostenAan = !kaartPostenAan; b.setAttribute("aria-pressed", kaartPostenAan); kaartPostenLaden(); } else if (b.dataset.kl === "heli") { kaartHeliAan = !kaartHeliAan; LS.set("heli", kaartHeliAan); b.setAttribute("aria-pressed", kaartHeliAan); heliLaden(); } else if (b.dataset.kl === "alles") { kaartAlles = !kaartAlles; b.setAttribute("aria-pressed", kaartAlles); kaartOpbouwen(); } else kaartMijn(); };
+  $("#kaartlagen").onclick = (e) => { const b = e.target.closest("[data-kl]"); if (!b) return; if (b.dataset.kl === "posten") { kaartPostenAan = !kaartPostenAan; b.setAttribute("aria-pressed", kaartPostenAan); kaartPostenLaden(); } else if (b.dataset.kl === "heli") { kaartHeliAan = !kaartHeliAan; LS.set("heli", kaartHeliAan); b.setAttribute("aria-pressed", kaartHeliAan); heliLaden(); } else if (b.dataset.kl === "filter") kaartFilterSheet(); else if (b.dataset.kl === "lucht") { kaartLucht = !kaartLucht; LS.set("lucht", kaartLucht); b.setAttribute("aria-pressed", kaartLucht); grootKaart.setBasis(kaartLucht ? "lucht" : "kaart"); } else if (b.dataset.kl === "radar") { radarZet(!kaartRadar).then(() => b.setAttribute("aria-pressed", kaartRadar)); } else kaartMijn(); };
   $("#m-geo").onchange = (e) => { inst.geo = e.target.checked; bewaar(); };
   $("#m-nieuwprofiel").onclick = () => { const p = nieuwProfiel(); profielSheet(p.id); };
   $("#m-profielen").onclick = (e) => { const b = e.target.closest("[data-pe]"); if (b) profielSheet(b.dataset.pe); };
