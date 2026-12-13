@@ -3730,7 +3730,7 @@ static DRAM_ATTR const char NIET_GEVONDEN[] = "not found";
 static volatile uint32_t wdtRegels = 0;
 static volatile TaskHandle_t wdtTaakH = nullptr;
 static volatile int wdtKern = -1;
-static IRAM_ATTR bool romIsWdt(const char *b, int n) {
+static bool IRAM_ATTR romIsWdt(const char *b, int n) {
   for (int i = 0; i + 9 <= n; i++) {
     int j = 0;
     while (j < 9 && b[i + j] == NIET_GEVONDEN[j]) j++;
@@ -3739,7 +3739,7 @@ static IRAM_ATTR bool romIsWdt(const char *b, int n) {
   return false;
 }
 static portMUX_TYPE romSlot = portMUX_INITIALIZER_UNLOCKED;  // beide kernen kunnen tegelijk iets afdrukken
-static IRAM_ATTR void romPutc(char c) {
+static void IRAM_ATTR romPutc(char c) {
   portENTER_CRITICAL_SAFE(&romSlot);
   int k = xPortGetCoreID() ? 1 : 0;
   if (romLen[k] < sizeof(romRegel[k])) romRegel[k][romLen[k]++] = c;
