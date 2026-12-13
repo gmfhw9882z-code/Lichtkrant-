@@ -8,10 +8,9 @@ Seinpost is een eigen webapp (PWA, één bestand `index.html`) met:
 - **Pocket en widget**: widget-parameter samenstellen en het widget-script kopiëren; profiel voor de pocket-lichtkrant.
 
 ## 1. Eenmalig: GitHub Pages aanzetten
-1. Open de repo op github.com, **Settings > Pages**.
-2. Bij **Build and deployment > Source** kies je **GitHub Actions**.
-3. Ga naar **Actions > Seinpost > Run workflow** (of wacht tot de eerstvolgende push). Na een minuut staat de app op
-   `https://gmfhw9882z-code.github.io/Lichtkrant-/`
+1. Repo op github.com, tabblad **Actions** > links **Seinpost** > **Run workflow** (dit maakt de branch `gh-pages`).
+2. **Settings > Pages** (linkermenu, onder "Code and automation"). Bij **Build and deployment > Source** kies **Deploy from a branch**, daaronder Branch **gh-pages**, map **/ (root)**, **Save**.
+3. Na een minuut staat de app op `https://gmfhw9882z-code.github.io/Lichtkrant-/`
 
 ## 2. Op de iPhone
 Safari > open het adres > Deel > **Zet op beginscherm**. Open Seinpost daarna vanaf het beginscherm: alleen dan kun je (iOS 16.4+) systeemmeldingen toestaan (Meer > Systeemmelding).
