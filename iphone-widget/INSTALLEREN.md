@@ -19,13 +19,13 @@
 Delen gescheiden door `;`:
 - een getal: welke melding (1 = nieuwste);
 - `mono`: wit-op-zwart voor het Helder/Getint-thema van iOS;
-- `oud`: toon altijd de laatste melding, ook als die ouder is dan een uur (anders staat er een klok met "LAATSTE: ...");
+- `oud`: toon altijd de laatste melding, ook als die ouder is dan 12 uur (anders staat er een klok met "LAATSTE: ...");
 - `ambu`, `brw`, `pol`, `mmt`: alleen deze diensten (meer mag, bijv. `brw; mmt`);
 - plaatsen, bijv. `Den Bosch, Rosmalen, Vught`.
 Voorbeeld: `2; mono; brw; mmt`.
 
 ## Bronnen
-De widget haalt de feed van brandweer-berkel-enschot op en valt terug op p2000-online.net als die uitvalt. Meerdere widgets delen één ophaalbeurt per minuut.
+De feed houdt maar ongeveer 15 minuten bij; de widget bewaart de gevonden meldingen een week op je telefoon (daar komt de lijst vandaan). Hij haalt de feed van brandweer-berkel-enschot op en valt terug op p2000-online.net als die uitvalt. Meerdere widgets delen één ophaalbeurt per minuut.
 
 ## Live meldingen (niet via de widget)
 Een widget ververst door iOS-keuze elke 5 tot 30 minuten. Voor direct een melding: installeer de app **ntfy**, tik +, vul het onderwerp uit de lichtkrant-app in (server ntfy.sh) en zet Push aan in de lichtkrant-app.

@@ -16,7 +16,7 @@ const INSTELLING = {
   striping: true,
   voertuigen: true,
   reserve: "https://www.p2000-online.net/p2000.py?aantal=30",
-  recentMin: 60,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
+  recentMin: 720,  // ouder dan dit: klok met "LAATSTE: ..." in plaats van de oude melding
   diensten: null,  // bijv. ["brw", "mmt"]: alleen deze diensten
 };
 const DIENST = {
@@ -286,6 +286,24 @@ function verwerk(xml, inst, n) {
 }
 
 
+// ------------------------------------------------------------------ geschiedenis (de feed houdt maar ~15 minuten bij)
+function bewaarHistorie(fm, nieuw, nu) {
+  const pad = fm.joinPath(fm.documentsDirectory(), "p2000-historie.json");
+  let oud = [];
+  try { if (fm.fileExists(pad)) oud = JSON.parse(fm.readString(pad)).map((m) => ({ ...m, wanneer: m.wanneer ? new Date(m.wanneer) : null })); } catch (e) { oud = []; }
+  const kaart = new Map();
+  for (const m of [...nieuw, ...oud]) {
+    const k = m.tijd + "|" + m.tekst;
+    if (!kaart.has(k)) kaart.set(k, { ...m, caps: [...(m.caps || [])] });
+    else for (const c of m.caps || []) if (!kaart.get(k).caps.includes(c)) kaart.get(k).caps.push(c);
+  }
+  const week = nu - 7 * 24 * 3600 * 1000;
+  const alle = [...kaart.values()].filter((m) => !m.wanneer || isNaN(m.wanneer) || m.wanneer.getTime() > week)
+    .sort((a, b) => (b.wanneer ? b.wanneer.getTime() : 0) - (a.wanneer ? a.wanneer.getTime() : 0)).slice(0, 80);
+  try { fm.writeString(pad, JSON.stringify(alle)); } catch (e) { /* geschiedenis is bijzaak */ }
+  return alle;
+}
+
 // ------------------------------------------------------------------ plek zoeken en kaartje (nooit bij ambulance)
 const STRAATEINDE = /(WEG|STRAAT|LAAN|PLEIN|DIJK|SINGEL|KADE|STEEG|PAD|HOF|PARK|BAAN|DREEF|GRACHT|MARKT|BRUG|RING|PLANTSOEN|VAART|STEDE|ERF|POORT|HOEK|SCHANS|WAL|BERG|KAMP|WEIDE|TUIN|DAL|VELD)$/;
 function straatKandidaten(m) {
@@ -336,6 +354,11 @@ async function toonLijst(lijst, nu, fm) {
   const tabel = new UITable(); tabel.showSeparators = true;
   const kop = new UITableRow(); kop.isHeader = true; kop.backgroundColor = new Color("#000000");
   const kt = kop.addText("P2000 Den Bosch en Rosmalen"); kt.titleColor = new Color("#ffffff"); tabel.addRow(kop);
+  if (!lijst.length) {
+    const r = new UITableRow(); r.height = 80; r.backgroundColor = new Color("#000000");
+    const c = r.addText("Nog geen meldingen opgeslagen", "De feed houdt maar ongeveer 15 minuten bij. Zodra er een melding voor jouw plaatsen komt, wordt die hier bewaard (een week).");
+    c.titleColor = new Color("#ffffff"); c.subtitleColor = new Color("#aaaaaa"); tabel.addRow(r);
+  }
   for (const m of lijst.slice(0, 40)) {
     const rij = new UITableRow(); rij.height = 64; rij.backgroundColor = new Color("#000000");
     const k = DIENST[m.dienst].kleur, hex = "#" + k.map((v) => ("0" + v.toString(16)).slice(-2)).join("");
@@ -392,7 +415,9 @@ async function start() {
     fm.writeString(pad, xml);
   } catch (e) { if (e.message !== "cache") { fout = true; xml = fm.fileExists(pad) ? fm.readString(pad) : null; } }
   const nu = Date.now();
-  const lijst = xml ? verwerk(xml, inst, 40) : [];
+  const nieuw = xml ? verwerk(xml, { ...inst, diensten: null }, 80) : [];
+  const alles = bewaarHistorie(fm, nieuw, nu);  // de feed houdt maar ~15 minuten bij; wij bewaren een week
+  const lijst = inst.diensten ? alles.filter((m) => inst.diensten.includes(m.dienst)) : alles;
   if (!config.runsInWidget) { await toonLijst(lijst, nu, fm); Script.complete(); return; }  // tik op de widget: scrollbare lijst
   const fam = config.widgetFamily || "";
   const recent = alleOud ? lijst : lijst.filter((m) => !m.wanneer || nu - m.wanneer.getTime() <= inst.recentMin * 60000);
