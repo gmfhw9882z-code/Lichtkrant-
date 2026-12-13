@@ -14,7 +14,8 @@ async function laad() {
     } catch (e) { /* offline: oude kopie gebruiken */ }
   }
   if (!fm.fileExists(pad)) throw new Error("Geen internet en nog geen opgeslagen kopie van de widgetcode.");
-  const start = new Function("P2000_LOADER", fm.readString(pad) + "\nreturn startVeilig;")(true);
+  const wcfg = typeof WCFG_TOPIC !== "undefined" ? String(WCFG_TOPIC || "") : "";  // door Seinpost vooraan geplakt
+  const start = new Function("P2000_LOADER", "WCFG_TOPIC", fm.readString(pad) + "\nreturn startVeilig;")(true, wcfg);
   await start();
 }
 try {

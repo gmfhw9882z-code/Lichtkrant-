@@ -7,7 +7,7 @@ name: Seinpost
 on:
   push:
     branches: [main]
-    paths: ['p2000-app/**', 'iphone-widget/P2000-widget.js', '.github/workflows/pages.yml']
+    paths: ['p2000-app/**', 'iphone-widget/P2000-widget.js', 'iphone-widget/P2000-loader.js', '.github/workflows/pages.yml']
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
           mkdir -p _site/widget
           cp -r p2000-app/. _site/
           rm -rf _site/worker _site/*.md
-          cp iphone-widget/P2000-widget.js _site/widget/
+          cp iphone-widget/P2000-widget.js iphone-widget/P2000-loader.js _site/widget/
           # verse feedkopie; lukt dat niet, dan blijft feed.xml weg en gebruikt de app een andere bron
           if curl -fsS --max-time 25 -A "Seinpost-kopie (GitHub Actions, 1x per 5 min)" https://p2000.brandweer-berkel-enschot.nl/rss.asp -o /tmp/feed.xml && grep -q "<item>" /tmp/feed.xml; then
             cp /tmp/feed.xml _site/feed.xml

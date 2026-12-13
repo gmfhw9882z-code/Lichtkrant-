@@ -425,6 +425,29 @@ function spreekTekst(lijst, aantal, nu) {  // voor Siri/Opdrachten
 }
 
 // ------------------------------------------------------------------ Scriptable (alleen op de iPhone)
+// Seinpost-instellingen ophalen (zie start). Geeft "" als er niets is ingesteld.
+async function leesSeinpost() {
+  const topic = typeof WCFG_TOPIC !== "undefined" ? String(WCFG_TOPIC || "") : "";
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(topic)) return "";
+  const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), "p2000-seinpost.json");
+  let c = {}; try { if (fm.fileExists(pad)) c = JSON.parse(fm.readString(pad)) || {}; } catch (e) { c = {}; }
+  if (!c.gelezen || Date.now() - c.gelezen > 10 * 60 * 1000) {
+    try {
+      const req = new Request("https://ntfy.sh/" + topic + "-wcfg/json?poll=1&since=12h"); req.timeoutInterval = 8;
+      const tekst = await req.loadString();
+      let nieuw = null;
+      for (const regel of tekst.split("\n")) {
+        if (!regel.includes('"event":"message"')) continue;
+        try { const o = JSON.parse(JSON.parse(regel).message); if (o && o.v === 1 && typeof o.p === "string" && (!nieuw || o.t >= nieuw.t)) nieuw = o; } catch (e) { /* overslaan */ }
+      }
+      c.gelezen = Date.now();
+      if (nieuw && (!c.t || nieuw.t >= c.t)) { c.p = nieuw.p.slice(0, 400); c.t = nieuw.t; }
+      fm.writeString(pad, JSON.stringify(c));
+    } catch (e) { /* offline: de bewaarde instellingen blijven gelden */ }
+  }
+  return typeof c.p === "string" ? c.p : "";
+}
+
 const hexKleur = (k) => "#" + k.map((v) => ("0" + v.toString(16)).slice(-2)).join("");
 async function start() {
   const inst = { ...INSTELLING };
@@ -432,8 +455,12 @@ async function start() {
   // tweede nieuwste melding, handig in een widgetstapel om doorheen te vegen) en/of plaatsen, bijv. "2; mono; Den Bosch".
   let mono = false, idx = 0, alleOud = false, vlak = false, lijstModus = false, tekstModus = false, metA1 = false;
   const DK = ["ambu", "brw", "pol", "mmt"];
-  if (args.widgetParameter && args.widgetParameter.trim()) {
-    const delen = args.widgetParameter.split(";").map((s) => s.trim());
+  // Instellingen uit Seinpost (versie 2): de webapp zet ze op ntfy.sh/<onderwerp>-wcfg; wij lezen ze hooguit elke 10 minuten
+  // en bewaren ze op de telefoon (ntfy houdt berichten maar 12 uur). Alleen actief als WCFG_TOPIC bovenaan het script staat.
+  let parameter = (args.widgetParameter || "").trim();
+  try { const sp = await leesSeinpost(); if (sp) parameter = parameter ? parameter + "; " + sp : sp; } catch (e) { /* zonder Seinpost werkt de widget gewoon */ }
+  if (parameter) {
+    const delen = parameter.split(";").map((s) => s.trim());
     const laag = delen.map((s) => s.toLowerCase());
     if (laag.includes("mono")) mono = true;
     if (laag.includes("striping")) inst.striping = true;
