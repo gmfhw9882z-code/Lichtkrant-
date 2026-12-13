@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lichtkrant">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAMAAAAKE/YAAAABIFBMVEXj8v7n1Z7I4vyzyeT8ryCTo7dSke5Bi/tifqdMeq9LeK5KdqtDfc40ffREdbEudetJcqNEb6JDbqI+b7FAbKIkcv0lcPokcPskcPokb/okcPkobuoib/kibPFLZH08Y5I4YJIzYqkyWIgxUnovS24iZuMnXr0nTIMoSHMjQ3IhP20oQWIjPGAzNkAwNUMwNEEwNEAwND8lOFQsLDEeOGEgNlUdMlIcLUgZLE0ZKEMeICgdHiccHiccHiYXJT4WIjoTIDkVHzEaHCEXGBsUGygRGzIRGCsRFyYVFxsUFxsVFxoPFioOFSgRFSESFh4TFR4SFR4RFR4TFh0TFR0SFR0UFhwUFhsTFhwPFCUOFCcOEyYPEiQOEiUOEiQOEiAJDhktijPbAAASa0lEQVR42u3cCVcayRYA4DqaUVFEIyKE5agYaEXMosEtYxQx0UeUUWMUM0n4///i1V73VlU3jXGi8553Mkk30F2f19tV1YuSHyK+h8cPb+i3v4G4DQ34qbh7DqWQ/h+Oa77tE3HV/bNH+n46ar8+8CmNzzrY2qkHPjgbvE/6fHoQ8in2hsjjsPvkjkR/PGKPHvHniABuix1Hjd8lkR+PS472Qvmd2PZ7xH0pRpotsYf8SURfd9/seN78TsSWvo/HJfuwVvRnh6vtF+kmRG3qfLxPZbhiJfxI/+jgq45cuvuwnZdV2+T2ttv1saPT7JClNzRsOGKHq9Ea+2j3W7d7S/jWwh0yQvUn9wEj+GBsi/yty1smn+T2fdi22ZBjigHccgN2uJmBu6pdIr98yf4eZQbkCPGBExHumOrvMsuySfLxk2aHJ9uYUZZt8EFU/ALbkAWWNJt6L6chycZpVmQrxwdxwus2bL/6OyfTZtW3tUkOmk3m5juhB2T3G/3YTxX4i0WVgchItn+wD4Ouh7FhafMGTHuQQKu5eyvJTNskbL+K/fkzfRtt8hOYb3GaXTHb1QdvcLzj1mxzQNpkDqCoY9EkE9NdEbFLxT6mH/jbzbWujFObbMAQuWMC0W23YWM1bP5vZlZZFnkhW3y/gs32cSzUP7x5DiW7WDsst83WyUa5VuZjTeZtkC0abJeczXJ9bErEmEE1GzMSA982DgcewnbUP2RpHOs0s2aolzQ2NwVbJftYl4g5Ck01azKqCr/WR4f5NmxwPJpDEZoVmVI3NxtkfX29wdl0X3aJKHMXmFGWgXg7RgA3qhKQ7C7sQn4w8medZk5uNNbXyWq9Tt2CzZKt1Tq6rMc5ddO87xVvesKBm3RbyWZtdWHLstNg5B1Gptb6KlmlURfZlsmWarUxNzN0GNnHpUXXaITRNdtJ9umtUXd5T2fMrDCYmAZ5+fKlYG+Kyj4wh2P3b/6nq0dQY+a1DMRGS+MdCvZKw4IjNlbfcrRoV5czr2ZKXmfkly/J0kvFpsneMSVyzDfvflO1ocw6zQ7Z4Vp05JZsUCN6KiEaZYPgZ1gaDZFmxiVLS0so2aawP3O27OugGZP7g4EcuBVb14iebopmrdJo8DRTKgWT8pJm6xIRhU1rhPVCp6dgcgQqA4ptXU3Hu5o34YBtki3VpzxPahDUpVFX5KUyKdNQbJpsrYbzMGUGaTZZhuRaaEA4YsPKtpvk5bxjmamXzM8vcLZS6xJRbHP2Z5lFlmOAHbhIt2EjtW5Tl7MoDU2en6dozubJttX6RBqaYWU0HPGKP2y4YWM1aFEPKCDNlLwwL9Hz844asnVPZ6W5YYmRUv9lu2GRmBJh6qZmf5STUGjmaV7gWjIzO6+TjQ/H/aY4P/CYYS274CAol6s8FoMgcOEWe8dK9kdDts2cOjtDnj8X7AVd2GZ41OzmgW1GZElapn+CxWqllM+YKFUqVSgHbl4jWN382BQnJ/vGvIrMszMzz8k0Vc9gdV2oWbLpAAlm+aY0XDIXVyvcm8vryHF5geacf0SzTbJNYYsuu0n/2wdzDV3OvDQo+TlFU7VMtlXYcprN97WPy7lhkZdpBNWC8uZAKHmpGizTz1lspOZJEieYH5S5bpkpdnqaTEwzNlfjTkQkW7DVFNQxC3LAyDTHlhfJM5lsZZF+LoSth/V9mZ8tj3l2hpGnJ8jExMS0LhGtXlWzbHW6oeZzqDQkOeDkbJhYuWm+LTZUb+3AtgQZmOe1mYLJuFLDChGFrdgitrxpZghGzkWKlTuToUUSCLavRFRT/PxEzo+WHDNFj48D9QIa08WpmAyfeZkJFgs0y7lYQdmlKtsGsVUvsq3bYr0TNC9A8/g4SSTCci2STd3bQmx6OpDmIKjSWs7FDprsSrBsqc1Is70lm1mvg8mGZU4wNFIvlE1h1yXbzPCdNAeVTLFYnJuLr85nCmWVbNxlgxOJen01xDwxnhBov1qwGyLAKQlI83K5VBwdGRmh7IGS7ZbIO90IJ8M5Hew3eKIZWhWIVoPCZmwJBxMNbV4sZoaHCBkanhxIneNq63iUJ2Z1LrbNFG3MEq3UM2BIR+y62G29rs2s0WqmOEyGeAymztNeJAAlUqu/q8sGNBmYYXFgNOiugZqzJbxeQ0fg8mKmODIkYzg3UORlrnWya6IFLlZkVs567AaJVmhcILxCJJsO0CtgIi8HbZancr44qsxDZGSQVHO1yPUymLausv/pS4oszbNi8OZmgwapfm6mqly9tCxCz9KWJZmaaXFo9NDw3GCpzgl14OycmpcsMygOgE4AtFJrtnKrCEQUMsXJIRA81arv05M8HqBH1Iv5bL4caDYMRVZmk+iJcaHFaEftuAMV1UzeVLRCv6B9tuQW8aKkvjCLxWxF7yxAYC5WZynK7KLHx42aopFauQMU1cnJSVgdtD6Kcy/m2KsCai1KM15M4n0GQCzTzMziKDR9B65plepZrdZuGmDn5aA8OTo6itG01yvyV2mUSqUpukj/KRXlq7xUxKJINFusBnC3gW6LtSzNMNFRaK3mbOA2UcnQJl9gNIXNSalAT8rFOYGm7GLGoNliybdvQ+ZmjLa7PI5WqZZqwXbcixmWJ3QcsqK20RW9OCorxUJnqj6wIjMzT3QIegKhuRom245ClqHnLLRKb4VFgaH5gqgUfljC8uDfq7nF8kLZ2b0h60QL9EQUWqitdJugw3fGk2mZXhnJ5JRcKohKKbroYqYSIhZkau6HnpZooFZytFs66+dNWpke5egpg05idKnkonO5RYcMmhaJ5mhYHw5aphqqRSyqWGBddMbtPaZKlcKkSC+7UEPR9G/hn1TlPWeh8zTVeseLTpsm0SjVxDoOw9HGXfCihws0pyy94uKSRLOQleJD57KlMHBf9ISLnglFV7Oq70Ij4rCsCSlNm8WqrBTdkQA0nTiFqjkDl4czNcVFbanTOmYrGYUeRcehQbOPpeh++ecNuqJ7P4DOFtJg315zvJqWau1OoyhkZZM5VB8FVsqUx8ApSh4bSyToAtuCfSnimHTQNPDeNXlWm5/3rennED3jktNpdr1AouF8mh9+DJ3ig+wYC7aQSqd4/iE6b9D0UEx72AoQmulxq58GaBq2eSqT10MDSDU3p5Ma/AcNDdcdSYGNM2hEpyfndgug8Sj0RFimpTnFvuNp8c0u6EwX54pzQ/IcUXQaaVYUAqyCsSk8LdS8yy6iaUg2z+tJ7x+rI8rDRmNzCkYynzUVOVccFWe2IzzP6ZTKMY3h4WHNHkukhVqMMwidzyZRA1h9V3QKo7PmMKKNl0ojVJeU5sSYBstQ7pRUTzJ0Ec6d8tmplK2+X3QylcwgdJ4Ng1MCrczDKIQ6IdXJETai2+jkfaOROZmaQpnm0/0R0Tmzbk6T5YCj2UwtBkc1dwJo2rtgdXx0yHGIzHRAttF87GbFAcxwoBTsMalmIzpPtemns/kkVjto1H1wtNtLwy5nRvQcYeiSQae0WXTcNJA6wQ9GiS6Go2mDM06nZ9is0yOhI4vs4GFRs52z8VCjaaILAs3MY9pMdEi2LhCGLnC0maXOYbRK9GxYrseJdaplTlzEUDqLOj2687yFlhMOkWjHLNiqQGiq+TSET611pmmfZ5l5w2iiB04EGHrCMxjOunMlrUbokkKbRNtmqVY9iB+tuw9n1qTOA8CJ4sQEMeRpL9lWh6NDzCbVrKo5uoBOYszokvaYfckm9uROnWC581IvuiDRCY0mhPhTzetDzFLZ5RAX7Zj1GfksrOzpCWLXxTwMezpNdwzRoqQFWnQdQz400alOhaOtCfW85UB9NoE5nveEPaX2o1MRifaiSxiNJ9NeB+hJiO4wrA/RE+MFH/vX0Ck/2kc2VxNQvhmXzKirpIAbclZ/ZzSRRR2GBmR/+1bGiQ32XaViodgQXbov9Kwk69ZsBVYCtPdKI4Dzc+Z/Ap1J8/N8P9gwbLR+Z8kOBGe7vltNR6Ors5rcxyGerSGh3BB36b56jzmDxuKlvhSCXnxpxzL6dDja9NNk8H6ao1Hulh0IYhK/Vt7Ms+7cMHcJj4gGPRY6uJjJRzoEDcXiBpe6hem1Eyx1Q93BkXcXbHSMuQdx5h5eNLvnIhvzQgCU2NY6DPHSirmxVS5Hof1V3XeWl1lcKutbXCuhDKMnGrvuCbVNbUWxyyV4Ygvm04mwVIP5dMo/n6ZoJa4prl8jrcR6YxM/dyEfC6iv1pTbRoMzF5Vqz5nLMDxzqeAzF4peFveba+ChB/QEiIUkRrvlhJIDtoOW54hpnWrIHgLmsbBzxHymLMlKzNrd8nA02noDPf0k4exhD/EMwsoKRlsntmPuyXiMs3GKrq3I5xAEOcyigsB38Q9cqU8j9jJGs1QXJtV1jzH7uscQuu6RFtc9Kvi6B0UHq5wsHwnXIpcjSQT+TBiOD+qhvq1t+VwRLZIVjGapLozKK+nyCtPwsHuJSV5AUFeYbHRdmg05VMSCqBeaVphnEXdUttmDLza6yK7uj1jX8tyrYvoKpHstj6Pr6kE3JG56Ufv7pBkR6qnPHZlsqq5BdI6nWtyH4+qEuWpqrj7+4Vw1LaI7zhTdEGZIjnIp9JEVFpurWY046KK646nKegxfnxZXevn16ar3+rRAazMkH7kh0EfhoR9kFqUtko3QPNXqNi2/qA5vBCgwuxVQ1RfVrTsBHL2pS8OQI2ASfWwFZosS4c8mumg2xxT3lnmPlmA3iRKcrW66pJLo9gW+56LR2nwAzMdeGJErZzzEv+BtpGa5ttA5iFZ3t1LKzcW+u1s2emtzexv8WKQkG5nySRo58wdiiwfHmXorBM0v2qj7iOmw+4iFku+WXD6zsrXpmkEu7VDoztnZxYXNdnO91bDQOY4elWeL+o6tSC8XR9+xFeid7a0dUBvSjDgXjNfpGHSnc35+3rmQYdS4QsQT7zZaPiIj1AV8bznGvXGJVuZ9WBuGK+KcKTn6XMeFpT62c82S7UFPqsdpCuwphKR8CEGhxVMI/KJ0OPrDVrj5DJpF+NDKbZc1U2+W+DN36mEqtSgejKCdw4h83qNaMUdfYXIUPTqRt/aQqX0INQMTRovVKx2ardTsBxmb4icwtrPix1dYkxl7MQsrRfQpShq1Waa2v6PK+ZMxd4TYuFRyz8mVJ4S6I9XHR82NjQ016SvrJx30Qyt0sSxOp9l1APnUGltWT67Jk236F9hMLy4srm/w8Zu2stFsHmtzB5tNeNFXurBZXe++fb2m4+3GPxBv10ADu6avCzHb6Isr63A8Pttde/0GxKt/IGADr9c2PAVtoU15n+vKgOqjt29+c6ztnvnM597ew1aLLTfWfjv6rdNxYDNGn3tS/fb1m98eR9Hmc/IXCvw2q+kHQL/+k43YMJVfviClhf7yBasvzh4I3UHff2y20X9hdOfB0FFmB22pHwodaXbRWP3waKeg/WiofnD0lSfRHjRSPwj6lUF7zT40VF90HhTtN/9FLn1hhvnObx/F37x99adp38vzo28Aeu23x6vDaHMYWuT68vDwcHfj9wdtttPhgJsB0LxCLvfe09g7/O0h2w3LcwT65nDvYeP94c3A6Mu9vQdXD4q+Otx7+Bg403tP6Cf0E/oJ/f+DftT99Fd/XLcewYh4E4ILQ3+9Pnwfc+d/DhpxzWG0cPTXr3S2ZTf33gW832sNGIe77tfptrQXbo5C31zGmkg2a+/i/K48/eswajuHcaa7res7oSnbecETnSAzUFSb15fuXpyWIszRaO8XYsXldW+/yn8FU/8oZTKVzXa700/cLwZGu+xOu/2uEvGbo8AvNCoEN+3O5S+S74R23J1O+6ZW4b+iK1zMfy3QUe+m88vku6Id9k2v8479oq5s3km4uOtGybWj3rWV5js2fle07e7ctNsfVqr8l7jhQuZHXyXYvmlb5Lu3/Atoy02LpHf9obZYKeHeolSprmxf9to3iPxLzf4aGsM7ncs27Rua27UgEHfFg2Bl++CszcSdewLfDxrBOxR33W73em0R9N/r6w4Q30tz94NG8ssOisvL+/TeN9pf6v/E/sl//oXxv4Vmk8jHtB4H3frZ6/VaJ49mPQ76pLextrbRuzp5JOtx0Ce9tWcsWnKrh16Pg27JbZ4967Uew7qDPvHFhdzm2e5F6zGsW+FDt6521UZr9GB48PVY6JPrltpog2/00Oux0LCmHsN6PPT1ifxCf7Yew3os9Enr5oJ+rWuHapuHXo+FPmm16IDUu2k9lvVYaLYZjUe0jtDtf2E8oZ/QT+gn9BP6Cf2EfkI/of8X0f8FaWUC2XE05r4AAAAASUVORK5CYII=">
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<title>Lichtkrant</title>
+<meta name="claude:search" content="Telefoonbediening voor een zelfgebouwde ledlichtkrant van 128 bij 64 punten. Je typt een bericht, kiest een kleur en een deuntje en ziet een voorbeeld op een nagebootst ledscherm; verder helderheid, geluid, meldingsduur, eigen melodieen en wifi instellen. Donkere mobiele app met tabbladen onderaan.">
+<style>
+:root{--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff5a5a;--rand:#5f6678;--r:16px;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:12px 16px 24px}
+h1{font-size:22px;font-weight:600;margin:4px 0 0}
+h2{font-size:16px;margin:0 0 8px;color:var(--tekst);font-weight:500}
+p{margin:0 0 8px}.mut{color:var(--mut);font-size:14px}
+.kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:var(--r);padding:16px;margin:12px 0}
+.kop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;height:28px;padding:0 12px;border-radius:14px;background:var(--kaart2);color:var(--mut);border:1px solid var(--lijn);white-space:nowrap}
+.punt{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.chip.ok{color:var(--ok)}.chip.warn{color:var(--acc)}.chip.fout{color:var(--fout)}
+.paneel{background:#050507;border-radius:12px;padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222}
+.plak{position:sticky;top:env(safe-area-inset-top);z-index:4;background:var(--bg);padding:6px 0 4px;margin:0 -2px}
+canvas.led{width:100%;aspect-ratio:2/1;display:block}
+textarea,input[type=text],input[type=password],select{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:12px;outline:none;appearance:none;-webkit-appearance:none}
+textarea:focus,input:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:64px}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+label.veld{display:block;margin:16px 0 8px;font-size:14px;color:var(--mut)}
+.rij{display:flex;gap:8px;align-items:center}
+.teller{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mut);margin-top:4px}.teller span:last-child{font-variant-numeric:tabular-nums}
+.snel{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}.snel::-webkit-scrollbar{display:none}
+.snel button{flex:none}
+button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:8px 12px;cursor:pointer;transition:transform .08s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:active{transform:scale(.97)}
+button.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border:0;font-weight:600;font-size:17px;height:52px;padding:0 16px;border-radius:12px;margin-top:16px}
+button.hoofd:active,button.acc:active{background:var(--acc-druk)}
+button.acc{background:var(--acc);color:var(--op-acc);border-color:transparent;font-weight:500}
+button.hoofd:disabled{opacity:.5}
+button.klein{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;min-height:36px;padding:0 12px;border-radius:10px}
+button.rood{color:var(--fout)}
+.kleuren{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.kleur{width:100%;max-width:38px;aspect-ratio:1;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:0 0 0 1px var(--lijn);justify-self:center}
+.kleur.aan{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.kleur.eigen{display:grid;place-items:center}.kleur.eigen svg.i{width:18px;height:18px}
+.emojis{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:8px;padding:8px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
+.emojis button{font-size:22px;line-height:1;min-height:40px;padding:0;background:transparent;border:0;border-radius:8px}
+.emojis button:active{background:var(--lijn)}
+.bewerk{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
+.bewerk .kleurrij{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--lijn)}.bewerk .kleurrij span{flex:1}
+.bewerk .kleurrij button{width:44px;height:32px;border-radius:8px;padding:0;border:1px solid var(--rand)}
+.kiezer{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
+.sv{position:relative;height:160px;border-radius:10px;touch-action:none;cursor:crosshair;overflow:hidden}
+.sv:before,.sv:after{content:"";position:absolute;inset:0}
+.sv:before{background:linear-gradient(to right,#fff,rgba(255,255,255,0))}.sv:after{background:linear-gradient(to top,#000,rgba(0,0,0,0))}
+.greep{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 1px 4px rgba(0,0,0,.5);z-index:1;pointer-events:none}
+input.tint{-webkit-appearance:none;appearance:none;display:block;height:28px;border-radius:14px;margin:14px 0 12px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+input.tint::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:transparent;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+input.tint::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:transparent;border:3px solid #fff}
+.staal{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:.04em;min-width:0}
+.recent{display:flex;gap:8px;margin-top:10px;align-items:center}.recent button{width:32px;height:32px;border-radius:50%;padding:0;border:1px solid var(--lijn)}
+.seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:8px;color:var(--mut)}
+.seg button.aan{background:var(--acc);color:var(--op-acc);font-weight:500}
+.lijst{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:72px;gap:8px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:15px;line-height:1.25;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;cursor:pointer}
+.item.aan{border-color:var(--acc);background:#2a2214}
+.item .naam{flex:1;min-width:0}.item .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}code{word-break:break-all}
+.item .sub{font-size:13px;color:var(--mut)}
+.speel{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;flex:none;color:var(--mut)}
+.instel{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--lijn)}
+.instel:first-of-type{border-top:0}
+.instel.nacht{flex-wrap:wrap;gap:8px}.instel.nacht .t{flex-basis:100%}.instel.nacht select{flex:1}
+.instel .t{flex:1}.instel .t small{display:block;color:var(--mut);font-size:13px}
+.waarde{min-width:48px;text-align:right;color:var(--acc);font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.schuif{padding:8px 0 12px;border-top:1px solid var(--lijn)}
+.schuif .kop{font-size:15px}
+.knop{position:relative;width:52px;height:32px;flex:none}
+.knop input{opacity:0;width:0;height:0;position:absolute}
+.knop span{position:absolute;inset:0;background:#3a3f4b;border-radius:16px;transition:background-color .2s var(--ease)}
+.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .2s var(--ease)}
+.knop input:checked+span{background:var(--acc)}
+.knop input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.knop input:checked+span:before{transform:translateX(20px)}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,15,20,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--lijn);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;max-width:140px;background:transparent;border:0;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+nav button.aan{color:var(--acc)}
+.tab{display:none;animation:in .18s var(--ease)}.tab.aan{display:block}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;color:var(--tekst);padding:12px 16px;border-radius:22px;font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;text-align:center}
+#toast.zie{opacity:1;transform:translateX(-50%)}
+.nu{display:flex;gap:12px;align-items:center;border-color:#5a4415;background:#211c12}
+.nu .t{flex:1;min-width:0}.nu .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.favs{display:flex;flex-direction:column;gap:8px}.fav{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px}.fav .naam{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fav i{width:10px;height:10px;border-radius:50%;flex:none}
+input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:8px 12px;min-height:48px;color-scheme:dark}
+.status{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:15px;font-variant-numeric:tabular-nums}.status span:nth-child(odd){color:var(--mut)}
+.dagtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.dagtab td,.dagtab th{padding:4px 2px;text-align:right;border-top:1px solid var(--lijn)}.dagtab td:first-child,.dagtab th:first-child{text-align:left}.dagtab th{font-weight:500;font-size:12px;border-top:0}
+.testen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.testen button{font-size:14px;padding:8px;border-left:4px solid var(--lijn)}
+.plaatsen{display:flex;flex-wrap:wrap;gap:8px}.pchip{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 12px;border-radius:18px;background:var(--kaart2);border:1px solid var(--lijn);font-size:15px}.pchip button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:14px;background:transparent;padding:0;color:var(--mut)}
+.dag{font-size:13px;color:var(--mut);margin:16px 0 4px}.dag:first-child{margin-top:0}
+.kaartlink{float:right;display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--acc);text-decoration:none;padding:2px 0 2px 12px}.kaartlink svg.i{width:14px;height:14px}
+.melding{padding:12px 0;border-top:1px solid var(--lijn)}.melding:first-child{border-top:0}
+.melding b{font-weight:600}.dienst{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;margin-right:8px;color:#000}
+.wifi{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--kaart2);border:1px solid var(--lijn);cursor:pointer}
+.wifi .naam{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.balk{display:flex;gap:2px;align-items:flex-end;height:16px}.balk i{width:4px;background:#4a505e;border-radius:1px}.balk i.v{background:var(--tekst)}
+.fout{color:var(--fout)}.goed{color:var(--ok)}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
+.demo{display:flex;gap:8px;align-items:baseline;background:var(--kaart);border:1px solid var(--lijn);color:var(--mut);font-size:13px;padding:8px 12px;border-radius:12px;margin-bottom:8px}.demo:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;transform:translateY(-1px)}
+.draai{width:18px;height:18px;border:2px solid var(--lijn);border-top-color:var(--acc);border-radius:50%;animation:d .8s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes d{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div id="demo" class="demo" hidden>Voorbeeld: dit is de telefoonpagina zonder lichtkrant erachter. Knoppen doen alsof; op de echte lichtkrant gaat het naar het scherm en de zoemer.</div>
+<div class="kop"><h1>Lichtkrant</h1><span id="klok" class="mut"></span></div>
+<div class="chips" id="chips"></div>
+
+<!-- ============ BERICHT ============ -->
+<section class="tab aan" id="t-bericht">
+  <div id="nuKaart" class="kaart nu" hidden>
+    <div class="t"><span class="mut" id="nuLabel">Nu op het scherm</span><b id="nuTekst"></b></div>
+    <button class="klein rood" id="nuStop">Stoppen</button>
+  </div>
+  <div class="plak"><div class="paneel"><canvas class="led" id="voorbeeld" width="512" height="256" aria-label="Voorbeeld van het scherm"></canvas></div></div>
+  <div id="favBlok" hidden><label class="veld">Favorieten</label><div class="favs" id="favs"></div></div>
+  <label class="veld" for="tekst">Jouw bericht</label>
+  <textarea id="tekst" maxlength="200" placeholder="Bijvoorbeeld: Gefeliciteerd!" rows="2"></textarea>
+  <div class="rij" style="justify-content:space-between"><div class="snel" id="snel"></div></div>
+  <div class="teller"><span>Emoji worden plaatjes, &lt;3 een hartje</span><span><span id="teller">0</span>/100</span></div>
+  <button class="klein" id="emojiKnop" type="button" aria-expanded="false" aria-controls="emojis" style="margin-top:8px">Emoji toevoegen</button>
+  <div class="emojis" id="emojis" hidden></div>
+
+  <label class="veld">Kleur</label>
+  <div class="kleuren" id="kleuren"></div>
+  <div id="kiezerPlek"></div>
+
+  <label class="veld">Deuntje</label>
+  <div class="lijst" id="deuntjes"></div>
+
+  <label class="veld">Hoe lang</label>
+  <div class="seg" id="duur"></div>
+
+  <label class="veld">Wanneer</label>
+  <div class="seg" id="wanneer"><button class="aan" data-w="nu">Nu</button><button data-w="later">Later</button></div>
+  <div id="later" hidden>
+    <div class="rij" style="margin-top:8px"><input type="date" id="pDatum" style="flex:1.3"><input type="time" id="pTijd" style="flex:1"></div>
+    <select id="pModus" aria-label="Herhalen" style="margin-top:8px"><option value="1">E&eacute;n keer</option><option value="2">Elke dag</option><option value="3">Elk jaar (verjaardag)</option></select>
+  </div>
+
+  <button class="hoofd" id="verstuur">Op de lichtkrant zetten</button>
+  <button class="klein" id="bewaarFav" style="width:100%;margin-top:8px"><svg class="i" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>Bewaar als favoriet</button>
+
+  <div class="kaart" id="planKaart" hidden><h2>Ingepland</h2><div id="planLijst"></div></div>
+</section>
+
+<!-- ============ MELDINGEN ============ -->
+<section class="tab" id="t-meldingen">
+  <div class="kaart">
+    <h2>Status</h2>
+    <div class="status" id="status"></div>
+  </div>
+  <div class="kaart">
+    <h2>Test een melding</h2>
+    <p class="mut">Laat zien en horen hoe een melding eruitziet. Telt niet mee voor vandaag.</p>
+    <div class="testen" id="testen"></div>
+    <div class="rij" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="klein" id="herhaal">Herhaal laatste echte melding</button><button class="klein" id="feestKnop">Feestshow</button></div>
+  </div>
+  <div class="kaart">
+    <div class="kop"><h2 style="margin:0">Dagoverzicht</h2><button class="klein" id="dagOpScherm">Op het scherm</button></div>
+    <div id="week" style="margin-top:8px"></div>
+    <div id="dag" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+  </div>
+  <div class="kaart">
+    <div class="kop"><h2 style="margin:0">Laatste 50 meldingen</h2><button class="klein" id="logVervers">Vernieuwen</button></div>
+    <div id="log" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+  </div>
+</section>
+
+<!-- ============ INSTELLINGEN ============ -->
+<section class="tab" id="t-instellingen">
+  <div class="kaart">
+    <h2>Helderheid</h2>
+    <div class="schuif" style="border-top:0"><div class="kop"><span>Meldingen en berichten</span><span class="waarde" id="v-hm"></span></div><input type="range" aria-label="Helderheid meldingen en berichten" id="hm" min="5" max="96"></div>
+    <div class="schuif"><div class="kop"><span>Klok (rust)</span><span class="waarde" id="v-hr"></span></div><input type="range" aria-label="Helderheid klok" id="hr" min="1" max="60"></div>
+    <div class="instel"><div class="t">Lichtsensor<small id="lichtInfo">Past de helderheid aan het licht in de kamer aan</small></div><label class="knop"><input type="checkbox" id="ls" aria-label="Lichtsensor"><span></span></label></div>
+    <div class="instel"><div class="t">Volg de zon<small><span id="zonInfo">Overdag feller, na zonsondergang zachter (samen met de lichtsensor)</span></small></div><label class="knop"><input type="checkbox" id="zv" aria-label="Volg de zon"><span></span></label></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Geluid</h2>
+    <div class="instel" style="border-top:0"><div class="t">Geluid bij meldingen<small>Eigen berichten spelen altijd hun deuntje</small></div><label class="knop"><input type="checkbox" id="gl" aria-label="Geluid bij meldingen"><span></span></label></div>
+    <div class="schuif"><div class="kop"><span>Volume</span><span class="waarde" id="v-vol"></span></div><input type="range" aria-label="Volume" id="vol" min="1" max="10"></div>
+    <div class="instel nacht"><div class="t">Stil &rsquo;s nachts<small>Dan geen geluid bij meldingen</small></div>
+      <select id="nb" aria-label="Stil vanaf" style="width:auto"></select><span class="mut">tot</span><select id="ne" aria-label="Stil tot" style="width:auto"></select></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Geluid per soort melding</h2>
+    <div id="geluiden"></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Hoe lang een melding blijft staan</h2>
+    <div class="schuif" style="border-top:0"><div class="kop"><span>Normaal</span><span class="waarde" id="v-dl"></span></div><input type="range" aria-label="Meldingsduur normaal" id="dl" min="10" max="300" step="5"></div>
+    <div class="schuif"><div class="kop"><span>Als er meer meldingen wachten</span><span class="waarde" id="v-dk"></span></div><input type="range" aria-label="Meldingsduur als er meer wachten" id="dk" min="5" max="120" step="5"></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Striping en voertuigen</h2>
+    <div class="instel" style="border-top:0;padding-top:0"><div class="t">Striping in de lege hoeken<small>Nederlandse striping van politie, ambulance of brandweer naast de tekst</small></div><label class="knop"><input type="checkbox" id="st" aria-label="Striping in de lege hoeken"><span></span></label></div>
+    <div class="instel"><div class="t">Ambulance rechtsonder<small>Bij ambulancemeldingen met ruimte rechtsonder. Staat stil en lijkt te rijden; zwaailichten bij A0 en A1</small></div><label class="knop"><input type="checkbox" id="am" aria-label="Ambulance rechtsonder"><span></span></label></div>
+    <div class="instel"><div class="t">Brandweer en politie rechtsonder<small>Tankautospuit of politieauto, alleen als er genoeg ruimte is (anders niets)</small></div><label class="knop"><input type="checkbox" id="vt" aria-label="Brandweer en politie rechtsonder"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner-helikopter<small>Vliegt bij een Lifeliner-melding eerst over het scherm, daarna rechtsonder met draaiende rotor</small></div><label class="knop"><input type="checkbox" id="hk" aria-label="Lifeliner-helikopter"><span></span></label></div>
+    <div class="paneel"><canvas class="led" id="stripVoorbeeld" width="512" height="256" aria-label="Voorbeeld van een melding met striping"></canvas></div>
+    <div class="seg" id="stripDienst" style="margin-top:8px"><button class="aan" data-d="AMBU">Ambulance A1</button><button data-d="AMBU2">A2</button><button data-d="BRW">Brandweer</button><button data-d="POL">Politie</button><button data-d="MMT">Lifeliner</button></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Eigen melodie&euml;n</h2>
+    <p class="mut">8 plekken. Plak een melodie als RTTTL-tekst, bijvoorbeeld <code>Toonladder:d=8,o=6,b=120:c,d,e,f,g,a,b,c7</code>. Daarna kies je hem bij berichten en meldingen.</p>
+    <div id="eigen"></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Plaatsen</h2>
+    <p class="mut">Meldingen van alle diensten voor deze plaatsen. Tik op het kruisje om er een weg te halen.</p>
+    <div class="plaatsen" id="plaatsen"></div>
+    <div class="rij" style="margin-top:10px"><input type="text" id="nieuwPlaats" placeholder="Plaats toevoegen" autocapitalize="words"><button class="klein" id="plaatsErbij">Toevoegen</button></div>
+    <div class="snel" id="plaatsTips" style="margin-top:8px"></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Klok</h2>
+    <div class="paneel"><canvas class="led" id="klokVoorbeeld" width="512" height="256" aria-label="Voorbeeld van de klok"></canvas></div>
+    <label class="veld">Thema</label>
+    <div class="kleuren" id="klokKleuren"></div>
+    <div id="klokKiezerPlek"></div>
+    <label class="veld">Eigen thema&rsquo;s</label>
+    <div class="kleuren" id="eigenThemas"></div>
+    <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:13px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
+    <div id="themaBewerk"></div>
+    <label class="veld">Cijfers</label>
+    <div class="seg" id="klokStijl"><button data-k="0">Gewoon</button><button data-k="1">Digitaal</button></div>
+    <div class="instel" style="border-top:0;margin-top:6px"><div class="t">Grote klok<small>Grotere cijfers als er niets aan de hand is</small></div><label class="knop"><input type="checkbox" id="kg" aria-label="Grote klok"><span></span></label></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Onder de klok</h2>
+    <div class="instel" style="border-top:0"><div class="t">Weer<small>Temperatuur, plaatje en regenkans (Open-Meteo, elk kwartier)</small></div><label class="knop"><input type="checkbox" id="wa" aria-label="Weer"><span></span></label></div>
+    <div class="instel"><div class="t">Weer op de achtergrond<small id="wnUitleg">Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: glinsters overdag, sterren &rsquo;s nachts</small></div><label class="knop"><input type="checkbox" id="wn" aria-label="Weer op de achtergrond"><span></span></label></div>
+    <div class="snel" id="weerBekijk" style="margin-bottom:4px"></div>
+    <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
+    <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
+    <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
+    <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
+    <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
+    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet, op Koningsdag een oranje klok. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
+    <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Verjaardag</h2>
+    <div class="instel" style="border-top:0"><div class="t">Verjaardag vieren<small>Om 8:00, 12:00 en 18:00 HIEP HIEP HOERA in regenboogkleuren met Happy Birthday, en de hele dag onder de klok</small></div><label class="knop"><input type="checkbox" id="va" aria-label="Verjaardag vieren"><span></span></label></div>
+    <div class="rij" style="margin-top:8px;gap:8px;align-items:center"><label class="veld" style="margin:0" for="vjDag">Datum</label>
+      <select id="vjDag" aria-label="Dag" style="width:auto"></select><select id="vjMaand" aria-label="Maand" style="width:auto"></select></div>
+    <label class="veld" for="vn">Naam op het scherm</label>
+    <div class="rij"><input type="text" id="vn" maxlength="20" autocapitalize="characters"><button class="klein" id="jarigTest">Test</button></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Pushbericht op je iPhone</h2>
+    <div class="instel" style="border-top:0"><div class="t">Pushberichten aan<small>Ook als je niet thuis bent. Gaat via ntfy.sh (gratis)</small></div><label class="knop"><input type="checkbox" id="pa" aria-label="Pushberichten aan"><span></span></label></div>
+    <div class="instel"><div class="t">Bij A0 (reanimatie)<small>Met hoge prioriteit</small></div><label class="knop"><input type="checkbox" id="p0" aria-label="Bij A0 (reanimatie)"><span></span></label></div>
+    <div class="instel"><div class="t">Bij de Lifeliner<small>Elke Lifeliner-melding in Brabant-Noord</small></div><label class="knop"><input type="checkbox" id="p1" aria-label="Bij de Lifeliner"><span></span></label></div>
+    <div class="instel"><div class="t">Bij GRIP<small>Als er ergens in je plaatsen GRIP wordt gemaakt</small></div><label class="knop"><input type="checkbox" id="p4" aria-label="Bij GRIP"><span></span></label></div>
+    <div class="instel"><div class="t">Bij elke ambulance A1<small>In je plaatsen. Kan een paar keer per dag zijn</small></div><label class="knop"><input type="checkbox" id="p2" aria-label="Bij elke ambulance A1"><span></span></label></div>
+    <div class="instel"><div class="t">Bij brandweer P1<small>In je plaatsen</small></div><label class="knop"><input type="checkbox" id="p3" aria-label="Bij brandweer P1"><span></span></label></div>
+    <div class="instel"><div class="t">Bij een storing<small>Meer dan 10 minuten geen meldingen binnen (feed of wifi weg). Zonder wifi komt het bericht als de wifi terug is</small></div><label class="knop"><input type="checkbox" id="p5" aria-label="Bij een storing"><span></span></label></div>
+    <label class="veld" for="pt">Onderwerp (jouw geheime naam bij ntfy)</label>
+    <div class="rij"><input type="text" id="pt" maxlength="47" autocapitalize="off" spellcheck="false"><button class="klein" id="ptKopie">Kopieer</button></div>
+    <ol class="mut" style="padding-left:18px;margin:10px 0 8px">
+      <li>Zet de app <b>ntfy</b> op je iPhone (gratis, App Store).</li>
+      <li>Tik op <b>+</b>, vul het onderwerp hierboven in (server: ntfy.sh) en tik op Abonneren.</li>
+      <li>Sta meldingen toe en tik hier op <b>Test</b>.</li>
+    </ol>
+    <p class="mut">Wie het onderwerp kent, kan de berichten ook lezen. Houd het dus voor jezelf.</p>
+    <button class="klein" id="pushTest">Test</button>
+  </div>
+
+  <div class="kaart">
+    <h2>Slimme stilte</h2>
+    <div class="instel" style="border-top:0"><div class="t">Stil als niemand thuis is<small>Geen geluid als je telefoon 20 minuten niet op de wifi is gezien</small></div><label class="knop"><input type="checkbox" id="sa" aria-label="Stil als niemand thuis is"><span></span></label></div>
+    <div class="rij" style="margin-top:8px;align-items:center;gap:8px"><button class="klein" id="mijnTel">Dit is mijn telefoon</button><span class="mut" id="telInfo"></span></div>
+    <div class="instel"><div class="t">Zachter als de tv aan is<small>De lichtkrant kijkt elke minuut of de tv op de wifi reageert</small></div><label class="knop"><input type="checkbox" id="tz" aria-label="Zachter als de tv aan is"><span></span></label></div>
+    <label class="veld" for="tv">Adres van de tv (zie de netwerkinstellingen van de tv)</label>
+    <div class="rij"><input type="text" id="tv" inputmode="decimal" placeholder="192.168.1.50"><button class="klein" id="tvZoek">Zoek tv</button></div>
+    <p class="mut" id="tvInfo" style="margin-top:6px"></p>
+    <div class="schuif"><div class="kop"><span>Volume als de tv aan is</span><span class="waarde" id="v-tw"></span></div><input type="range" aria-label="Volume als de tv aan is" id="tw" min="1" max="10"></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Bij het aanzetten</h2>
+    <div class="instel" style="border-top:0"><div class="t">Zelftest<small>Rood, groen, blauw en wit over het hele scherm, dan het nummer van elk paneel</small></div><label class="knop"><input type="checkbox" id="zt" aria-label="Zelftest"><span></span></label></div>
+    <div class="instel"><div class="t">Opstartanimatie<small>De ambulance rijdt het scherm op</small></div><label class="knop"><input type="checkbox" id="oa" aria-label="Opstartanimatie"><span></span></label></div>
+  </div>
+
+  <div class="kaart">
+    <h2>Siri en Opdrachten</h2>
+    <p class="mut">Zeg &ldquo;Hey Siri, lichtkrant&rdquo; en er staat een bericht op het scherm. Werkt alleen als je telefoon thuis op de wifi zit.</p>
+    <label class="veld" for="siriTekst">Tekst</label><input type="text" id="siriTekst" value="ETEN IS KLAAR!">
+    <label class="veld" for="siriDeun">Deuntje</label><select id="siriDeun"></select>
+    <label class="veld">Link voor Opdrachten</label>
+    <div class="rij"><input type="text" id="siriLink" readonly style="font-size:12px"><button class="klein" id="siriKopie">Kopieer</button></div>
+    <ol class="mut" style="padding-left:18px;margin:10px 0 0">
+      <li>Open de app <b>Opdrachten</b> en tik op <b>+</b>.</li>
+      <li>Voeg de actie <b>Haal inhoud van URL op</b> toe en plak de link.</li>
+      <li>Geef de opdracht een naam, bijvoorbeeld <b>Lichtkrant</b>. Dat zeg je tegen Siri.</li>
+    </ol>
+    <p class="mut" style="margin-top:6px">Ook handig: <code>?fav=1</code> zet favoriet 1 op het scherm, <code>?stop=1</code> haalt het bericht weg.</p>
+  </div>
+
+
+  <div class="kaart">
+    <h2>Back-up</h2>
+    <p class="mut">Bewaar al je instellingen, eigen melodie&euml;n, favorieten en planning in een bestand. Na een update of reset zet je ze zo terug. Wifi zit er niet in.</p>
+    <div class="rij" style="flex-wrap:wrap"><button class="klein" id="exporteer">Bewaar back-up</button><button class="klein" id="kopieer">Kopieer als tekst</button><button class="klein" id="importeer">Terugzetten</button></div>
+    <input type="file" id="importBestand" accept=".json,application/json,text/plain" hidden>
+    <textarea id="importTekst" rows="3" placeholder="Of plak hier een back-up en tik op Terugzetten" style="margin-top:8px;font-size:12px"></textarea>
+  </div>
+
+  <div class="kaart">
+    <details><summary>Geavanceerd: filter als tekst, Lifeliner</summary>
+      <label class="veld" for="pl">Plaatsen (alle diensten), &eacute;&eacute;n per regel of met komma&rsquo;s</label><textarea id="pl" rows="3"></textarea>
+      <label class="veld" for="rg">Plaatsen in Brabant-Noord (alleen Lifeliner)</label><textarea id="rg" rows="4"></textarea>
+      <label class="veld" for="ll">Capcodes Lifeliner</label><input type="text" id="ll">
+      <button class="klein" id="filterOpslaan" style="margin-top:10px">Filter opslaan</button>
+    </details>
+  </div>
+
+  <div class="kaart">
+    <h2>Software bijwerken</h2>
+    <div class="instel"><div class="t">Automatisch bijwerken<small>Elke nacht tussen 03:00 en 04:00 kijkt de lichtkrant of er een nieuwe versie is en zet die er zelf op. Lukt het niet, dan blijft de oude versie staan</small></div><label class="knop"><input type="checkbox" id="au" aria-label="Automatisch bijwerken"><span></span></label></div>
+    <p class="mut" id="updInfo"></p>
+    <button class="klein" id="updZoek">Nu op update controleren</button>
+    <details style="margin-top:10px"><summary>Zelf een .bin-bestand kiezen</summary>
+    <p class="mut">In de Arduino IDE: <b>Schets &gt; Gecompileerd binair bestand exporteren</b>. Kies hier het <code>.bin</code>-bestand (niet het bestand met <i>bootloader</i> of <i>merged</i> in de naam).</p>
+    <p class="mut" id="otaWaarschuwing" hidden style="color:var(--waarschuwing,#e0a030)">Je gebruikt nog het standaardwachtwoord. Kies hieronder een eigen wachtwoord.</p>
+    <input type="file" id="binBestand" accept=".bin,application/octet-stream">
+    <label class="veld" for="otaPw">Wachtwoord</label><input type="password" id="otaPw" autocomplete="current-password">
+    <button class="klein" id="binStuur" style="margin-top:10px">Bijwerken</button>
+    <progress id="binVoortgang" max="100" value="0" hidden style="width:100%;margin-top:8px"></progress>
+    </details>
+    <details style="margin-top:10px"><summary>Wachtwoord veranderen</summary>
+      <label class="veld" for="otaOud">Oud wachtwoord</label><input type="password" id="otaOud" autocomplete="current-password">
+      <label class="veld" for="otaNieuw">Nieuw wachtwoord (6 tot 32 tekens)</label><input type="password" id="otaNieuw" autocomplete="new-password">
+      <button class="klein" id="otaWissel" style="margin-top:8px">Veranderen</button>
+    </details>
+  </div>
+
+  <div class="kaart">
+    <h2>Over deze lichtkrant</h2>
+    <p class="mut" id="over"></p>
+    <button class="klein" id="herstart">Opnieuw opstarten</button>
+  </div>
+</section>
+
+<!-- ============ WIFI ============ -->
+<section class="tab" id="t-wifi">
+  <div class="kaart" id="apUitleg" hidden>
+    <h2>Lichtkrant instellen</h2>
+    <p>Kies hieronder je eigen wifi en typ het wachtwoord. Daarna verbindt de lichtkrant zichzelf en zie je op het scherm het adres om deze pagina later terug te vinden.</p>
+  </div>
+  <div class="kaart">
+    <h2>Huidige verbinding</h2>
+    <p id="wifiNu"></p>
+  </div>
+  <div class="kaart">
+    <div class="kop"><h2 style="margin:0">Netwerken in de buurt</h2><button class="klein" id="zoek">Zoeken</button></div>
+    <div id="netwerken" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
+    <div id="wifiForm" hidden style="margin-top:12px">
+      <label class="veld" for="ssid">Netwerknaam</label><input type="text" id="ssid" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <label class="veld" for="pw">Wachtwoord</label>
+      <div class="rij"><input type="password" id="pw" autocomplete="current-password"><button class="klein" id="toonPw" type="button">Toon</button></div>
+      <button class="hoofd" id="verbind">Verbinden</button>
+    </div>
+    <p id="wifiMelding" style="margin-top:10px"></p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="aan" data-tab="bericht"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>Bericht</button>
+  <button data-tab="meldingen"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Meldingen</button>
+  <button data-tab="instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Instellingen</button>
+  <button data-tab="wifi"><svg viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></svg>Wifi</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------ gegevens
+const FONT="00000000003e5b4f5b3e3e6b4f6b3e1c3e7c3e1c183c7e3c181c577d571c1c5e7f5e1c00183c1800ffe7c3e7ff0018241800ffe7dbe7ff30483a060e2629792926407f050507407f05253f5a3ce73c5a7f3e1c1c08081c1c3e7f14227f22145f5f005f5f06097f017f006689956a606060606094a2ffa29408047e040810207e201008082a1c08081c2a08081e101010100c1e0c1e0c30383e3830060e3e0e06000000000000005f00000007000700147f147f14242a7f2a12231308646236495620500008070300001c2241000041221c002a1c7f1c2a08083e080800807030000808080808000060600020100804023e5149453e00427f400072494949462141494d331814127f1027454545393c4a49493141211109073649494936464949291e0000140000004034000000081422411414141414004122140802015909063e415d594e7c1211127c7f494949363e414141227f4141413e7f494949417f090909013e414151737f0808087f00417f41002040413f017f081422417f404040407f021c027f7f0408107f3e4141413e7f090909063e4151215e7f09192946264949493203017f01033f4040403f1f2040201f3f4038403f631408146303047804036159494d43007f4141410204081020004141417f04020102044040404040000307080020545478407f284444383844444428384444287f385454541800087e090218a4a49c787f0804047800447d40002040403d007f1028440000417f40007c047804787c080404783844444438fc1824241818242418fc7c08040408485454542404043f44243c4040207c1c2040201c3c4030403c44281028444c9090907c4464544c4400083641000000770000004136080002010204023c2623263c"; // Adafruit 5x7, tekens 0-127 (zelfde als op de ESP32)
+const SIGNALEN=[
+ ["Drie lange piepen","Piep:d=4,o=7,b=150:e,8p,e,8p,e"],
+ ["Sirene (twee tonen)","Sirene:d=4,o=7,b=240:d,f#,d,f#"],
+ ["Twee korte piepen","Kort2:d=8,o=7,b=200:e,16p,e"],
+ ["Eén korte piep","Kort1:d=16,o=7,b=125:e"],
+ ["Ding-dong","Dingdong:d=4,o=6,b=100:e,2c"],
+ ["Fanfare","Fanfare:d=8,o=6,b=180:c,e,g,4c7,16p,g,2c7"],
+ ["Oplopend","Oplopend:d=16,o=6,b=200:c,e,g,c7,e7,g7"],
+ ["Alarm","Alarm:d=16,o=7,b=200:a,e,a,e,a,e,a,e"],
+ // Echte Nederlandse sirene (wet: tweetonige hoorn, ca. 500 en 375 Hz, voor brandweer, ambulance en politie gelijk).
+ // ~500 = precies 500 Hz, g=0 = tonen direct achter elkaar (geen stilte ertussen).
+ ["Sirene brandweer","Brandweer:d=4,o=5,b=109,g=0:"+Array(6).fill("~500,~375").join(",")],
+ ["Sirene ambulance","Ambulance:d=4,o=5,b=109,g=0:"+Array(6).fill("~500,~375").join(",")],
+ ["Sirene politie","Politie:d=4,o=5,b=109,g=0:"+Array(6).fill("~500,~375").join(",")],
+ ["Sirene snel (dubbel tempo)","SireneSnel:d=8,o=5,b=109,g=0:"+Array(12).fill("~500,~375").join(",")],
+ ["Sirene oud (voor 2009)","SireneOud:d=4,o=5,b=109,g=0:"+Array(6).fill("e5,b4").join(",")]
+];
+// Alleen melodieën uit het publieke domein (oud genoeg, geen auteursrecht meer).
+const LIEDJES=[
+ ["Happy Birthday","HappyBirthday:d=4,o=6,b=125:8g.,16g,a,g,c7,2b,8g.,16g,a,g,d7,2c7,8g.,16g,g7,e7,c7,b,a,8f7.,16f7,e7,c7,d7,2c7"],
+ ["Jingle Bells","JingleBells:d=8,o=6,b=140:e,e,4e,e,e,4e,e,g,c.,16d,2e,f,f,f.,16f,f,e,e,16e,16e,e,d,d,e,4d,4g,e,e,4e,e,e,4e,e,g,c.,16d,2e,f,f,f.,16f,f,e,e,16e,16e,g,g,f,d,2c"],
+ ["We Wish You a Merry Christmas","MerryChristmas:d=4,o=6,b=180:d,g,8g,8a,8g,8f#,e,e,e,a,8a,8b,8a,8g,f#,d,d,b,8b,8c7,8b,8a,g,e,8d,8d,e,a,f#,2g"],
+ ["Stille Nacht","StilleNacht:d=8,o=6,b=100:g.,16a,g,4e.,g.,16a,g,4e.,4d7,d7,4b.,4c7,c7,4g.,4a,a,c7.,16b,a,g.,16a,g,4e.,4a,a,c7.,16b,a,g.,16a,g,4e.,4d7,d7,f7.,16d7,b,4c7.,4e7.,c7,g,e,g.,16f,d,2c."],
+ ["Ode an die Freude","OdeFreude:d=4,o=6,b=140:e,e,f,g,g,f,e,d,c,c,d,e,e.,8d,2d,e,e,f,g,g,f,e,d,c,c,d,e,d.,8c,2c"],
+ ["Für Elise","FurElise:d=16,o=6,b=125:e7,d#7,e7,d#7,e7,b,d7,c7,8a,p,c,e,a,8b,p,e,g#,b,8c7,p,e,e7,d#7,e7,d#7,e7,b,d7,c7,8a,p,c,e,a,8b,p,e,c7,b,4a"],
+ ["Vader Jacob","VaderJacob:d=4,o=6,b=120:c,d,e,c,c,d,e,c,e,f,2g,e,f,2g,8g,8a,8g,8f,e,c,8g,8a,8g,8f,e,c,c,g5,2c,c,g5,2c"],
+ ["Altijd is Kortjakje ziek","Kortjakje:d=4,o=6,b=120:c,c,g,g,a,a,2g,f,f,e,e,d,d,2c,g,g,f,f,e,e,2d,g,g,f,f,e,e,2d,c,c,g,g,a,a,2g,f,f,e,e,d,d,2c"]
+];
+const KLEUREN=[["wit","#ffffff"],["geel","#ffc800"],["oranje","#ff7d00"],["rood","#ff2020"],["roze","#ff40a0"],["paars","#a040ff"],["blauw","#3c8cff"],["cyaan","#00c8c8"],["groen","#20d040"],["regenboog","regenboog"]];
+const DUREN=[["1 min",60],["5 min",300],["1 uur",3600],["Tot ik stop",0]];
+const SNEL=["Gefeliciteerd!","Hiep hiep hoera!","Eten is klaar!","Welterusten <3","Ik hou van je <3","Kom je naar beneden?"];
+const SOORTEN=[["s0","A0 en reanimatie"],["s1","Lifeliner (MMT)"],["s2","A1 en P1"],["s3","Overige meldingen"]];
+const DIENSTKLEUR={AMBU:"#ffc800",BRW:"#ff4632",POL:"#4696ff",MMT:"#ff7d00",MELD:"#00c8c8"};
+
+// ------------------------------------------------------------ hulpjes
+const ICO={
+ speel:'<svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>',
+ stop:'<svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+ kruis:'<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+ slot:'<svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+ maan:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+ stil:'<svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
+ uit:'<svg class="i" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+ pipet:'<svg class="i" viewBox="0 0 24 24"><path d="m14 7 3 3M5 19l1.5-.5L17 8a2.1 2.1 0 0 0-3-3L3.5 15.5 3 17z"/><path d="m16.5 3.5 4 4"/></svg>'
+};
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);for(const k of kids)e.append(k);return e};
+let toastTimer;
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("zie"),2200)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function hart(s){return String(s).replace(/\x03/g,"♥")}
+
+// ------------------------------------------------------------ emoji (versie 5.2): zelfde plaatjes als Emoji.h op de ESP32
+const EMOJI={"pal":{"R":"#e61923","r":"#96000f","O":"#ff7800","Y":"#ffc800","N":"#964b14","G":"#28c832","g":"#00781e","B":"#2864ff","b":"#6ebeff","W":"#ebebeb","S":"#8c8c9b","P":"#ff64b4","V":"#aa46ff"},"e":[["hart",["❤","🧡","💛","💚","💙","💜","💖","💗","💓","💕","❣","💞","💘","💝"],[".RR.RR.","RRRRRRR","RRRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."]],["lach",["😀","😃","😄","😁","🙂","😊","☺"],[".YYYYY.","YYYYYYY","YY.Y.YY","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."]],["lachtranen",["😂","🤣"],[".YYYYY.","YYYYYYY","Y..Y..Y","bYYYYYb","b.....b","YY...YY",".YYYYY."]],["verliefd",["😍","🥰","😘"],[".YYYYY.","RYRYRYR","RRRYRRR","YRYYYRY","Y.YYY.Y","YY...YY",".YYYYY."]],["cool",["😎"],[".YYYYY.","YYYYYYY","BBBBBBB","YBBYBBY","Y.YYY.Y","YY...YY",".YYYYY."]],["verdrietig",["😢","😭","😥","😞","☹","🙁"],[".YYYYY.","YYYYYYY","YY.Y.YY","YbYYYYY","Yb...YY","Y.YYY.Y",".YYYYY."]],["boos",["😡","😠","🤬"],[".RRRRR.","R.RRR.R","RR.R.RR","RRRRRRR","RR...RR","R.RRR.R",".RRRRR."]],["verbaasd",["😮","😲","😱","😯"],[".YYYYY.","YYYYYYY","Y.YYY.Y","YYYYYYY","YY...YY","YY...YY",".YYYYY."]],["knipoog",["😉","😜"],[".YYYYY.","YYYYYYY","YY.Y..Y","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."]],["duim",["👍"],["..Y....","..YY...",".YYY...","BYYYYYY","BYYYYY.","BYYYYYY","BYYYYY."]],["feest",["🎉","🎊","🥳"],[".P..V.Y","...Y...","Y.G..B.","..OO..P",".OOO...","OOO.G..","OO....."]],["taart",["🎂","🍰","🧁"],[".Y.Y.Y.",".W.W.W.","PPPPPPP","WPWPWPW","NNNNNNN","NNNNNNN","SSSSSSS"]],["cadeau",["🎁"],[".R...R.","..R.R..","BBBRBBB","BBBRBBB","RRRRRRR","BBBRBBB","BBBRBBB"]],["kerstboom",["🎄"],["...Y...","..GGG..",".GRGGG.","..GGG..",".GGGBG.","GGYGGGG","...N..."]],["ster",["⭐","🌟","✨"],["...Y...","...Y...","YYYYYYY",".YYYYY.","..YYY..",".YY.YY.",".Y...Y."]],["zon",["☀","🌞"],["Y..Y..Y",".Y...Y.","..OOO..","YYOOOYY","..OOO..",".Y...Y.","Y..Y..Y"]],["regen",["🌧","🌦","☔"],["..SSS..",".SSSSS.","SSSSSSS",".SSSSS.",".B..B..","B..B..B","..B..B."]],["sneeuwvlok",["❄","🌨"],["...b...",".b.b.b.","..bbb..","bbbWbbb","..bbb..",".b.b.b.","...b..."]],["bliksem",["⚡","⛈","🌩"],["....YY.","...YY..","..YY...",".YYYYY.","...YY..","..YY...",".YY...."]],["vuur",["🔥"],["...R...","..RR...","..ROR.R",".RROORR","RROYYOR","ROYYYOR",".ROYOR."]],["ambulance",["🚑"],[".B.R...","YYYYYY.","YYRYYbY","YRRRYbY","YYRYYYY","YYYYYYY",".S...S."]],["brandweer",["🚒"],["SSSSSB.","RRRRRR.","RRRRRbb","RRRRRbR","WWWWWWW","RRRRRRR",".S...S."]],["politie",["🚓","🚔","🚨"],["..BR...",".WWWWW.",".WbWbW.","WWWWWWW","BBBBRRR","WWWWWWW",".S...S."]],["helikopter",["🚁"],["SSSSSSS","...S...","..YYYY.","Y.YYbbY","YYYYYYY","..YYYY.",".SSSSS."]],["bel",["🔔"],["...Y...","..YYY..",".YYYYY.",".YYYYY.",".YYYYY.","YYYYYYY","...O..."]],["sneeuwpop",["⛄","☃"],["..SSS..",".SSSSS.","..WOW..","..WWW..",".WWWWW.","WWWWWWW",".WWWWW."]],["pizza",["🍕"],["NNNNNNN","YRYYYRY",".YYYRY.",".YRYYY.","..YRY..","...Y...","......."]],["voetbal",["⚽"],[".WW.WW.","WWWWWWW","WW...WW",".W...W.","WWW.WWW","WWWWWWW",".WW.WW."]],["hond",["🐶","🐕"],["NN...NN","NWWWWWN","NW.W.WN",".WWWWW.",".WW.WW.","..WPW..","...P..."]],["muziek",["🎵","🎶"],["..VVVVV","..V...V","..V...V","..V...V","VVV.VVV","VVV.VVV","......."]],["maan",["🌙","🌛","🌜"],["..YYY..",".YY....","YY.....","YY.....","YY.....",".YY....","..YYY.."]],["regenboog",["🌈"],["..RRR..",".ROOOR.","ROYYYOR","OYG.GYO","YGB.BGY","GB...BG","B.....B"]]]};
+const EMOJI_NR=new Map();EMOJI.e.forEach(([n,cs],i)=>cs.forEach(c=>EMOJI_NR.set(c.codePointAt(0),i)));
+function isEmojiTeken(c){return c>=0x80&&c<0x80+EMOJI.e.length}
+function tekenStap(c){return isEmojiTeken(c)?8:6}
+function breedte(s,sz){let w=0;for(let i=0;i<s.length;i++)w+=tekenStap(s.charCodeAt(i));return s.length?(w-1)*sz:0}
+// echte emoji (zo gaan ze naar de lichtkrant) -> eigen teken 0x80+nummer (zo tekent de lichtkrant ze)
+function intern(s){let u="";for(const ch of s){const n=EMOJI_NR.get(ch.codePointAt(0));u+=n!==undefined?String.fromCharCode(0x80+n):ch}return u}
+
+// Tekst geschikt maken voor de lichtkrant: accenten weg, <3 = hartje (teken 3), bekende emoji blijven
+// (als de 'echte' emoji uit de lijst), onbekende emoji vallen weg.
+function schoon(s){
+  s=s.replace(/<3/g,"\x03").replace(/[\u2665\u2661]\uFE0F?/gu,"\x03");
+  s=s.replace(/[‘’‛]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...");
+  s=s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/€/g,"EUR");
+  let u="";for(const ch of s){const c=ch.codePointAt(0);
+    if(c===10||c===3||(c>=32&&c<127))u+=ch;
+    else if(EMOJI_NR.has(c))u+=EMOJI.e[EMOJI_NR.get(c)][1][0];
+    else if(c>127&&!/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D\u20E3]|[\u{1F3FB}-\u{1F3FF}]/u.test(ch))u+="?"}
+  return u.replace(/\n{3,}/g,"\n\n");
+}
+
+// ------------------------------------------------------------ API (met voorbeeldmodus zonder lichtkrant)
+let DEMO=false;
+const demo={
+  v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
+  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
+        ks:0,wn:1,au:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
+  bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
+  weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0
+};
+const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
+async function api(pad,data){
+  if(DEMO)return demoApi(pad,data);
+  const o=data?{method:"POST",body:new URLSearchParams(data)}:{};
+  // niet eindeloos wachten als de lichtkrant even niet antwoordt (13 dec): status 8 s, de rest 25 s
+  const ac=typeof AbortController==="function"?new AbortController():null;
+  const tm=ac?setTimeout(()=>ac.abort(),pad==="/api/status"?8000:25000):0;
+  if(ac)o.signal=ac.signal;
+  try{
+    const r=await fetch(pad,o);
+    if(!r.ok){let m="HTTP "+r.status;try{const j=await r.json();if(j.fout)m=j.fout}catch(e){}throw new Error(m)}
+    return await r.json();
+  }catch(e){
+    if(e&&e.name==="AbortError")throw new Error("De lichtkrant antwoordt niet");
+    throw e;
+  }finally{if(tm)clearTimeout(tm)}
+}
+function demoApi(pad,d){
+  return new Promise(res=>setTimeout(()=>{
+    if(pad==="/api/status")res(JSON.parse(JSON.stringify(demo)));
+    else if(pad==="/api/meldingen"){const n=Math.floor(Date.now()/1000);res([{t:"19:42",w:n-600,d:"AMBU",p:"A1",pl:"DEN BOSCH",e:"21-102",o:"Ambulance met spoed"},{t:"19:12",w:n-2400,d:"BRW",p:"P2",pl:"ROSMALEN",e:"TS-101",o:"Buitenbrand container"},{t:"18:55",w:n-90000,d:"MMT",p:"A1",pl:"VUGHT",e:"LL3",o:"Lifeliner inzet"}])}
+    else if(pad==="/api/bericht"){demo.bericht={actief:1,tekst:d.tekst,kleur:d.kleur,rest:+d.duur||-1};res({ok:1})}
+    else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
+    else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
+    else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
+    else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
+    else if(pad==="/api/tv/zoek"){demo.inst.tv=d.ip;res({ok:1,poort:8001})}
+    else if(pad==="/api/eigen"&&!d)res(JSON.parse(JSON.stringify(demoEigen)));
+    else if(pad==="/api/eigen"){demoEigen[+d.i]={n:d.n,r:d.r};res({ok:1})}
+    else if(pad==="/api/fav"&&!d)res(demoFav.map((x,i)=>x&&{i,d:x}).filter(Boolean));
+    else if(pad==="/api/fav"){let i=+d.i;if(i<0)i=demoFav.findIndex(x=>!x);if(i<0)i=demoFav.length;demoFav[i]=d.d;res({ok:1})}
+    else if(pad==="/api/plan"&&!d)res(demoPlan.filter(Boolean));
+    else if(pad==="/api/plan"){let i=demoPlan.findIndex(x=>!x);if(i<0)i=demoPlan.length;demoPlan[i]={i,modus:+d.modus,datum:d.datum,tijd:d.tijd,tekst:d.tekst,kleur:d.kleur,rtttl:d.rtttl,duur:+d.duur};res({ok:1,i})}
+    else if(pad==="/api/plan/wis"){demoPlan[+d.i]=null;res({ok:1})}
+    else if(pad==="/api/wifi/scan")res({netwerken:[{s:"ThuisWifi",r:-52,o:0},{s:"Buren-5G",r:-71,o:0},{s:"Gastnetwerk",r:-80,o:1}]});
+    else if(pad==="/api/wifi")res({ok:1});
+    else if(pad==="/api/wifi/status")res({toestand:"ok",ip:"192.168.1.42",ssid:demo.ssid});
+    else res({ok:1});
+  },120));
+}
+
+// ------------------------------------------------------------ RTTTL lezen (zelfde regels als op de ESP32)
+function leesRtttl(s){
+  s=(s||"").trim();if(!s)return[];
+  const p=s.split(":");let set="",noten;
+  if(p.length>=3){set=p[1];noten=p.slice(2).join(":")}
+  else if(p.length===2){if(p[0].includes("="))set=p[0];noten=p[1]}
+  else noten=s;
+  let d=4,o=6,b=63,gat=true;
+  for(const kv of set.split(",")){const [k,v]=kv.split("=").map(x=>(x||"").trim().toLowerCase());if(k==="d")d=+v||4;else if(k==="o")o=+v||6;else if(k==="b")b=+v||63;else if(k==="g")gat=+v!==0}
+  const heel=240000/b,uit=[];uit.gat=gat;
+  for(let t of noten.split(",")){
+    t=t.trim().toLowerCase();if(!t)continue;
+    const hz=t.match(/^~(\d+)$/);   // ~375 = precies 375 Hz (voor de echte sirene)
+    if(hz){uit.push([Math.min(12000,Math.max(50,+hz[1])),heel/d]);continue}
+    const m=t.match(/^(\d{0,2})([a-hp])(#?)(\.?)(\d?)(\.?)$/);
+    if(!m)throw new Error('"'+t+'" is geen noot');
+    let ms=heel/(m[1]?+m[1]:d);if(m[4]||m[6])ms*=1.5;
+    let f=0;if(m[2]!=="p"){const i={c:0,d:2,e:4,f:5,g:7,a:9,b:11,h:11}[m[2]]+(m[3]?1:0);const oc=m[5]?+m[5]:o;f=440*Math.pow(2,oc-4+(i-9)/12)}
+    uit.push([f,ms]);
+  }
+  if(!uit.length)throw new Error("geen noten gevonden");
+  return uit;
+}
+let ac=null,spelend=null;
+function speelHier(r,knop){
+  stopHier();
+  let noten;try{noten=leesRtttl(r)}catch(e){toast("Melodie klopt niet: "+e.message);return}
+  if(!noten.length)return;
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const g=ac.createGain();g.gain.value=.06;g.connect(ac.destination);
+  let t=ac.currentTime+.03;const oscs=[];
+  const deel=noten.gat===false?1:.9;  // g=0: tonen zonder stilte ertussen
+  for(const [f,ms] of noten){if(f){const o=ac.createOscillator();o.type="square";o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+ms*deel/1000);oscs.push(o)}t+=ms/1000}
+  spelend={oscs,knop,tot:setTimeout(stopHier,(t-ac.currentTime)*1000+50)};
+  if(knop)knop.innerHTML=ICO.stop;
+}
+function stopHier(){if(!spelend)return;for(const o of spelend.oscs)try{o.stop()}catch(e){}clearTimeout(spelend.tot);if(spelend.knop)spelend.knop.innerHTML=ICO.speel;spelend=null}
+function duurVan(r){try{return leesRtttl(r).reduce((a,n)=>a+n[1],0)/1000}catch(e){return-1}}
+
+// ------------------------------------------------------------ LED-voorbeeld (zelfde opmaak als op de ESP32)
+const fontBytes=new Uint8Array(FONT.match(/../g).map(h=>parseInt(h,16)));
+function opmaak(tekst){
+  // zelfde regels als op de ESP32: 3, dan 2; korte tekst groot laten schuiven; lange tekst klein (1) of schuiven
+  for(const sz of [3,2,1]){
+    if(sz===1&&tekst.length<=60)break; // korte tekst niet klein maken, maar groot laten schuiven
+    const max=Math.floor((64+sz)/(8*sz)); // in pixels: een emoji is 8 breed, een letter 6
+    const regels=[];let past=true;
+    for(const stuk of tekst.split("\n")){
+      let cur="";
+      for(const w of stuk.split(" ").filter(x=>x.length)){
+        if(breedte(w,sz)>128||w.length>21){past=false;break}
+        if(!cur)cur=w;else if(cur.length+1+w.length<=21&&breedte(cur+" "+w,sz)<=128)cur+=" "+w;else{regels.push(cur);cur=w}
+      }
+      if(!past)break;regels.push(cur);
+    }
+    while(regels.length&&!regels[regels.length-1])regels.pop();
+    if(past&&regels.length<=max&&regels.length)return{sz,regels,schuif:false};
+  }
+  return{sz:2,regels:[tekst.replace(/\n+/g," ")],schuif:true};
+}
+function hsv(h){h=((h%360)+360)%360;const x=1-Math.abs((h/60)%2-1);const [r,g,b]=h<60?[1,x,0]:h<120?[x,1,0]:h<180?[0,1,x]:h<240?[0,x,1]:h<300?[x,0,1]:[1,0,x];return`rgb(${r*255|0},${g*255|0},${b*255|0})`}
+class Led{
+  constructor(c){this.c=c;this.x=c.getContext("2d");this.px=new Array(128*64).fill(null)}
+  wis(){this.px.fill(null)}
+  zet(x,y,k){if(x>=0&&y>=0&&x<128&&y<64)this.px[y*128+x]=k}
+  teken(s,x,y,sz,kleur){ // kleur: string of functie(index); emoji in hun eigen kleuren
+    for(let i=0;i<s.length;i++){
+      const cc=s.charCodeAt(i);
+      if(isEmojiTeken(cc)){this.emoji(cc-0x80,x,y,sz);x+=8*sz;continue}
+      const c=cc&127,k=typeof kleur==="function"?kleur(i):kleur;
+      for(let col=0;col<5;col++){const b=fontBytes[c*5+col];for(let r=0;r<8;r++)if(b>>r&1)for(let a=0;a<sz;a++)for(let bb=0;bb<sz;bb++)this.zet(x+col*sz+a,y+r*sz+bb,k)}
+      x+=6*sz;
+    }
+  }
+  emoji(n,x,y,sz){const spr=EMOJI.e[n][2];for(let r=0;r<7;r++)for(let c=0;c<7;c++){const k=EMOJI.pal[spr[r][c]];if(k)for(let a=0;a<sz;a++)for(let b=0;b<sz;b++)this.zet(x+c*sz+a,y+r*sz+b,k)}}
+  toon(){
+    const c=this.c,x=this.x,dpr=Math.min(window.devicePixelRatio||1,3),w=c.clientWidth||300;
+    if(c.width!==Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(w*dpr/2)}
+    const s=c.width/128,rad=s*.38;
+    if(!this.bg||this.bg.width!==c.width){ // donkere puntjes maar een keer tekenen
+      const b=this.bg=document.createElement("canvas");b.width=c.width;b.height=c.height;const bx=b.getContext("2d");
+      bx.fillStyle="#050507";bx.fillRect(0,0,b.width,b.height);bx.fillStyle="#15161a";
+      for(let yy=0;yy<64;yy++)for(let xx=0;xx<128;xx++){bx.beginPath();bx.arc((xx+.5)*s,(yy+.5)*s,rad*.8,0,7);bx.fill()}
+    }
+    x.drawImage(this.bg,0,0);
+    for(let yy=0;yy<64;yy++)for(let xx=0;xx<128;xx++){const k=this.px[yy*128+xx];if(k){x.fillStyle=k;x.beginPath();x.arc((xx+.5)*s,(yy+.5)*s,rad,0,7);x.fill()}}
+  }
+}
+function tekenBericht(led,tekst,kleur,t){
+  led.wis();
+  if(!tekst.trim()){led.teken("JOUW BERICHT",(128-71)/2|0,28,1,"#3a3a3a");return}
+  const m=opmaak(tekst),sz=m.sz,kl=kleur==="regenboog"?(i=>hsv(i*25+t/10)):kleur;
+  if(m.schuif){
+    const s=m.regels[0],w=breedte(s,sz),o=Math.floor(t/30)%(w+128+16);
+    led.teken(s,128-o,25,sz,kl);return;
+  }
+  const h=m.regels.length*8*sz-sz,y0=Math.floor((64-h)/2);
+  let idx=0;
+  m.regels.forEach((r,n)=>{const w=breedte(r,sz);const start=idx;led.teken(r,Math.floor((128-w)/2),y0+n*8*sz,sz,typeof kl==="function"?(i=>kl(start+i)):kl);idx+=r.length});
+}
+
+// ------------------------------------------------------------ toestand
+let S=null,EIGEN=[],FAVS=[],PLAN=[],gekozen={kleur:"#ffc800",deuntje:LIEDJES[0][1],duur:60};
+try{Object.assign(gekozen,JSON.parse(localStorage.getItem("lk_keuze")||"{}"))}catch(e){}
+function bewaarKeuze(){try{localStorage.setItem("lk_keuze",JSON.stringify(gekozen))}catch(e){}}
+
+function alleDeuntjes(){
+  const l=[["Geen deuntje",""]];
+  for(const x of LIEDJES)l.push(x);
+  if(S)EIGEN.forEach((e,i)=>{if(e.r)l.push([e.n||("Eigen melodie "+(i+1)),e.r,1])});
+  for(const x of SIGNALEN)l.push(x);
+  return l;
+}
+
+// ------------------------------------------------------------ kleurkiezer (hex)
+function hexNaarRgb(h){const v=parseInt(h.slice(1),16);return[v>>16&255,v>>8&255,v&255]}
+function rgbNaarHex(r,g,b){return"#"+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,"0")).join("")}
+function hsvNaarRgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return(v-v*s*Math.max(0,Math.min(k,4-k,1)))*255};return[f(5),f(3),f(1)]}
+function rgbNaarHsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,mx?d/mx:0,mx]}
+function leesHex(t){t=String(t||"").trim().replace(/^#/,"");if(/^[0-9a-f]{3}$/i.test(t))t=t.replace(/./g,c=>c+c);return/^[0-9a-f]{6}$/i.test(t)?"#"+t.toLowerCase():null}
+function contrast(h){const [r,g,b]=hexNaarRgb(h);return .299*r+.587*g+.114*b>150?"#000":"#fff"}
+function recent(){try{return JSON.parse(localStorage.getItem("lk_recent")||"[]")}catch(e){return[]}}
+function bewaarRecent(h){try{localStorage.setItem("lk_recent",JSON.stringify([h,...recent().filter(x=>x!==h)].slice(0,6)))}catch(e){}}
+// Kiezer: vlak voor verzadiging/helderheid, schuif voor de tint, hexveld. opKleur(hex) bij elke verandering.
+function maakKiezer(start,opKleur,opKlaar){
+  let [h,s,v]=rgbNaarHsv(...hexNaarRgb(leesHex(start)||"#ffc800")),hex=leesHex(start)||"#ffc800";
+  const greep=el("i",{className:"greep"}),sv=el("div",{className:"sv",role:"slider",ariaLabel:"Verzadiging en helderheid"},greep);
+  const tint=el("input",{type:"range",className:"tint",min:0,max:359,ariaLabel:"Tint"});
+  const staal=el("span",{className:"staal"});
+  const veld=el("input",{type:"text",className:"hex",maxLength:7,spellcheck:false,autocomplete:"off",ariaLabel:"Hex-kleurcode"});veld.setAttribute("autocapitalize","characters");
+  const klaar=el("button",{className:"klein acc",textContent:"Klaar"});
+  const rec=el("div",{className:"recent"}),hint=el("p",{className:"mut",style:"margin:8px 0 0;font-size:13px"});
+  const doos=el("div",{className:"kiezer"},sv,tint,el("div",{className:"rij"},staal,veld,klaar),rec,hint);
+  function toon(vanVeld){
+    sv.style.background=`hsl(${h},100%,50%)`;greep.style.left=s*100+"%";greep.style.top=(1-v)*100+"%";greep.style.background=hex;
+    tint.value=Math.round(h);staal.style.background=hex;if(!vanVeld)veld.value=hex.toUpperCase();
+    hint.textContent=Math.max(...hexNaarRgb(hex))<80?"Erg donker: op de leds is dit bijna uit.":"";
+  }
+  function nieuw(){hex=rgbNaarHex(...hsvNaarRgb(h,s,v));toon();opKleur(hex)}
+  const zetPunt=e=>{const b=sv.getBoundingClientRect();s=Math.min(1,Math.max(0,(e.clientX-b.left)/b.width));v=1-Math.min(1,Math.max(0,(e.clientY-b.top)/b.height));nieuw()};
+  sv.addEventListener("pointerdown",e=>{sv.setPointerCapture(e.pointerId);zetPunt(e)});
+  sv.addEventListener("pointermove",e=>{if(sv.hasPointerCapture(e.pointerId))zetPunt(e)});
+  tint.oninput=()=>{h=+tint.value;nieuw()};
+  veld.oninput=()=>{const x=leesHex(veld.value);if(x){hex=x;[h,s,v]=rgbNaarHsv(...hexNaarRgb(x));toon(true);opKleur(hex)}};
+  veld.onblur=()=>toon();
+  veld.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();veld.blur()}};
+  function bouwRecent(){rec.innerHTML="";const l=recent();if(!l.length)return;rec.append(el("span",{className:"mut",style:"font-size:13px",textContent:"Laatst:"}));
+    for(const c of l){const b=el("button",{ariaLabel:"Kleur "+c,title:c.toUpperCase()});b.style.background=c;b.onclick=()=>{hex=c;[h,s,v]=rgbNaarHsv(...hexNaarRgb(c));toon();opKleur(hex)};rec.append(b)}}
+  klaar.onclick=()=>{bewaarRecent(hex);opKlaar&&opKlaar(hex)};
+  bouwRecent();toon();
+  return doos;
+}
+// Een rondje dat de kiezer opent; zit achter de vaste kleuren.
+function eigenRondje(kleur,aan,label){
+  const b=el("button",{className:"kleur eigen"+(aan?" aan":""),title:label,ariaLabel:label});
+  b.style.background=kleur||"conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)";b.style.color=kleur?contrast(kleur):"#fff";b.innerHTML=ICO.pipet;
+  return b;
+}
+
+// ------------------------------------------------------------ tab: bericht
+const led=new Led($("voorbeeld"));
+function bouwBericht(){
+  const sn=$("snel");sn.innerHTML="";
+  for(const s of SNEL)sn.append(el("button",{className:"klein",textContent:hart(s.replace(/<3/g,"\x03")),onclick:()=>{$("tekst").value=s;tekstVeranderd()}}));
+  bouwKleuren();
+  const du=$("duur");du.innerHTML="";
+  for(const [n,s] of DUREN){const b=el("button",{textContent:n,className:gekozen.duur===s?"aan":""});b.onclick=()=>{gekozen.duur=s;bewaarKeuze();[...du.children].forEach(x=>x.classList.toggle("aan",x===b))};du.append(b)}
+  bouwDeuntjes();
+}
+function bouwKleuren(open){
+  const kl=$("kleuren");kl.innerHTML="";
+  const vast=KLEUREN.some(([,c])=>c===gekozen.kleur);
+  if(!vast&&leesHex(gekozen.kleur))gekozen.eigen=gekozen.kleur;
+  for(const [n,c] of KLEUREN){
+    const b=el("button",{className:"kleur"+(gekozen.kleur===c?" aan":""),title:n,ariaLabel:n});
+    b.style.background=c==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":c;
+    b.onclick=()=>{gekozen.kleur=c;bewaarKeuze();$("kiezerPlek").innerHTML="";bouwKleuren()};
+    kl.append(b);
+  }
+  const e=eigenRondje(gekozen.eigen,!vast,"Eigen kleur kiezen");
+  e.onclick=()=>{if($("kiezerPlek").firstChild){$("kiezerPlek").innerHTML="";return}
+    gekozen.kleur=gekozen.eigen||"#ffc800";bewaarKeuze();bouwKleuren(true)};
+  kl.append(e);
+  if(open){
+    const p=$("kiezerPlek");p.innerHTML="";
+    p.append(maakKiezer(gekozen.kleur,hex=>{gekozen.kleur=gekozen.eigen=hex;bewaarKeuze();e.style.background=hex;e.style.color=contrast(hex)},()=>{p.innerHTML="";bouwKleuren()}));
+  }
+}
+function bouwDeuntjes(){
+  const l=$("deuntjes");l.innerHTML="";
+  for(const [n,r,eigen] of alleDeuntjes()){
+    const sec=r?duurVan(r):0;
+    const it=el("div",{className:"item"+(gekozen.deuntje===r?" aan":"")});
+    const knop=el("button",{className:"speel",innerHTML:ICO.speel,ariaLabel:"Laat horen op je telefoon"});
+    knop.onclick=e=>{e.stopPropagation();if(spelend&&spelend.knop===knop)stopHier();else speelHier(r,knop)};
+    it.append(el("div",{className:"naam"},el("span",{className:"nm",textContent:n}),el("div",{className:"sub",textContent:r?(eigen?"eigen melodie · ":"")+(sec<0?"klopt niet":sec<1.5?"kort":Math.round(sec)+" sec"):"stil"})));
+    if(r)it.append(knop);
+    it.tabIndex=0;it.onclick=()=>{gekozen.deuntje=r;bewaarKeuze();[...l.children].forEach(x=>x.classList.toggle("aan",x===it))};it.onkeydown=e=>{if(e.target===it&&(e.key==="Enter"||e.key===" ")){e.preventDefault();it.onclick()}};
+    l.append(it);
+  }
+}
+function tekstVeranderd(){const n=intern(schoon($("tekst").value)).length;$("teller").textContent=n;$("teller").parentNode.classList.toggle("fout",n>100)}
+// emoji kiezen (versie 5.2): alleen de emoji die de lichtkrant kan tekenen
+(function(){
+  const d=$("emojis"),k=$("emojiKnop");
+  EMOJI.e.forEach(([naam,cs])=>{const c=cs[0],t=c.codePointAt(0)<0x1F000?c+"\uFE0F":c;
+    const b=el("button",{type:"button",textContent:t,title:naam,ariaLabel:naam});
+    b.onclick=()=>{const ta=$("tekst"),p=ta.selectionStart??ta.value.length,q=ta.selectionEnd??p;ta.value=ta.value.slice(0,p)+c+ta.value.slice(q);const n=p+c.length;ta.setSelectionRange(n,n);tekstVeranderd()};
+    d.append(b)});
+  k.onclick=()=>{d.hidden=!d.hidden;k.setAttribute("aria-expanded",String(!d.hidden));k.textContent=d.hidden?"Emoji toevoegen":"Emoji verbergen"};
+})();
+$("tekst").addEventListener("input",tekstVeranderd);
+let wanneer="nu";
+document.querySelectorAll("#wanneer button").forEach(b=>b.onclick=()=>{
+  wanneer=b.dataset.w;document.querySelectorAll("#wanneer button").forEach(x=>x.classList.toggle("aan",x===b));
+  $("later").hidden=wanneer!=="later";$("verstuur").textContent=wanneer==="later"?"Inplannen":"Op de lichtkrant zetten";
+  if(wanneer==="later"&&!$("pDatum").value){const d=new Date(Date.now()+3600e3);$("pDatum").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");$("pTijd").value=String(d.getHours()).padStart(2,"0")+":00"}
+});
+const MODUS={1:"Eén keer",2:"Elke dag",3:"Elk jaar"};
+function datumNL(d){const [j,m,dd]=d.split("-");return +dd+" "+["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][+m-1]+(j?" "+j:"")}
+async function laadPlan(){
+  try{PLAN=await api("/api/plan")}catch(e){return}
+  $("planKaart").hidden=!PLAN.length;const l=$("planLijst");l.innerHTML="";
+  for(const p of PLAN){
+    const r=el("div",{className:"fav"});
+    const wanneerTxt=p.modus==2?"elke dag "+p.tijd:p.modus==3?"elk jaar "+datumNL(p.datum).replace(/ \d{4}$/,"")+" "+p.tijd:datumNL(p.datum)+" "+p.tijd;
+    const dot=el("i");dot.style.background=p.kleur==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":p.kleur;
+    r.append(dot,el("div",{className:"naam"},hart(p.tekst),el("div",{className:"mut",style:"font-size:13px",textContent:wanneerTxt})));
+    const x=el("button",{className:"klein rood",innerHTML:ICO.kruis,ariaLabel:"Wissen"});
+    x.onclick=async()=>{try{await api("/api/plan/wis",{i:p.i});toast("Gewist");laadPlan()}catch(e){toast("Niet gelukt")}};
+    r.append(x);l.append(r);
+  }
+}
+async function laadFavs(){
+  try{FAVS=(await api("/api/fav")).map(f=>{try{return Object.assign({i:f.i},JSON.parse(f.d))}catch(e){return null}}).filter(Boolean)}catch(e){return}
+  $("favBlok").hidden=!FAVS.length;const l=$("favs");l.innerHTML="";
+  for(const f of FAVS){
+    const r=el("div",{className:"fav"});
+    const dot=el("i");dot.style.background=f.k==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":f.k;
+    const naam=el("div",{className:"naam",textContent:hart(f.t)});naam.style.cursor="pointer";
+    naam.onclick=()=>{$("tekst").value=f.t;tekstVeranderd();gekozen.kleur=f.k;gekozen.deuntje=f.r;gekozen.duur=f.d;bewaarKeuze();bouwBericht();toast("Staat klaar om aan te passen")};
+    const stuur=el("button",{className:"klein acc",textContent:"Stuur"});
+    stuur.onclick=async()=>{try{await api("/api/bericht",{tekst:f.t,kleur:f.k,rtttl:f.r,duur:f.d});toast("Staat op de lichtkrant");if(navigator.vibrate)navigator.vibrate(30);ververs()}catch(e){toast("Niet gelukt")}};
+    const x=el("button",{className:"klein",innerHTML:ICO.kruis,ariaLabel:"Uit favorieten"});
+    x.onclick=async()=>{try{await api("/api/fav",{i:f.i,d:""});toast("Uit favorieten");laadFavs()}catch(e){toast("Niet gelukt")}};
+    r.append(dot,naam,stuur,x);l.append(r);
+  }
+}
+$("bewaarFav").onclick=async()=>{
+  const t=schoon($("tekst").value).trim();
+  if(!t){toast("Typ eerst een bericht");return}
+  if(FAVS.length>=8){toast("Er passen 8 favorieten in; wis er eerst een");return}
+  try{await api("/api/fav",{i:-1,d:JSON.stringify({t,k:gekozen.kleur,r:gekozen.deuntje,d:gekozen.duur})});toast("Bewaard als favoriet");laadFavs()}catch(e){toast("Niet gelukt")}
+};
+$("verstuur").onclick=async()=>{
+  const t=schoon($("tekst").value).trim();
+  if(!t){toast("Typ eerst een bericht");$("tekst").focus();return}
+  if(intern(t).length>100){toast("Te lang: er passen 100 tekens in (een emoji telt als één)");return}
+  if(wanneer==="later"){
+    const datum=$("pDatum").value,tijd=$("pTijd").value,modus=$("pModus").value;
+    if(!datum||!tijd){toast("Kies een datum en tijd");return}
+    if(modus==="1"&&new Date(datum+"T"+tijd)<new Date()){toast("Dat moment is al voorbij");return}
+    try{await api("/api/plan",{modus,datum,tijd,tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur});toast("Ingepland");laadPlan()}
+    catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet")}
+    return;
+  }
+  const b=$("verstuur");b.disabled=true;b.textContent="Versturen…";
+  try{
+    await api("/api/bericht",{tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur});
+    toast(S&&S.melding?"Verstuurd. Er staat nu een melding; je bericht komt daarna.":"Staat op de lichtkrant");
+    if(navigator.vibrate)navigator.vibrate(30);
+    window.scrollTo({top:0,behavior:"smooth"});
+    await ververs();
+  }catch(e){toast("Niet gelukt: is de lichtkrant aan en zit je op hetzelfde wifi?")}
+  b.disabled=false;b.textContent="Op de lichtkrant zetten";
+};
+$("nuStop").onclick=async()=>{try{await api("/api/bericht/stop",{});toast("Bericht weg");ververs()}catch(e){toast("Niet gelukt")}};
+
+// ------------------------------------------------------------ tab: meldingen
+function dagNaam(w){
+  if(!w)return"Eerder";
+  const d=new Date(w*1000),n=new Date(),g=new Date(n.getTime()-864e5);
+  const zelfde=(a,b)=>a.toDateString()===b.toDateString();
+  if(zelfde(d,n))return"Vandaag";if(zelfde(d,g))return"Gisteren";
+  return d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"});
+}
+function kaartUrl(plaats){const p=plaats.toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase());return"https://maps.apple.com/?q="+encodeURIComponent(p+", Nederland")}
+async function laadLog(){
+  try{
+    const l=await api("/api/meldingen");
+    const d=$("log");d.innerHTML="";
+    if(!l.length){d.innerHTML='<p class="mut">Nog geen meldingen sinds het opstarten.</p>';return}
+    let vorige=null;
+    for(const m of l){
+      const dag=dagNaam(m.w);
+      if(dag!==vorige){d.append(el("div",{className:"dag",textContent:dag}));vorige=dag}
+      const r=el("div",{className:"melding"});
+      r.innerHTML=`<a class="kaartlink" href="${esc(kaartUrl(m.pl))}" target="_blank" rel="noopener">Kaart${ICO.uit}</a><span class="dienst" style="background:${DIENSTKLEUR[m.d]||"#888"}">${esc(m.d)}</span><b>${esc(m.t)} ${esc(m.p)} ${esc(m.pl)}</b><div class="mut">${esc(m.e)}${m.o?" \u00b7 "+esc(m.o):""}</div>`;
+      d.append(r);
+    }
+  }catch(e){$("log").innerHTML='<p class="fout">Kon de meldingen niet laden.</p>'}
+}
+$("logVervers").onclick=laadLog;
+for(const [s,n,k] of [["a0","A0 reanimatie","#ffc800"],["mmt","Lifeliner","#ff7d00"],["grip","GRIP brandweer","#ff4632"],["a1","Ambulance A1","#ffc800"],["brw","Brandweer P1","#ff4632"],["pol","Politie","#4696ff"],["update","UPDATE (A2 wordt A1)","#ffc800"]]){
+  const b=el("button",{textContent:n});b.style.borderLeftColor=k;
+  b.onclick=async()=>{try{await api("/api/test",{soort:s});toast(n+": test staat op het scherm");setTimeout(laadLog,400)}catch(e){toast("Niet gelukt")}};
+  $("testen").append(b);
+}
+function duurTekst(sec){if(sec<0)return"nog nooit";if(sec<60)return sec+" s geleden";if(sec<3600)return Math.round(sec/60)+" min geleden";if(sec<86400)return Math.round(sec/3600)+" uur geleden";return Math.round(sec/86400)+" dagen geleden"}
+function toonStatus(s){
+  const r=[];
+  r.push(["Wifi",s.modus==="ap"?"instelmodus ("+esc(s.ssid)+")":esc(s.ssid)+" "+balk(s.rssi)+' <span class="mut">'+s.rssi+" dBm</span>"]);
+  r.push(["Adres","lichtkrant.local \u00b7 "+esc(s.ip)]);
+  r.push(["Feed",(s.feed?'<span class="goed">werkt</span>':'<span class="fout">geen verbinding</span>')+" \u00b7 "+(s.bron===1?"reservebron":"hoofdbron")]);
+  r.push(["Laatst opgehaald",duurTekst(s.feedGeleden)]);
+  r.push(["Laatste melding",s.laatsteMelding&&s.nu?duurTekst(s.nu-s.laatsteMelding):"nog geen sinds opstarten"]);
+  r.push(["Vandaag",s.teller+(s.teller===1?" melding":" meldingen")+(s.wacht?" \u00b7 "+s.wacht+" wachten":"")]);
+  r.push(["Helderheid",s.helder+" van 255 \u00b7 licht "+s.licht]);
+  r.push(["Zoemer",s.nacht?"nacht: stil bij meldingen":s.inst.gl?"aan":"uit bij meldingen"]);
+  if(s.inst.wa)r.push(["Weer",s.weerOk?s.temp+" \u00b0C"+(s.regen>=20?" \u00b7 regen "+s.regen+"%":""):"nog niet opgehaald"]);
+  if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
+  r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
+  r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"]);
+  r.push(["Versie",esc(s.v)+(s.bouw?" (bouw "+s.bouw+")":"")+' <span class="mut">\u00b7 '+(s.inst&&s.inst.au?"werkt zichzelf elke nacht bij":"bijwerken: Instellingen, Software bijwerken")+'</span>']);
+  $("status").innerHTML=r.map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join("");
+}
+
+// ------------------------------------------------------------ tab: instellingen (direct opslaan)
+let wachtend={},opslaanTimer;
+function zet(k,v){wachtend[k]=v;if(S)S.inst[k]=v;clearTimeout(opslaanTimer);opslaanTimer=setTimeout(slaOp,350)}
+// net opgeslagen keuzes even onthouden: een status die al onderweg was, mag ze niet terugzetten (13 dec)
+let netOpgeslagen={},netOpgeslagenTimer;
+async function slaOp(){const d=wachtend;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
+  try{await api("/api/inst",d);toast("Opgeslagen")}catch(e){toast("Opslaan mislukt");Object.assign(wachtend,d)}}
+function bindSchuif(id,fmt){
+  const i=$(id),v=$("v-"+id);
+  const upd=()=>{v.textContent=fmt(+i.value)};
+  i.oninput=()=>{upd();zet(id,+i.value)};
+  i.zetWaarde=x=>{i.value=x;upd()};
+}
+bindSchuif("hm",x=>Math.round(x/96*100)+"%");
+bindSchuif("hr",x=>Math.round(x/96*100)+"%");
+bindSchuif("vol",x=>x);
+bindSchuif("dl",x=>x+" s");
+bindSchuif("dk",x=>x+" s");
+$("vol").onchange=()=>api("/api/speel",{rtttl:"Kort1:d=16,o=7,b=125:e"}).catch(()=>{});
+$("dl").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
+$("dk").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
+for(const id of ["ls","gl"])$(id).onchange=()=>zet(id,$(id).checked?1:0);
+for(const id of ["nb","ne"]){const s=$(id);for(let u=0;u<24;u++)s.append(el("option",{value:u,textContent:String(u).padStart(2,"0")+":00"}));s.onchange=()=>zet(id,+s.value)}
+$("filterOpslaan").onclick=()=>{zet("pl",$("pl").value);zet("rg",$("rg").value);zet("ll",$("ll").value);bouwPlaatsen()};
+$("herstart").onclick=async()=>{if(!confirm("Lichtkrant opnieuw opstarten?"))return;try{await api("/api/herstart",{});toast("Start opnieuw op…")}catch(e){}};
+
+function bouwGeluiden(){
+  const g=$("geluiden");g.innerHTML="";
+  for(const [k,n] of SOORTEN){
+    const r=el("div",{className:"instel",style:"flex-wrap:wrap;gap:8px"});
+    const sel=el("select",{style:"flex:1;min-width:0",ariaLabel:"Geluid bij "+n});
+    const opties=[["Geen geluid",""],...SIGNALEN,...LIEDJES];
+    EIGEN.forEach((e,i)=>{if(e.r)opties.push([e.n||("Eigen melodie "+(i+1)),e.r])});
+    let gevonden=false;
+    for(const [on,orr] of opties){const o=el("option",{value:orr,textContent:on});if(orr===S.inst[k]){o.selected=true;gevonden=true}sel.append(o)}
+    if(!gevonden){const o=el("option",{value:S.inst[k],textContent:"Aangepast",selected:true});sel.append(o)}
+    sel.onchange=()=>{zet(k,sel.value);if(sel.value)api("/api/speel",{rtttl:sel.value}).catch(()=>{})};
+    const knop=el("button",{className:"speel",innerHTML:ICO.speel,title:"Laat horen op de lichtkrant",ariaLabel:"Laat horen op de lichtkrant"});
+    knop.onclick=()=>{if(sel.value)api("/api/speel",{rtttl:sel.value}).then(()=>toast("Speelt op de lichtkrant")).catch(()=>toast("Niet gelukt"))};
+    r.append(el("div",{className:"t",style:"flex-basis:100%",textContent:n}),sel,knop);
+    if(g.children.length===0)r.style.borderTop="0";
+    g.append(r);
+  }
+}
+function bouwEigen(){
+  const d=$("eigen");d.innerHTML="";
+  const leeg=EIGEN.findIndex(e=>!e.r);
+  EIGEN.forEach((e,i)=>{
+    if(!e.r&&i!==leeg)return;
+    const box=el("div",{style:"padding:10px 0;border-top:"+(d.children.length?"1px solid var(--lijn)":"0")});
+    const inhoud=el("div");
+    if(!e.r){ // lege plek: eerst alleen een knop
+      inhoud.hidden=true;
+      const nieuw=el("button",{className:"klein",textContent:"+ Nieuwe melodie"});
+      nieuw.onclick=()=>{nieuw.remove();inhoud.hidden=false;naam.focus()};
+      box.append(nieuw);
+    }
+    const naam=el("input",{type:"text",value:e.n,placeholder:"Naam, bijv. Ons lied",maxLength:24});
+    const tekst=el("textarea",{value:e.r,placeholder:"Naam:d=4,o=6,b=120:c,d,e,...",rows:2,spellcheck:false,autocapitalize:"off"});
+    tekst.style.fontFamily="ui-monospace,Menlo,monospace";tekst.style.fontSize="13px";tekst.maxLength=600;
+    const info=el("div",{className:"mut",style:"margin-top:4px"});
+    const check=()=>{if(!tekst.value.trim()){info.textContent="Leeg";info.className="mut";return true}try{const n=leesRtttl(tekst.value);info.textContent=n.length+" noten, "+Math.round(duurVan(tekst.value))+" sec";info.className="goed";return true}catch(x){info.textContent="✗ "+x.message;info.className="fout";return false}};
+    tekst.oninput=check;check();
+    const knopTel=el("button",{className:"klein",innerHTML:ICO.speel+"Telefoon"});knopTel.onclick=()=>speelHier(tekst.value,null);
+    const knopLk=el("button",{className:"klein",innerHTML:ICO.speel+"Lichtkrant"});knopLk.onclick=()=>{if(check()&&tekst.value.trim())api("/api/speel",{rtttl:tekst.value.trim()}).then(()=>toast("Speelt op de lichtkrant")).catch(()=>toast("Niet gelukt"))};
+    const knopOp=el("button",{className:"klein",textContent:"Bewaren"});
+    knopOp.onclick=async()=>{if(!check())return;try{await api("/api/eigen",{i,n:naam.value.trim(),r:tekst.value.trim()});EIGEN[i]={n:naam.value.trim(),r:tekst.value.trim()};toast("Melodie bewaard");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Bewaren mislukt")}};
+    const knopWis=el("button",{className:"klein rood",textContent:"Wissen"});
+    knopWis.onclick=async()=>{if(!confirm("Deze melodie wissen?"))return;try{await api("/api/eigen",{i,n:"",r:""});EIGEN[i]={n:"",r:""};toast("Gewist");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Niet gelukt")}};
+    const knoppen=el("div",{className:"rij",style:"margin-top:8px;flex-wrap:wrap"},knopTel,knopLk,knopOp);if(e.r)knoppen.append(knopWis);
+    inhoud.append(naam,el("div",{style:"height:6px"}),tekst,info,knoppen);
+    box.append(inhoud);
+    d.append(box);
+  });
+}
+
+// plaatsen als knoppen (bewaard als tekst, één per regel)
+const PLAATS_TIPS=["'s-Hertogenbosch","Den Bosch","Rosmalen","Empel","Engelen","Vught","Nuland","Berlicum","Sint-Michielsgestel","Hintham","Vlijmen","Oss","Heusden"];
+function plaatsLijst(){return(S.inst.pl||"").split(/[\n,]+/).map(x=>x.trim()).filter(Boolean)}
+function zetPlaatsen(l){const t=l.join("\n");$("pl").value=t;zet("pl",t);bouwPlaatsen()}
+function bouwPlaatsen(){
+  const l=plaatsLijst(),d=$("plaatsen");d.innerHTML="";
+  if(!l.length)d.innerHTML='<p class="mut">Geen plaatsen: dan komen er alleen Lifeliner-meldingen door.</p>';
+  for(const p of l){const c=el("span",{className:"pchip",textContent:p});const x=el("button",{innerHTML:ICO.kruis,ariaLabel:p+" weghalen"});x.onclick=()=>zetPlaatsen(plaatsLijst().filter(q=>q!==p));c.append(x);d.append(c)}
+  const tips=$("plaatsTips");tips.innerHTML="";
+  for(const p of PLAATS_TIPS)if(!l.some(q=>q.toLowerCase()===p.toLowerCase())){const b=el("button",{className:"klein",textContent:"+ "+p});b.onclick=()=>zetPlaatsen([...plaatsLijst(),p]);tips.append(b)}
+}
+$("plaatsErbij").onclick=()=>{const p=$("nieuwPlaats").value.trim();if(!p)return;if(!plaatsLijst().some(q=>q.toLowerCase()===p.toLowerCase()))zetPlaatsen([...plaatsLijst(),p]);$("nieuwPlaats").value=""};
+$("nieuwPlaats").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("plaatsErbij").click()}});
+
+// klok: thema's (zelfde als THEMA op de ESP32) met voorbeeld. Versie 5.2: tweede kleur en effect.
+// [naam, tijd, tweede kleur, datum, effect]; effect 0 effen, 1 verloop omlaag, 2 verloop opzij, 3 regenboog, 4 om en om
+const THEMA=[["oranje","#ffaa3c","#ffaa3c","#c88232",0],["wit","#ffffff","#ffffff","#969696",0],["blauw","#4696ff","#4696ff","#2864c8",0],["groen","#28dc5a","#28dc5a","#1e963c",0],["rood","#ff281e","#ff281e","#aa1e14",0],["paars","#be5aff","#be5aff","#783cb4",0],
+  ["eigen kleur","#ffaa3c","#ffaa3c","#c88232",0],
+  ["regenboog","#ff0000","#ff0000","#aaaaaa",3],["zonsondergang","#ffd200","#ff1e78","#ff6e3c",1],["ijs","#ffffff","#2896ff","#6eb4ff",1],["kerst","#e6141e","#1ec83c","#ffbe3c",4],["neon","#ff32c8","#28dcff","#28dcff",2]];
+const EFFECTEN=["Effen","Verloop omlaag","Verloop opzij","Regenboog","Om en om"];
+const klokLed=new Led($("klokVoorbeeld"));
+// eigen thema: "effect,#tijd,#tijd2,#datum,naam"
+function leesEigenThema(t){const m=/^([0-4]),(#[0-9a-f]{6}),(#[0-9a-f]{6}),(#[0-9a-f]{6})(?:,(.*))?$/i.exec(t||"");return m?{e:+m[1],t1:m[2].toLowerCase(),t2:m[3].toLowerCase(),dat:m[4].toLowerCase(),naam:m[5]||""}:null}
+function schrijfEigenThema(o){return o.e+","+o.t1+","+o.t2+","+o.dat+","+schoon(o.naam||"").replace(/[\x03\n,]/g," ").replace(/[^\x20-\x7e]/g,"").trim().slice(0,13)}
+let themaBewerk=null; // {plek, e, t1, t2, dat, naam} tijdens het maken van een eigen thema
+function themaNu(){
+  if(themaBewerk)return themaBewerk;
+  const kt=S.inst.kt|0;
+  if(kt===6&&leesHex(S.inst.kk)){const k=leesHex(S.inst.kk);return{e:0,t1:k,t2:k,dat:rgbNaarHex(...hexNaarRgb(k).map(x=>Math.floor(x*7/10)))}}
+  if(kt>=12&&kt<=15){const o=leesEigenThema(S.inst["e"+(kt-12)]);if(o)return o}
+  const t=THEMA[kt<12?kt:0];return{e:t[4],t1:t[1],t2:t[2],dat:t[3]};
+}
+function themaAchtergrond(o){
+  return o.e===1?`linear-gradient(180deg,${o.t1},${o.t2})`:o.e===2?`linear-gradient(90deg,${o.t1},${o.t2})`:o.e===3?"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)":o.e===4?`linear-gradient(90deg,${o.t1} 50%,${o.t2} 50%)`:o.t1;
+}
+function klokKleuren(){const o=themaNu();return[o.t1,o.dat]}
+// zelfde rekensom als mengKleur() en tintKleur() op de ESP32 (gehele getallen)
+function mengKleur(a,b,i,n){const A=hexNaarRgb(a),B=hexNaarRgb(b);if(n<=0)return a;return rgbNaarHex(...A.map((x,j)=>x+Math.trunc((B[j]-x)*i/n)))}
+function tintKleur(h){h=((h%360)+360)%360;const x=Math.floor(255*(60-Math.abs(h%120-60))/60);
+  const [r,g,b]=h<60?[255,x,0]:h<120?[x,255,0]:h<180?[0,255,x]:h<240?[0,x,255]:h<300?[x,0,255]:[255,0,x];return`rgb(${r},${g},${b})`}
+const SEGMENTEN=[0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F];
+// tijd tekenen als op de ESP32: gewone of digitale cijfers, met het effect van het thema
+function tekenTijd(l,s,y,sz,o,stijl){
+  const w=s.length*6*sz-sz,x=Math.floor((128-w)/2),px=[];
+  for(let i=0;i<s.length;i++){const cx=x+i*6*sz,c=s[i],m=c==="-"?0x40:(c>="0"&&c<="9")?SEGMENTEN[+c]:0;
+    if(stijl===1&&m){const T=sz,W=5*sz,H=7*sz,ym=Math.floor((H-T)/2),R=[];
+      if(m&1)R.push([T,0,W-2*T,T]);if(m&2)R.push([W-T,T,T,ym-T]);if(m&4)R.push([W-T,ym+T,T,H-2*T-ym]);if(m&8)R.push([T,H-T,W-2*T,T]);
+      if(m&16)R.push([0,ym+T,T,H-2*T-ym]);if(m&32)R.push([0,T,T,ym-T]);if(m&64)R.push([T,ym,W-2*T,T]);
+      for(const [a,b,ww,hh] of R)for(let p=0;p<ww;p++)for(let q=0;q<hh;q++)px.push([cx+a+p,y+b+q,i])}
+    else{const cc=s.charCodeAt(i)&127;for(let col=0;col<5;col++){const b=fontBytes[cc*5+col];for(let r=0;r<8;r++)if(b>>r&1)for(let a=0;a<sz;a++)for(let bb=0;bb<sz;bb++)px.push([cx+col*sz+a,y+r*sz+bb,i])}}
+  }
+  const n=Math.ceil(w/sz);let nr=0;const kl=[];for(let i=0;i<s.length;i++){const cf=s[i]>="0"&&s[i]<="9";kl.push(!cf?o.dat:(nr++%2)?o.t2:o.t1)}
+  for(const [a,b,i] of px){let k=o.t1;
+    if(o.e===1){const r=Math.floor((b-y)/sz);if(r>6)continue;k=mengKleur(o.t1,o.t2,r,6)}
+    else if(o.e===2||o.e===3){const c=Math.floor((a-x)/sz);k=o.e===2?mengKleur(o.t1,o.t2,c,n-1):tintKleur(Math.floor(c*300/(n>1?n-1:1)))}
+    else if(o.e===4)k=kl[i];
+    l.zet(a,b,k)}
+  return[x,y,w,7*sz];
+}
+// Weerplaatjes 9x7 (zelfde als WEER_ICO op de ESP32): zon, maan, zon+wolk, wolk, regen, sneeuw, onweer, mist
+const WEER_ICO=[["....Z....",".Z.....Z.","...ZZZ...","Z.ZZZZZ.Z","...ZZZ...",".Z.....Z.","....Z...."],["...MMM...","..MM.....",".MM......",".MM......",".MM......","..MM...M.","...MMMM.."],[".Z.......","..ZZ.....",".ZZ.WW...","ZZ.WWWWW.","..WWWWWWW","..WWWWWWW","...WWWWW."],["...WW....","..WWWWW..",".WWWWWWW.","WWWWWWWWW","WWWWWWWWW",".WWWWWWW.","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".D..D..D.","D..D..D..","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".S..S..S.","...S..S..",".S......."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.","....ZZ...","...ZZ....","....Z...."],["WWWWWWW..",".........","..WWWWWWW",".........","WWWWWWW..",".........","..WWWWWWW"]];
+function weerSoort(c,uur){const n=uur<7||uur>=19;if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
+function regenboogKleur(i,nu){const h=(i*25+Math.floor(nu/10))%360;return hsv(h)}
+let vakken=[];const vrij=(x,y)=>!vakken.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h);
+const neemVak=(x,y,w,h)=>vakken.push([x-1,y-1,w+2,h+2]);
+function tekenKlok(nu){
+  if(!S)return;nu=nu||performance.now();let o=themaNu(),[k,dk]=[o.t1,o.dat];const i=S.inst,g=!!i.kg,n=new Date(),rood=!!i.nr&&!!S.nacht;
+  if(rood){k="#c80000";dk="#6e0000";o={e:0,t1:k,t2:k,dat:dk}}
+  vakken=[];
+  const mid=(t,y,sz,c)=>{const x=Math.floor((128-(t.length*6*sz-sz))/2);neemVak(x,y,t.length*6*sz-sz,7*sz);klokLed.teken(t,x,y,sz,c)};
+  const metWeer=!!i.wa&&!!S.weerOk;
+  const yT=metWeer?(g?1:3):(g?4:8),yD=metWeer?(g?31:27):(g?38:36),yO=metWeer?(g?54:52):50;
+  klokLed.wis();
+  neemVak(...tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,g?4:3,o,i.ks|0));
+  mid(["ZO","MA","DI","WO","DO","VR","ZA"][n.getDay()]+" "+n.getDate()+" "+["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][n.getMonth()]+" "+n.getFullYear(),yD,1,dk);
+  if(metWeer){
+    const y=g?42:39,tmp=String(S.temp),regen=S.regen>=20?"REGEN "+S.regen+"%":"";
+    const ww=9+4+tw(tmp,1)+1+3+1+tw("C",1)+(regen?6+tw(regen,1):0);let x=Math.floor((128-ww)/2);
+    neemVak(x,y,9,7);neemVak(x+13,y,tw(tmp,1),7);neemVak(x+13+tw(tmp,1)+5,y,tw("C",1),7);if(regen)neemVak(x+13+tw(tmp,1)+5+tw("C",1)+6,y,tw(regen,1),7);
+    const ico=WEER_ICO[weerSoort(S.weerCode,n.getHours())];
+    for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch===".")continue;
+      klokLed.zet(x+c,y+r,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}
+    x+=13;klokLed.teken(tmp,x,y,1,dk);x+=tw(tmp,1)+1;
+    for(const [a,b] of [[1,0],[0,1],[2,1],[1,2]])klokLed.zet(x+a,y+b,dk);
+    x+=4;klokLed.teken("C",x,y,1,dk);x+=tw("C",1);if(regen)klokLed.teken(regen,x+6,y,1,rood?dk:"#5aa0ff");
+  }
+  if(!S.feed){mid("GEEN VERBINDING",yO,1,rood?dk:"#ff0000");tekenAnim(rood,nu);klokLed.toon();return}
+  const regels=[];
+  if(S.jarig){let t=(i.vn||"IEMAND")+" IS JARIG!";if(tw(t,1)>124)t="HIEP HIEP HOERA!";regels.push([t,1])}
+  regels.push([S.teller+(S.teller===1?" MELDING VANDAAG":" MELDINGEN VANDAAG"),0]);
+  if(i.ja&&jaarInfo&&jaarInfo.jaar){let t=jaarInfo.jaar+": "+jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";if(tw(t,1)>124)t=jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";regels.push([t,0]);
+    if(jaarInfo.recA1||jaarInfo.recMmt)regels.push(["RECORD: "+jaarInfo.recA1+" A1 "+jaarInfo.recMmt+" MMT",0])}
+  const [t,rb]=regels[Math.floor(Date.now()/6000)%regels.length];
+  if(rb&&!rood){neemVak(Math.floor((128-tw(t,1))/2),yO,tw(t,1),7);klokLed.teken(t,Math.floor((128-tw(t,1))/2),yO,1,c=>regenboogKleur(c,0))}else mid(t,yO,1,dk);
+  tekenAnim(rood,nu);
+  klokLed.toon();
+}
+// ------------------------------------------------------------ weer op de achtergrond (zelfde als WeerAnim.h)
+const WA_AANTAL={sneeuw:[10,18,28],regen:[12,20,30],onweer:[16,24,32],zon:[6,8,10],sterren:[10,14,16],wolken:[2,3,4],mist:[4,5,6]};
+const WA_WOLK=[["....WWW......","..WWWWWWW.WW.",".WWWWWWWWWWWW","WWWWWWWWWWWWW",".WWWWWWWWWWW."],["...WWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.","........."]];
+function weerAnimVan(c,nacht){
+  if(c<=1)return[nacht?"sterren":"zon",2];if(c===2)return[nacht?"sterren":"wolken",1];if(c===3)return["wolken",3];if(c===45||c===48)return["mist",2];
+  if(c>=51&&c<=57)return["regen",1];if([61,66,80].includes(c))return["regen",2];if([63,65,67,81,82].includes(c))return["regen",3];
+  if([71,77,85].includes(c))return["sneeuw",1];if(c===73)return["sneeuw",2];if(c===75||c===86)return["sneeuw",3];if(c>=95)return["onweer",c===95?2:3];return["wolken",2];
+}
+let weerBekijk="echt";
+function animKeuze(){
+  if(weerBekijk!=="echt")return[weerBekijk,2,weerBekijk==="sterren"];
+  const i=S.inst,u=new Date().getHours(),nacht=u<7||u>=19;
+  if(i.wn&&S.weerOk){const [a,b]=weerAnimVan(S.weerCode,nacht);return[a,b,nacht]}
+  if(i.sz&&new Date().getMonth()===11)return["sneeuw",2,false];
+  return["geen",2,false];
+}
+const R=()=>Math.random();
+const anim={s:"",st:0,n:false,
+  kies(s,st,n){if(s===this.s&&st===this.st&&n===this.n)return;Object.assign(this,{s,st,n});this.begin()},
+  begin(){const nu=performance.now();this.vorige=nu;this.d=[];
+    for(let i=0;i<32;i++)this.d.push({x:R()*128|0,y:R()*64,v:this.s==="sneeuw"?4+R()*5:38+R()*22,t0:nu-R()*2000,duur:this.s==="sterren"?2200+R()*3000:1400+R()*1600,vrij:0});
+    this.w=[0,1,2,3].map(i=>({vorm:i%2,y:2+i*15+(R()*6|0),x:R()*150-15,v:2+R()*3}));
+    this.mist=[0,1,2,3,4].map(()=>{const p=new Array(160).fill(0);let x=R()*6|0;while(x<160){const l=4+(R()*9|0);for(let k=0;k<l&&x+k<160;k++)p[x+k]=1;x+=l+3+(R()*6|0)}return p});
+    this.bVolg=nu+2000+R()*4000;this.bliksem=null;this.sVolg=nu+8000+R()*20000;this.ster=null},
+  plek(q){for(let t=0;t<20;t++){q.x=R()*128|0;q.y=R()*(this.s==="sterren"?60:62)|0;if(vrij(q.x,q.y))break}q.vrij=1},
+  teken(l,nu){
+    if(this.s==="geen"||!this.s)return;const dt=Math.min(.2,(nu-this.vorige)/1000);this.vorige=nu;
+    const n=WA_AANTAL[this.s][Math.max(0,Math.min(2,this.st-1))],zet=(x,y,k)=>{x=Math.floor(x);y=Math.floor(y);if(x>=0&&y>=0&&x<128&&y<64&&vrij(x,y))l.zet(x,y,k)};
+    const s=this.s;
+    if(s==="sneeuw")for(let i=0;i<n;i++){const v=this.d[i];v.y+=v.v*dt;v.x+=Math.sin(nu/700+i)*2*dt;if(v.y>=61){v.y=0;v.x=R()*128}if(v.x<0)v.x+=128;if(v.x>=128)v.x-=128;zet(v.x,v.y,"#d2d2e6")}
+    if(s==="regen"||s==="onweer")for(let i=0;i<n;i++){const v=this.d[i];v.y+=v.v*dt;if(v.y>=66){v.y=-(R()*10|0);v.x=R()*128|0;v.v=38+R()*22}zet(v.x,v.y-1,"#1e46aa");zet(v.x,v.y,"#5aa0ff")}
+    if(s==="onweer"){
+      if(!this.bliksem&&nu>=this.bVolg){let x=R()<.5?3+(R()*12|0):113+(R()*12|0),y=0;const e=20+(R()*16|0),p=[];while(y<=e&&p.length<40){p.push([x,y]);y++;if(y%3===0)x+=R()<.5?1:-1;if(y%7===0)x+=R()<.5?2:-2}this.bliksem={p,t0:nu}}
+      if(this.bliksem){const t=nu-this.bliksem.t0;if(t<90||(t>=170&&t<260))for(const [x,y] of this.bliksem.p)zet(x,y,"#ffffbe");if(t>=260){this.bliksem=null;this.bVolg=nu+3000+R()*7000}}
+    }
+    if(s==="zon"||s==="sterren"){const st=s==="sterren";
+      for(let i=0;i<n;i++){const q=this.d[i];if(!q.vrij)this.plek(q);let t=nu-q.t0;if(t>=q.duur){if(!st)this.plek(q);q.t0=nu;q.duur=st?2200+R()*3000:1400+R()*1600;t=0}
+        const f=Math.sin(Math.PI*t/q.duur),nv=Math.min(5,st?Math.floor(1+f*4):Math.floor(f*5));if(!nv)continue;const b=40+nv*43;
+        zet(q.x,q.y,st?`rgb(${b*220/255|0},${b*220/255|0},${b})`:`rgb(${b},${b*190/255|0},${b*40/255|0})`);
+        if(nv>=5&&!st)for(const [a,c] of [[-1,0],[1,0],[0,-1],[0,1]])zet(q.x+a,q.y+c,"#966e14")}
+      if(st){if(!this.ster&&nu>=this.sVolg)this.ster={x:8+R()*70,y:R()*8};
+        if(this.ster){this.ster.x+=70*dt;this.ster.y+=28*dt;if(this.ster.x>130||this.ster.y>40){this.ster=null;this.sVolg=nu+15000+R()*25000}
+          else for(let i=0;i<5;i++){const b=255-i*45;zet(this.ster.x-i*2.5,this.ster.y-i,`rgb(${b},${b},${b})`)}}}
+    }
+    if(s==="wolken"){const k=this.n?"#505064":"#9696aa";
+      for(let i=0;i<n;i++){const c=this.w[i];c.x+=c.v*dt;if(c.x>128){c.x=-14;c.y=2+(R()*50|0)}const x0=Math.floor(c.x);
+        WA_WOLK[c.vorm].forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==="W")zet(x0+x,c.y+y,k)})}}
+    if(s==="mist"){const x=Math.floor(nu/400)%160;
+      for(let b=0;b<5;b++){const y=6+b*12;for(let c=0;c<128;c++){const p=b%2?(c+x)%160:(c-x+160)%160;if(this.mist[b][p])zet(c,y,"#5f5f6e")}}}
+  }
+};
+function tekenAnim(rood,nu){
+  const [s,st,n]=rood?["geen",2,false]:animKeuze();anim.kies(s,st,n);anim.teken(klokLed,nu);
+  if(s==="sneeuw")for(let x=0;x<128;x++){klokLed.zet(x,63,"#aaaabe");if(x%9<4||x%13<2)klokLed.zet(x,62,"#aaaabe")}
+}
+function klokBeweegt(){return S&&!document.hidden&&$("t-instellingen").classList.contains("aan")&&(()=>{const r=$("klokVoorbeeld").getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})()}
+
+let jaarInfo=null;
+function bouwKlok(){
+  const d=$("klokKleuren");d.innerHTML="";
+  const p=$("klokKiezerPlek"),kt=S.inst.kt|0;
+  const kies=(i,b)=>{themaBewerk=null;$("themaBewerk").innerHTML="";zet("kt",i);p.innerHTML="";bouwKlok()};
+  THEMA.forEach(([n,t1,t2,dat,e],i)=>{if(i===6)return;const b=el("button",{className:"kleur"+(kt===i?" aan":""),title:n,ariaLabel:"Thema "+n});b.style.background=themaAchtergrond({e,t1,t2});b.onclick=()=>kies(i,b);d.append(b)});
+  const e=eigenRondje(leesHex(S.inst.kk),kt===6,"Eigen klokkleur kiezen");
+  e.onclick=()=>{if(p.firstChild){p.innerHTML="";return}
+    if((S.inst.kt|0)!==6)zet("kt",6);if(!leesHex(S.inst.kk))zet("kk","#ffaa3c");themaBewerk=null;$("themaBewerk").innerHTML="";
+    [...d.children].forEach(x=>x.classList.toggle("aan",x===e));[...$("eigenThemas").children].forEach(x=>x.classList.remove("aan"));tekenKlok();
+    p.append(maakKiezer(S.inst.kk,hex=>{zet("kk",hex);e.style.background=hex;e.style.color=contrast(hex);tekenKlok()},()=>{p.innerHTML=""}))};
+  d.append(e);
+  // eigen thema's (4 plekken)
+  const et=$("eigenThemas");et.innerHTML="";let vrijePlek=-1;
+  for(let i=0;i<4;i++){const o=leesEigenThema(S.inst["e"+i]);if(!o){if(vrijePlek<0)vrijePlek=i;continue}
+    const naam=o.naam||("Eigen thema "+(i+1)),b=el("button",{className:"kleur"+(kt===12+i?" aan":""),title:naam,ariaLabel:"Eigen thema "+naam});
+    b.style.background=themaAchtergrond(o);b.onclick=()=>{if((S.inst.kt|0)===12+i&&!themaBewerk)bewerkThema(i,o);else kies(12+i,b)};et.append(b)}
+  if(vrijePlek>=0){const b=el("button",{className:"kleur eigen",title:"Nieuw thema",ariaLabel:"Nieuw thema maken"});b.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+    const o=themaNu();b.onclick=()=>bewerkThema(vrijePlek,{e:1,t1:o.t1,t2:o.t2!==o.t1?o.t2:"#ff32c8",dat:o.dat,naam:""},true);et.append(b)}
+  $("eigenUitleg").hidden=!et.children.length;
+  document.querySelectorAll("#klokStijl button").forEach(b=>b.classList.toggle("aan",+b.dataset.k===(S.inst.ks|0)));
+  $("wn").checked=!!S.inst.wn;bouwWeerBekijk();
+  $("kg").checked=!!S.inst.kg;tekenKlok();$("st").checked=!!S.inst.st;$("am").checked=!!S.inst.am;tekenStrip();
+}
+document.querySelectorAll("#klokStijl button").forEach(b=>b.onclick=()=>{zet("ks",+b.dataset.k);document.querySelectorAll("#klokStijl button").forEach(x=>x.classList.toggle("aan",x===b));tekenKlok()});
+// Eigen thema maken of aanpassen: naam, effect, kleuren. Het voorbeeld laat meteen zien hoe het wordt.
+function bewerkThema(plek,o,nieuw){
+  const w=$("themaBewerk");w.innerHTML="";$("klokKiezerPlek").innerHTML="";
+  themaBewerk=Object.assign({},o);
+  const naam=el("input",{type:"text",maxLength:13,placeholder:"Naam (mag leeg)",value:o.naam||"",ariaLabel:"Naam van het thema"});
+  naam.oninput=()=>{themaBewerk.naam=naam.value};
+  const seg=el("div",{className:"seg",style:"flex-wrap:wrap;margin-top:8px"});
+  const rijen=el("div");
+  const kleurRij=(sleutel,label)=>{const b=el("button",{ariaLabel:label+" kiezen"});b.style.background=themaBewerk[sleutel];
+    const plek2=el("div");b.onclick=()=>{if(plek2.firstChild){plek2.innerHTML="";return}rijen.querySelectorAll(".kiezer").forEach(x=>x.remove());
+      plek2.append(maakKiezer(themaBewerk[sleutel],hex=>{themaBewerk[sleutel]=hex;b.style.background=hex;tekenKlok()},()=>{plek2.innerHTML=""}))};
+    return[el("div",{className:"kleurrij"},el("span",{textContent:label}),b),plek2]};
+  function vulRijen(){rijen.innerHTML="";const e=themaBewerk.e;
+    if(e!==3)rijen.append(...kleurRij("t1",e===0?"Kleur van de tijd":e===4?"Eerste kleur":"Begin van het verloop"));
+    if(e===1||e===2||e===4)rijen.append(...kleurRij("t2",e===4?"Tweede kleur":"Eind van het verloop"));
+    rijen.append(...kleurRij("dat","Datum en tekst eronder"))}
+  EFFECTEN.forEach((n,i)=>{const b=el("button",{textContent:n,className:themaBewerk.e===i?"aan":""});b.style.flex="1 0 30%";
+    b.onclick=()=>{themaBewerk.e=i;[...seg.children].forEach(x=>x.classList.toggle("aan",x===b));vulRijen();tekenKlok()};seg.append(b)});
+  vulRijen();
+  const bewaar=el("button",{className:"klein acc",textContent:"Bewaren"}),wis=el("button",{className:"klein rood",textContent:"Wissen"}),terug=el("button",{className:"klein",textContent:"Annuleren"});
+  bewaar.onclick=()=>{const t=schrijfEigenThema(themaBewerk);themaBewerk=null;zet("e"+plek,t);zet("kt",12+plek);w.innerHTML="";bouwKlok();toast("Thema bewaard")};
+  terug.onclick=()=>{themaBewerk=null;w.innerHTML="";tekenKlok()};
+  wis.onclick=()=>{themaBewerk=null;zet("e"+plek,"");if((S.inst.kt|0)===12+plek)zet("kt",0);w.innerHTML="";bouwKlok()};
+  w.append(el("div",{className:"bewerk"},el("h2",{textContent:nieuw?"Nieuw thema":"Thema aanpassen"}),naam,seg,rijen,el("div",{className:"rij",style:"margin-top:12px;flex-wrap:wrap"},bewaar,terug,...(nieuw?[]:[wis]))));
+  tekenKlok();
+}
+function bouwWeerBekijk(){
+  const d=$("weerBekijk");d.innerHTML="";
+  [["echt","Echt weer"],["regen","Regen"],["sneeuw","Sneeuw"],["onweer","Onweer"],["zon","Zon"],["sterren","Sterren"],["wolken","Wolken"],["mist","Mist"]].forEach(([k,n])=>{
+    const b=el("button",{className:"klein"+(weerBekijk===k?" acc":""),textContent:n});b.onclick=()=>{weerBekijk=k;bouwWeerBekijk();tekenKlok()};d.append(b)});
+  $("weerTest").textContent=weerBekijk==="echt"?"Lichtkrant terug naar het echte weer":"Laat een minuut zien op de lichtkrant";
+  $("wnUitleg").textContent="Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: glinsters overdag, sterren 's nachts."+(S&&S.anim?" Nu op de lichtkrant: "+({geen:"niets",sneeuw:"sneeuw",regen:"regen",onweer:"onweer",zon:"glinsters",sterren:"sterren",wolken:"wolken",mist:"mist"}[S.anim]||S.anim)+".":"");
+}
+$("weerTest").onclick=async()=>{try{await api("/api/weer/test",{soort:weerBekijk==="echt"?"uit":weerBekijk,sterkte:2});toast(weerBekijk==="echt"?"Weer terug naar echt":"Een minuut op de lichtkrant (als er geen melding of bericht staat)")}catch(e){toast("Niet gelukt")}};
+$("kg").onchange=()=>{zet("kg",$("kg").checked?1:0);tekenKlok()};
+
+// Nederlandse striping, nagetekend naar foto's (zelfde als tekenStriping() op de ESP32):
+// schuine banen (/) zo breed als de ruimte ertussen; boven en onder een andere kleur. {kleur auto, boven, onder}
+// Brandweer (naar een voorbeeld): andersom schuin (\), wit boven, blauw onder en iets naar links.
+const STRIP_NL={POL:["#ffffff","#0032a0","#dc141e"],AMBU:["#ffdc00","#0032a0","#dc141e"],BRW:["#c20e1a","#ffffff","#004b8f"]};
+const STRIP_SPLIT={POL:4,AMBU:4,BRW:4};
+const STRIP_X=66,STRIP_W=44;
+function striping(l,d,x0,y0,w,h){
+  if(d==="MELD"||w<8)return;
+  const s=d==="POL"?"POL":d==="BRW"?"BRW":"AMBU",k=STRIP_NL[s];
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){
+    const r=y-y0,u=(x-x0)+(r>>1),boven=r<h-2&&u%9<3,onder=r>=h-4&&(u+6)%9<3;  // striping 2019, zelfde als de ESP32
+    l.zet(x,y,boven?k[1]:onder?k[2]:k[0])}
+}
+// Ambulance rechtsonder (zelfde als tekenAmbulance() op de ESP32): staat stil, lijkt te rijden
+const AMBU_GROOT=["l...............LLLHll............", ".YYYYYYYYYYYYYYYYYYYYYY...........", ".YYYYYYYYYYYYYYYYYYYYYYW..........", ".RRRRRRRRRRRRRRRRRRRRRYWW.........", ".YWWBWWWWYWWWWWWYWWWWWYWWW........", ".YWBBBWWWYWWWWWWYWWWWWYWWWW.......", ".YWWBWWWWYWWWWWWYWWWWWYWWWWW......", ".YWWWWWWWYWWWWWWYWWWWWYWWWWWW.....", ".YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY...", ".TYBYBYBYBYYYYYBBYYBBYYBBYYBBYYBB.", ".TYYYYYYYYYYYYBBYYBBYYBBYYBBYYBBFF", ".TYYYYYYYYYYYYRYYRRYYRRYYRRYYRRYYO", ".YY.......YYYYYYRRYYR.......RRYYRm", ".YY.......YYYYYRRYYRR.......RYYRRY", "..Y.......YYYYRRYYRRY.......YYRRY.", "..................................", ".................................."];
+const AMBU_KLEIN=["l........LLHll........", ".YYYYYYYYYYYYY........", ".RRRRRRRRRRRRYW.......", ".YWBWWYWWWYWWYWW......", ".YBBBWYWWWYWWYWWW.....", ".YWBWWYWWWYWWYWWWW....", ".YYYYYYYYYYYYYYYYYY...", ".TYYYYYYYBBYYBBYYBBYFF", ".TYBYBBYYRYYRRYYRRYYRO", ".Y.....YYYYRRY.....RRm", ".......YYYRRYY.....RY.", "......................"];
+const WIEL_GROOT=[[".DDD.", "DHCHD", "DHCHD", "DHCHD", ".DDD."], [".DDD.", "DHHCD", "DHCHD", "DCHHD", ".DDD."], [".DDD.", "DHHHD", "DCCCD", "DHHHD", ".DDD."], [".DDD.", "DCHHD", "DHCHD", "DHHCD", ".DDD."]];
+const WIEL_KLEIN=[["DCD", "DHD", "DCD"], ["DDC", "DHD", "CDD"], ["DDD", "CHC", "DDD"], ["CDD", "DHD", "DDC"]];
+const AMBU_KLEUR={Y:"#ffdc00",R:"#ff0000",T:"#ff0000",B:"#003cff",W:"#23375f",F:"#ffffff",O:"#ff7800",S:"#6e6e6e",H:"#aaaaaa",D:"#3c3c3c",C:"#3c3c3c"};
+const ambuFlits=(nu,kant)=>{const t=nu%600-(kant?300:0);return (t>=0&&t<75)||(t>=150&&t<225)};
+// Brandweer, politie en Lifeliner (zelfde tekeningen als op de ESP32, gemaakt met spr.py)
+const VOERTUIG_SPR={"BG":["...SSSSSSSSSSSSSSSSSSS...LLLHlll..","...S..S..S..S..S..S..S.QQQQQQQQQQ.",".QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWQ",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWW",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWW",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWQ",".QAAAAAAQAAAAAAQAAAAAAQQQQQQQQQQQQ",".QaaaaaaQaaaaaaQaaaaaaQQQQQQQQQQQQ",".QQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQQw","TQQQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQF","TQQbbbQQQbbbQQQbbbQQQbbbQQQbbbQQQO",".QQ.......QQQQQQQQQQQ.........QQQm",".QQ.......SSSSSSSSSSS.........SSSS","..................................","..................................",".................................."],"BK":["..SSSSSSSSSSSS..LLHll.",".QQQQQQQQQQQQQQQQQQQQQ",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQWWWQWW",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQQQQQQQ","TwwQQQwwwQQQwwwQQQwwwF",".bQQQbbbQQQbbbQQQbbbQO",".QQQQQQQQQQQQQQQQQQQQm",".Q.....SSSSSSS.....QQQ","......................","......................"],"PG":["..................................","..................................","..................................","..................................","..................................","............LLLHlll...............",".....PPPPPPPPPPPPPPPPPP...........","....PWWWWPWWWWWWWPWWWWWP..........","...PWWWWWPWWWWWWWPWWWWWWP.........","..PWWWWWWPWWWWWWWPWWWWWWWWPP......",".PPPPPPPPPuuPPPPuuPPPPuuPPPPuuPP..",".TP.......uuooPPuuooP.......uuooPF",".TP.......uooPPuuooPP.......uooPPO",".PP.......PooPPPPooPP.......PooPPm",".KK.......KKKKKKKKKKK.......KKKKKK","..................................",".................................."],"PK":["......................","......................","........LLHll.........","....PPPPPPPPPP........","...PWWWPWWWWPWWP......","..PWWWWPWWWWPWWWWPP...",".PPPPPPPuuPPPPuuPPPPu.",".TPPPPPPuuooPPuuooPPuF",".P.....PPooPPP.....PPO",".K.....KKKKKKK.....KKK","......................","......................"],"HG":["..................................","..................................","Lg..................SHS...........",".gg...............gDggDg..........",".gg............gggggggggggg.......",".ggg.........gggggggggggggggg.....",".ggg........ggggWWgWWWWgWWWWWgg...","gSSSg.g....gggggWWgWWWWgWWWWWWWg..","gSHSgggggggggggggggWWWWgWWWWWWWWg.","gSSSg.ggggggggggggggggggggWWWWWWWK",".ggg..g.....ggggggbgBBgRRgBBgRKKK.","..g...........ggggggBgRRgBBgRRg...",".................ggggRRgBBgR......",".................D..l......D......",".................D.........D....D.","..............DDDDDDDDDDDDDDDDDD..",".................................."],"HK":["......................","L............SSS......","gg.........gggggg.....",".g.......ggWgWWgWWg...","gSg.....gggggWWgWWWW..","gSgggggggggggggggWWWW.",".g...gggggggggBgRgBggK","..........gggBgRgBgKK.","............ggRgBg....","...........D..l...D..D",".........DDDDDDDDDDDD.","......................"],"RG":[[1,8,33],[1,12,30],[1,17,25],[1,12,30]],"RK":[[0,6,21],[0,9,19],[0,12,16],[0,9,19]]};
+const VOERTUIG_KLEUR={Q:"#c20e1a",A:"#9696a0",a:"#6e6e78",w:"#ffffff",b:"#004b8f",P:"#ebebeb",K:"#3c3c3c",g:"#cdeb00",u:"#0032aa",o:"#dc141e"};
+function tekenAmbulance(l,x0,zwaai,nu){tekenVoertuig(l,"AMBU",x0,zwaai,nu)}
+function tekenVoertuig(l,d,x0,zwaai,nu){
+  const w=126-x0;if(w<30)return;
+  const heli=d==="MMT",groot=w>=44,W=groot?34:22,H=groot?17:12,vx=126-W,vy=62-H;
+  const V=VOERTUIG_SPR,pl=d==="BRW"?(groot?V.BG:V.BK):d==="POL"?(groot?V.PG:V.PK):heli?(groot?V.HG:V.HK):(groot?AMBU_GROOT:AMBU_KLEIN);
+  const wiel=Math.floor(nu/(groot?60:35))%4,sch=Math.floor(nu/30);
+  const zet=(x,y,k)=>{if(x>=x0&&x<=125&&y>=43&&y<=61)l.zet(x,y,k)};
+  const ambuK=t=>t==="L"?(zwaai&&ambuFlits(nu,0)?"#0046ff":"#3c3c3c"):t==="l"?(zwaai&&ambuFlits(nu,1)?"#0046ff":"#3c3c3c"):t==="m"?(zwaai&&ambuFlits(nu,1)?"#0046ff":"#191919"):AMBU_KLEUR[t];
+  const kleur=t=>VOERTUIG_KLEUR[t]||(heli&&(t==="L"||t==="l")?(ambuFlits(nu,t==="l")?"#ffffff":t==="L"?"#ff0000":"#3c3c3c"):ambuK(t));
+  if(!heli)for(let x=x0;x<=125;x++)if((x+sch)%7<3)zet(x,vy+H-1,"#505050");
+  const rij=heli?(groot?[6,10]:[4,7]):groot?[3,9]:[2,6],lens=groot?[5,3]:[3,2],eind=heli?vx+(groot?9:6)-2:vx-2,D=Math.min(14,eind-x0);
+  for(let i=0;i<2;i++){const len=lens[i];if(D<len)continue;const o=(sch+i*7)%(D+len);
+    for(let k=0;k<len;k++){const x=eind-o+k,g=200-Math.floor(110*k/(len-1)),h=g.toString(16).padStart(2,"0");if(x<=eind&&x>=eind-D)zet(x,vy+rij[i],"#"+h+h+h)}}
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){const t=(pl[r]||"")[c]||".";if(t!==".")zet(vx+c,vy+r,kleur(t))}
+  if(heli){const ro=(groot?V.RG:V.RK)[Math.floor(nu/45)%4];for(let x=ro[1];x<=ro[2];x++)zet(vx+x,vy+ro[0],"#969696");return}
+  const n5=groot?5:3;
+  for(let n=0;n<2;n++){const wx=vx+(groot?(n?22:4):(n?15:3)),wy=vy+(groot?12:9),st=(groot?WIEL_GROOT:WIEL_KLEIN)[wiel];
+    st.forEach((rr,r)=>{for(let c=0;c<n5;c++)if(rr[c]!==".")zet(wx+c,wy+r,ambuK(rr[c]))})}
+}
+function tw(t,sz){return t.length?t.length*6*sz-sz:0}
+const VOORBEELD={AMBU:["AMBU 20:41","A1","21-102","ROSMALEN","AMBULANCE"],AMBU2:["AMBU 20:41","A2","21-104","DEN BOSCH","AMBULANCE"],BRW:["BRW 20:41","P1","TS 21-2432","ROSMALEN","BRAND WONING"],POL:["POL 20:41","P1","","ROSMALEN","AANRIJDING"],MMT:["MMT 20:41","A1","LIFELINER 3","ROSMALEN","INZET MMT"]};
+// Melding zoals tekenMelding() op de ESP32 (alleen korte teksten, die staan stil)
+function tekenMeldingVoorbeeld(l,d,aan,i,t){
+  const [kop,prio,eh,plaats,oms]=VOORBEELD[d],k=DIENSTKLEUR[d.slice(0,4)];
+  l.wis();
+  l.teken(kop,2,2,1,k);if(prio)l.teken(prio,126-tw(prio,1),2,1,k);
+  for(let x=2;x<126;x++){l.zet(x,11,k);l.zet(x,41,k)}
+  l.teken(eh,2,14,1,"#ffffff");l.teken(plaats,2,24,2,"#ffffff");l.teken(oms,2,44,1,"#ffffff");
+  if(aan)striping(l,d,STRIP_X,2,STRIP_W,7);  // alleen in de bovenbalk, vaste plek (10 dec)
+  const vrij=2+tw(oms,1),eind2=2;
+  const dd=d.startsWith("AMBU")?"AMBU":d,mag=dd==="AMBU"?!!i.am:dd==="MMT"?!!i.hk:!!i.vt;
+  const ambu=mag&&126-(vrij+3)>=30;
+  if(ambu)tekenVoertuig(l,dd,vrij+3,["A0","A1","P1"].includes(prio)||dd==="MMT"||dd==="POL",t);
+}
+const stripLed=new Led($("stripVoorbeeld"));let stripD="AMBU";
+function tekenStrip(t){if(!S)return;tekenMeldingVoorbeeld(stripLed,stripD,!!S.inst.st,S.inst,t||performance.now());stripLed.toon()}
+function voertuigZichtbaar(){if(!S)return false;const d=stripD.startsWith("AMBU")?"AMBU":stripD;return d==="AMBU"?!!S.inst.am:d==="MMT"?!!S.inst.hk:!!S.inst.vt}
+[...$("stripDienst").children].forEach(b=>b.onclick=()=>{stripD=b.dataset.d;[...$("stripDienst").children].forEach(x=>x.classList.toggle("aan",x===b));tekenStrip()});
+$("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
+$("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
+
+// ------------------------------------------------------------ versie 5: extra's
+const EXTRA_AAN=["au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt"];
+for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
+bindSchuif("tw",x=>x);
+for(let d=1;d<=31;d++)$("vjDag").append(el("option",{value:String(d).padStart(2,"0"),textContent:d}));
+["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"].forEach((m,i)=>$("vjMaand").append(el("option",{value:String(i+1).padStart(2,"0"),textContent:m})));
+const zetVj=()=>zet("vj",$("vjDag").value+"-"+$("vjMaand").value);
+$("vjDag").onchange=zetVj;$("vjMaand").onchange=zetVj;
+function vulExtra(i){
+  for(const k of EXTRA_AAN)$(k).checked=!!i[k];
+  $("tw").zetWaarde(i.tw||3);
+  const vj=/^(\d\d)-(\d\d)$/.exec(i.vj||"");if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
+  $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
+  laadJaar();
+}
+$("vn").onchange=()=>{const v=schoon($("vn").value).toUpperCase().slice(0,20);$("vn").value=v;zet("vn",v);tekenKlok()};
+$("pt").onchange=()=>{const v=$("pt").value.trim();if(!/^[A-Za-z0-9_-]{6,47}$/.test(v)){toast("Alleen letters, cijfers, - en _ (minstens 6)");$("pt").value=S.inst.pt;return}zet("pt",v)};
+$("ptKopie").onclick=async()=>{try{await navigator.clipboard.writeText($("pt").value);toast("Gekopieerd")}catch(e){$("pt").select();toast("Kopieer hem zelf")}};
+$("tv").onchange=()=>{const v=$("tv").value.trim();if(v&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)){toast("Vul een adres in zoals 192.168.1.50");return}zet("tv",v)};
+const knopApi=(id,pad,goed,data)=>$(id).onclick=async()=>{try{const r=await api(pad,data?data():{});toast(typeof goed==="function"?goed(r):goed)}catch(e){toast("Niet gelukt: "+e.message)}};
+knopApi("vuurwerkTest","/api/vuurwerk/test","Vuurwerk staat 20 seconden op het scherm");
+knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en vuurwerk");
+knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
+knopApi("pushTest","/api/push/test","Testbericht verstuurd. Kijk op je iPhone");
+knopApi("herhaal","/api/herhaal","Laatste melding staat weer op het scherm");
+knopApi("dagOpScherm","/api/overzicht","Dagoverzicht staat op het scherm");
+knopApi("mijnTel","/api/telefoon",r=>{S.inst.ti=r.ip;$("telInfo").textContent="Onthouden: "+r.ip;return "Deze telefoon is onthouden"});
+knopApi("tvZoek","/api/tv/zoek",r=>{S.inst.tp=r.poort;$("tvInfo").textContent="Tv gevonden";return "Tv gevonden"},()=>({ip:$("tv").value.trim()}));
+// dagoverzicht
+const DAGN=["zo","ma","di","wo","do","vr","za"];
+function datumTekst(d){if(!d)return"";const y=Math.floor(d/10000),m=Math.floor(d/100)%100,dd=d%100,dt=new Date(y,m-1,dd);return DAGN[dt.getDay()]+" "+dd+" "+["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][m-1]}
+async function laadJaar(){try{const r=await api("/api/dag");jaarInfo=r.jaar;tekenKlok();return r}catch(e){return null}}
+async function laadDag(){
+  const r=await laadJaar();const d=$("dag");
+  if(!r){d.innerHTML='<p class="mut">Niet gelukt</p>';return}
+  const rij=(x,vet)=>`<tr${vet?' style="font-weight:600"':""}><td>${vet?"Vandaag":datumTekst(x.d)}</td><td>${x.tot}</td><td>${x.ambu}</td><td>${x.brw}</td><td>${x.pol}</td><td>${x.mmt}</td><td>${x.a1}</td></tr>`;
+  const j=r.jaar||{};
+  tekenWeek(r);
+  d.innerHTML=`<table class="dagtab"><tr><th></th><th>Alles</th><th style="color:#ffc800">Ambu</th><th style="color:#ff4632">Brw</th><th style="color:#4696ff">Pol</th><th style="color:#ff7d00">MMT</th><th>A1</th></tr>${rij(r.vandaag,1)}${r.dagen.map(x=>rij(x)).join("")}</table>`+
+    (j.jaar?`<p class="mut" style="margin-top:8px">${j.jaar}: ${j.mmt} keer de Lifeliner en ${j.a1} A1-ritten. Record op één dag: ${j.recA1} A1 (${datumTekst(j.recA1Dag)}) en ${j.recMmt} Lifeliner (${datumTekst(j.recMmtDag)}).</p>`:"")+
+    (r.vandaag.a0?`<p class="mut">Vandaag ${r.vandaag.a0} keer A0 (reanimatie).</p>`:"");
+}
+// Weekgrafiek: meldingen per dag, gestapeld per dienst (oudste links, vandaag rechts)
+function tekenWeek(r){
+  const dagen=[...(r.dagen||[])].reverse().concat([r.vandaag]).slice(-8),W=320,H=132,ond=108,boven=18;
+  const max=Math.max(1,...dagen.map(x=>x.tot||0));
+  const lagen=[["ambu","#ffc800"],["brw","#ff4632"],["pol","#4696ff"],["mmt","#ff7d00"],["ov","#8a8f9c"]];
+  const bw=Math.floor((W-16)/dagen.length)-8;let svg="";
+  dagen.forEach((x,i)=>{const bx=8+i*((W-16)/dagen.length)+4;let y=ond;
+    for(const [k,c] of lagen){const h=Math.round((x[k]||0)/max*(ond-boven));if(!h)continue;y-=h;svg+=`<rect x="${bx}" y="${y}" width="${bw}" height="${h}" fill="${c}" rx="1"/>`}
+    const wd=i===dagen.length-1?"vandaag":["zo","ma","di","wo","do","vr","za"][new Date(Math.floor(x.d/10000),Math.floor(x.d/100)%100-1,x.d%100).getDay()];
+    svg+=`<text x="${bx+bw/2}" y="${y-4}" text-anchor="middle" font-size="11" fill="#c9ccd4">${x.tot||0}</text><text x="${bx+bw/2}" y="${ond+15}" text-anchor="middle" font-size="11" fill="#9aa0ad"${i===dagen.length-1?' font-weight="600"':""}>${wd}</text>`});
+  $("week").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Meldingen per dag, de laatste ${dagen.length} dagen"><line x1="8" x2="${W-8}" y1="${ond+.5}" y2="${ond+.5}" stroke="#4a5060"/>${svg}</svg>`+
+    `<p class="mut" style="font-size:12px;margin:2px 0 0">${lagen.slice(0,4).map(([k,c])=>`<span style="color:${c}">\u25A0</span> ${({ambu:"ambulance",brw:"brandweer",pol:"politie",mmt:"Lifeliner"})[k]}`).join("&nbsp;&nbsp;")}</p>`;
+}
+// Siri en Opdrachten
+const SIRI_DEUN=["Happy Birthday","Ding-dong","Fanfare","Jingle Bells","Vader Jacob","Kortjakje","Sirene","Sirene snel"];
+function maakSiriLink(){
+  const sel=$("siriDeun");
+  if(!sel.options.length){sel.append(el("option",{value:"",textContent:"Geen geluid"}));for(const n of SIRI_DEUN)sel.append(el("option",{value:n,textContent:n}));
+    EIGEN.forEach(e=>{if(e.r&&e.n)sel.append(el("option",{value:e.n,textContent:e.n+" (eigen)"}))});}
+  if(!S)return;
+  const t=schoon($("siriTekst").value).trim(),d=sel.value;
+  $("siriLink").value="http://"+S.ip+"/api/snel?tekst="+encodeURIComponent(t)+(d?"&deuntje="+encodeURIComponent(d):"");
+}
+$("siriTekst").oninput=maakSiriLink;$("siriDeun").onchange=maakSiriLink;
+$("siriKopie").onclick=async()=>{try{await navigator.clipboard.writeText($("siriLink").value);toast("Link gekopieerd")}catch(e){$("siriLink").select();toast("Kopieer hem zelf")}};
+// software bijwerken
+$("binStuur").onclick=()=>{
+  const f=$("binBestand").files[0],pw=$("otaPw").value;
+  if(!f){toast("Kies eerst een .bin-bestand");return}
+  if(!/\.bin$/i.test(f.name)||/bootloader|merged|partitions/i.test(f.name)){toast("Kies het gewone .bin-bestand van de schets");return}
+  if(!pw){toast("Vul het wachtwoord in");return}
+  if(DEMO){toast("Voorbeeld: er is niets bijgewerkt");return}
+  if(!confirm("Lichtkrant bijwerken met "+f.name+"? Hij start daarna opnieuw op."))return;
+  const vg=$("binVoortgang");vg.hidden=false;vg.value=0;$("binStuur").disabled=true;
+  const fd=new FormData();fd.append("firmware",f,f.name);
+  const x=new XMLHttpRequest();x.open("POST","/api/update?pw="+encodeURIComponent(pw));
+  x.upload.onprogress=e=>{if(e.lengthComputable)vg.value=Math.round(e.loaded/e.total*100)};
+  x.onload=()=>{$("binStuur").disabled=false;let j={};try{j=JSON.parse(x.responseText)}catch(e){}
+    if(x.status===200&&j.ok){toast("Bijgewerkt. De lichtkrant start opnieuw op");setTimeout(()=>location.reload(),15000)}else{vg.hidden=true;toast("Mislukt: "+(j.fout||("fout "+x.status)))}};
+  x.onerror=()=>{$("binStuur").disabled=false;vg.hidden=true;toast("Verbinding weg tijdens het bijwerken")};
+  x.send(fd);
+};
+// automatisch bijwerken (versie 5.3)
+let updWacht=0;
+$("updZoek").onclick=async()=>{
+  if(DEMO){toast("Voorbeeld: er is niets gecontroleerd");return}
+  try{await api("/api/update/zoek",{});$("updInfo").textContent="Bezig met kijken...";$("updZoek").disabled=true;updWacht=Date.now();toast("Even geduld. Is er een nieuwe versie, dan start de lichtkrant straks opnieuw op")}
+  catch(e){toast("Niet gelukt: "+e.message)}
+};
+function toonUpdate(s){
+  if(s.upd===undefined)return;
+  const b=s.bouw?("Bouw "+s.bouw):"Zelf gebouwd (nog geen bouwnummer)";
+  $("updInfo").textContent=b+" \u00b7 laatste keer: "+s.upd;
+  if(!s.updBezig&&Date.now()-updWacht>3000)$("updZoek").disabled=false;
+}
+$("otaWissel").onclick=async()=>{try{await api("/api/otapw",{oud:$("otaOud").value,nieuw:$("otaNieuw").value});toast("Wachtwoord veranderd");$("otaOud").value=$("otaNieuw").value="";S.otaStd=0;$("otaWaarschuwing").hidden=true}catch(e){toast("Niet gelukt: "+e.message)}};
+
+// back-up
+async function maakBackup(){
+  const [eigen,fav,plan]=await Promise.all([api("/api/eigen"),api("/api/fav"),api("/api/plan")]);
+  return JSON.stringify({soort:"lichtkrant-backup",versie:1,gemaakt:new Date().toISOString(),inst:S.inst,eigen,fav:fav.map(f=>f.d),plan},null,1);
+}
+$("exporteer").onclick=async()=>{
+  try{
+    const t=await maakBackup(),naam="lichtkrant-backup-"+new Date().toISOString().slice(0,10)+".json";
+    const f=new File([t],naam,{type:"application/json"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Lichtkrant back-up"});return}
+    const a=el("a",{href:URL.createObjectURL(f),download:naam});document.body.append(a);a.click();a.remove();toast("Back-up bewaard");
+  }catch(e){if(e&&e.name!=="AbortError")toast("Lukte niet; gebruik Kopieer als tekst")}
+};
+$("kopieer").onclick=async()=>{try{const t=await maakBackup();await navigator.clipboard.writeText(t);toast("Gekopieerd. Plak hem in Notities")}catch(e){try{$("importTekst").value=await maakBackup();$("importTekst").select();toast("Staat in het vak hieronder: kopieer hem zelf")}catch(x){toast("Niet gelukt")}}};
+$("importeer").onclick=()=>{const t=$("importTekst").value.trim();if(t)zetTerug(t);else $("importBestand").click()};
+$("importBestand").onchange=async()=>{const f=$("importBestand").files[0];if(f)zetTerug(await f.text());$("importBestand").value=""};
+async function zetTerug(t){
+  let b;try{b=JSON.parse(t)}catch(e){toast("Dit is geen back-up");return}
+  if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
+  if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
+  try{
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    await api("/api/inst",i);
+    for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
+    const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
+    for(const d of (b.fav||[]).slice(0,8))await api("/api/fav",{i:-1,d});
+    const oudP=await api("/api/plan");for(const p of oudP)await api("/api/plan/wis",{i:p.i});
+    for(const p of (b.plan||[]).slice(0,6))await api("/api/plan",{modus:p.modus,datum:p.datum,tijd:p.tijd,tekst:p.tekst,kleur:p.kleur,rtttl:p.rtttl,duur:p.duur});
+    toast("Back-up teruggezet");$("importTekst").value="";
+    while(verversBezig)await new Promise(z=>setTimeout(z,100));  // eerst een lopende vraag laten afmaken
+    eersteKeer=true;await ververs();
+  }catch(e){toast("Terugzetten ging half mis; probeer opnieuw")}
+}
+
+// ------------------------------------------------------------ tab: wifi
+function balk(rssi){const n=rssi>-55?4:rssi>-65?3:rssi>-75?2:1;return'<span class="balk">'+[6,9,12,15].map((h,i)=>`<i style="height:${h}px" class="${i<n?"v":""}"></i>`).join("")+"</span>"}
+$("zoek").onclick=zoekNetwerken;
+async function zoekNetwerken(){
+  const lijst=$("netwerken");lijst.innerHTML='<p class="mut"><span class="draai"></span> Zoeken&hellip;</p>';
+  try{
+    let r;for(let i=0;i<20;i++){r=await api("/api/wifi/scan");if(r.netwerken)break;await new Promise(z=>setTimeout(z,700))}
+    lijst.innerHTML="";
+    const nets=(r.netwerken||[]).sort((a,b)=>b.r-a.r);
+    if(!nets.length){lijst.innerHTML='<p class="mut">Geen netwerken gevonden. Probeer opnieuw.</p>'}
+    for(const n of nets){
+      const w=el("div",{className:"wifi"});
+      w.innerHTML=`<span class="naam">${esc(n.s)}</span>${n.o?'<span class="mut">open</span>':'<span class="mut">'+ICO.slot.replace('<svg ','<svg role="img" aria-label="beveiligd" ')+'</span>'} ${balk(n.r)}`;
+      w.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value=n.s;$("pw").value="";if(n.o)$("verbind").focus();else $("pw").focus()};
+      lijst.append(w);
+    }
+    const ander=el("div",{className:"wifi"},el("span",{className:"naam mut",textContent:"Ander netwerk (verborgen)…"}));
+    ander.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value="";$("ssid").focus()};
+    lijst.append(ander);
+  }catch(e){lijst.innerHTML='<p class="fout">Zoeken lukte niet.</p>'}
+}
+$("toonPw").onclick=()=>{const p=$("pw");p.type=p.type==="password"?"text":"password";$("toonPw").textContent=p.type==="password"?"Toon":"Verberg"};
+$("verbind").onclick=async()=>{
+  const ssid=$("ssid").value.trim(),pw=$("pw").value;
+  if(!ssid){toast("Kies of typ een netwerk");return}
+  const m=$("wifiMelding");
+  m.className="";m.innerHTML='<span class="draai"></span> Verbinden met <b>'+esc(ssid)+'</b>&hellip; kijk ook op het scherm van de lichtkrant.';
+  try{await api("/api/wifi",{ssid,pw})}catch(e){}
+  const ap=S&&S.modus==="ap";
+  for(let i=0;i<40;i++){
+    await new Promise(z=>setTimeout(z,1000));
+    let r;try{r=await api("/api/wifi/status")}catch(e){continue} // verbinding even weg tijdens het wisselen is normaal
+    if(r.toestand==="ok"){
+      m.className="goed";
+      m.innerHTML="Verbonden met <b>"+esc(r.ssid)+"</b><br>"+(ap?"Zet je telefoon weer op je eigen wifi en open ":"Open voortaan ")+'<b><a href="http://lichtkrant.local" style="color:inherit">lichtkrant.local</a></b> of <b>'+esc(r.ip)+"</b>.";
+      return;
+    }
+    if(r.toestand==="mislukt"){m.className="fout";m.textContent="Verbinden lukte niet. Klopt het wachtwoord? Het scherm blijft op het oude netwerk"+(ap?" (instelmodus).":".");return}
+  }
+  m.className="mut";m.innerHTML="Geen antwoord meer van de lichtkrant. Waarschijnlijk is hij al overgestapt: kijk op het scherm welk adres hij laat zien.";
+};
+
+// ------------------------------------------------------------ tabs en verversen
+function kiesTab(n){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("aan",b.dataset.tab===n));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("aan",t.id==="t-"+n));
+  if(n==="meldingen"){laadLog();laadDag()}
+  if(n==="wifi"&&!$("netwerken").children.length)zoekNetwerken();
+  try{sessionStorage.setItem("lk_tab",n)}catch(e){}
+  window.scrollTo({top:0});
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>kiesTab(b.dataset.tab));
+
+let eersteKeer=true;
+// Op de echte lichtkrant komt deze pagina via http. Alleen elders (bijvoorbeeld als voorbeeld op internet of als
+// los bestand) mag hij in de voorbeeldstand; op de lichtkrant zelf gewoon opnieuw proberen (13 dec).
+const OP_LICHTKRANT=location.protocol==="http:";
+let verversBezig=false;
+async function ververs(){
+  if(verversBezig)return;  // vorige vraag loopt nog: niet opstapelen (13 dec; anders werd alles steeds trager)
+  verversBezig=true;
+  try{await verversNu()}finally{verversBezig=false}
+}
+async function verversNu(){
+  let s;
+  try{s=await api("/api/status")}catch(e){
+    if(eersteKeer&&!OP_LICHTKRANT){DEMO=true;$("demo").hidden=false;s=await api("/api/status")}
+    else{toonChips(null);return}
+  }
+  Object.assign(s.inst,netOpgeslagen,wachtend); // nog niet (of net) opgeslagen keuzes niet overschrijven
+  S=s;toonChips(s);
+  const b=s.bericht;
+  $("nuKaart").hidden=!b.actief;
+  if(b.actief){$("nuTekst").textContent=hart(b.tekst);$("nuLabel").textContent=(s.melding?"Wacht op melding · ":"Nu op het scherm · ")+(b.rest<0?"tot je stopt":b.rest>=3600?"nog "+Math.round(b.rest/3600)+" uur":b.rest>=60?"nog "+Math.round(b.rest/60)+" min":"nog "+b.rest+" s")}
+  if(eersteKeer){
+    eersteKeer=false;
+    const i=s.inst;
+    for(const k of ["hm","hr","vol","dl","dk"])$(k).zetWaarde(i[k]);
+    $("ls").checked=!!i.ls;$("gl").checked=!!i.gl;$("nb").value=i.nb;$("ne").value=i.ne;
+    $("pl").value=i.pl;$("rg").value=i.rg;$("ll").value=i.ll;
+    vulExtra(i);
+    try{EIGEN=await api("/api/eigen")}catch(e){EIGEN=[]}
+    bouwBericht();bouwGeluiden();bouwEigen();laadFavs();laadPlan();bouwPlaatsen();bouwKlok();
+    let tab="bericht";try{tab=sessionStorage.getItem("lk_tab")||tab}catch(e){}
+    if(s.modus==="ap"){tab="wifi";$("apUitleg").hidden=false}
+    kiesTab(tab);
+  }
+  toonStatus(s);if($("t-instellingen").classList.contains("aan"))tekenKlok();
+  $("otaWaarschuwing").hidden=!s.otaStd;
+  toonUpdate(s);
+  const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  if(s.zonOp)$("zonInfo").textContent="Zon op "+hm(s.zonOp)+", onder "+hm(s.zonOnder)+". Werkt samen met de lichtsensor";
+  $("telInfo").textContent=s.inst.ti?("Onthouden: "+s.inst.ti+(s.inst.sa?(s.thuis?" (thuis)":" (niet thuis)"):"")):"Nog geen telefoon gekozen";
+  $("tvInfo").textContent=s.inst.tv?(s.inst.tp?("Tv gevonden"+(s.tvAan?", staat nu aan":", staat nu uit")):"Tik op Zoek tv terwijl de tv aan staat"):"";
+  maakSiriLink();
+  $("lichtInfo").textContent="Licht in de kamer nu: "+s.licht+" · helderheid nu "+s.helder+" van 255";
+  $("wifiNu").innerHTML=s.modus==="ap"?'Instelmodus: de lichtkrant heeft zijn eigen wifi aangezet. Kies hieronder je thuisnetwerk.':`Verbonden met <b>${esc(s.ssid)}</b> ${balk(s.rssi)}<br><span class="mut">Adres: lichtkrant.local of ${esc(s.ip)}</span>`;
+  const u=s.uptime,uu=Math.floor(u/3600),mm=Math.floor(u%3600/60);
+  $("over").innerHTML=`Versie ${esc(s.v)} · aan sinds ${uu} uur ${mm} min · vrij geheugen ${Math.round(s.heap/1024)} kB<br>Adres: lichtkrant.local of ${esc(s.ip)}`;
+}
+function toonChips(s){
+  const c=$("chips");
+  if(!s){c.innerHTML='<span class="chip fout">Geen verbinding met de lichtkrant</span>';return}
+  const l=[];
+  if(s.modus==="ap")l.push(["warn","Wifi instellen"]);
+  else l.push([s.feed?"ok":"fout",s.feed?'<i class="punt"></i>Meldingen binnen':'<i class="punt"></i>Geen verbinding met feed']);
+  if(s.bron===1)l.push(["warn","Reservebron"]);
+  l.push(["",s.teller+(s.teller===1?" melding":" meldingen")+" vandaag"]);
+  if(s.nacht)l.push(["",ICO.maan+"Nacht: stil"]);
+  else if(!s.inst.gl)l.push(["",ICO.stil+"Geluid uit"]);
+  c.innerHTML=l.map(([k,t])=>`<span class="chip ${k}">${t}</span>`).join("");
+}
+
+let klokTik=0;
+// animatie van het voorbeeld (alleen als het bericht-tabblad zichtbaar is)
+function frame(t){
+  if($("t-bericht").classList.contains("aan")&&!document.hidden){
+    const tekst=intern(schoon($("tekst").value));tekenBericht(led,tekst,gekozen.kleur,t);led.toon();
+  }else if($("t-instellingen").classList.contains("aan")&&!document.hidden&&voertuigZichtbaar())tekenStrip(t);
+  if(klokBeweegt()&&(anim.s&&anim.s!=="geen"||Math.floor(Date.now()/6000)!==klokTik)){klokTik=Math.floor(Date.now()/6000);tekenKlok(t)}
+  setTimeout(()=>requestAnimationFrame(frame),40);
+}
+setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
+ververs().then(()=>requestAnimationFrame(frame));
+setInterval(()=>{if(!document.hidden)ververs()},5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});
+</script>
+</body>
+</html>

@@ -1,0 +1,4040 @@
+/*
+  P2000-lichtkrant - stap 3: DE ECHTE LICHTKRANT (128x64, 4 panelen in 2x2)
+  ------------------------------------------------------------
+  Haalt elke 30 seconden de P2000-feed op en toont meldingen voor
+  's-Hertogenbosch/Den Bosch/Rosmalen, en Lifeliner-inzetten in Brabant-Noord.
+  Geen melding? Dan een gedimde klok met datum en het aantal meldingen van vandaag.
+
+  Wat zit erin:
+  - Hoofdbron (RSS) en reservebron (p2000-online.net). Werkt de hoofdbron niet,
+    dan schakelt hij vanzelf over. Werkt geen van beide: "GEEN VERBINDING".
+  - Eén melding tegelijk. Volgorde: MMT voor een A0 > A0/reanimatie > MMT >
+    A1/P1 > A2/P2 > B1/P3 > B2 > rest. Een hogere melding gaat er meteen overheen.
+  - Weergaveduur: 60 seconden. Staat er iets in de wachtrij, dan 30 seconden;
+    een nieuwe melding na 30 seconden gaat meteen.
+  - Zoemer (piëzo 35 mm, Tinytronics 000887). Nachtmodus 23:00-07:00: GEEN geluid (scherm blijft even fel, 9 dec).
+  - Lichtsensor (LDR) past de helderheid aan het licht in de kamer aan.
+  - Draadloos updaten (OTA) met wachtwoord: in de Arduino IDE verschijnt "lichtkrant" als netwerkpoort,
+    of upload een .bin-bestand in de telefoon-app (Instellingen > Software bijwerken).
+  - Versie 5.0 (10 dec), alles aan/uit in de app: verjaardag met Happy Birthday, dagoverzicht om 22:00
+    (en in de app), jaarteller Lifeliner en A1 met record, weer onder de klok (Open-Meteo), rode nachtklok,
+    helderheid volgt de zon, slimme stilte (telefoon niet thuis / tv aan), pushberichten op de iPhone
+    (ntfy) bij A0 en Lifeliner, Siri-snelkoppeling (/api/snel), laatste melding herhalen, zelftest en
+    opstartanimatie, brandweer- en politievoertuig en Lifeliner-helikopter, vuurwerk op 1 januari 00:00.
+  - Versie 5.2 (13 dec): emoji in eigen berichten (32 pixel-emoji, Emoji.h), meer klokthema's en zelf
+    thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
+    die het echte weer volgt: regen, sneeuw, wolken, onweer met bliksem, mist, zon, sterren (WeerAnim.h).
+  - Bewaking: loopt de code vast of is de wifi/feed lang weg, dan start hij vanzelf opnieuw.
+  - Telefoon-app: open http://lichtkrant.local (of het IP-adres op het opstartscherm) op je telefoon
+    in hetzelfde wifi. Daar: eigen berichten met een deuntje op het scherm zetten, helderheid, geluid,
+    volume, geluid per soort melding, hoe lang een melding blijft staan, eigen melodieën, wifi.
+    Alles wordt meteen bewaard en gebruikt, zonder herstart.
+  - Wifi instellen zonder code: lukt verbinden niet (of is er nog geen wifi ingesteld), dan zet de
+    lichtkrant een eigen wifi aan ("Lichtkrant-xxxx"). Verbind je telefoon daarmee; de instelpagina
+    opent vanzelf (of ga naar 192.168.4.1). Het scherm laat zien wat je moet doen.
+  - Opstartscherm: "verbinden met ...", daarna het adres (lichtkrant.local en het IP-adres).
+
+  Bibliotheken: "ESP32 HUB75 LED MATRIX PANEL DMA Display" (mrcodetastic, 3.x)
+                en "Adafruit GFX Library". De rest zit in de ESP32-boardpakket.
+  Board:        "ESP32 Dev Module".
+
+  Bestanden in deze map: Meldingen.h (feed lezen en filteren), Scherm128.h (vier panelen = 128x64),
+  Geluid.h (melodieën op de zoemer), Emoji.h (pixel-emoji), WeerAnim.h (weer op de achtergrond), Pagina.h (de telefoon-app, ingepakt; gemaakt uit
+  telefoon-app/index.html met telefoon-app/maak_pagina.py, niet met de hand aanpassen).
+
+  Partition Scheme: "Minimal SPIFFS (1.9MB APP with OTA)" (anders past hij niet).
+
+  LET OP: deze code is NIET fysiek getest. De versie met de telefoon-app is ook nog niet met de
+  echte ESP32-compiler gecompileerd (alleen gecontroleerd met de echte bibliotheekbestanden en een
+  gewone computercompiler). Het filter (Meldingen.h) is wel getest op echte feedtekst.
+*/
+
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#include <ArduinoOTA.h>
+#include <Preferences.h>
+#include <Update.h>
+#include <HTTPUpdate.h>
+#include <esp_ota_ops.h>
+#include <DNSServer.h>
+#include <time.h>
+#include <esp_log.h>
+#include <esp_rom_sys.h>
+#include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+#include "Scherm128.h"
+#include "Meldingen.h"
+#include "Geluid.h"
+#include "Pagina.h"
+#include "Emoji.h"     // versie 5.2
+#include "WeerAnim.h"  // versie 5.2
+#include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
+#include "Proeftijd.h" // nieuwe versie pas goedkeuren als hij goed draait (versie 5.3)
+
+#define VERSIE "5.3 (13 dec)"
+
+// ---------- Automatisch bijwerken (versie 5.3) ----------
+// GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
+// tussen 03:00 en 04:00 (of als je in de app op "Nu op update controleren" drukt) of er een hoger bouwnummer is.
+const char *UPDATE_ADRES = "https://github.com/gmfhw9882z-code/Lichtkrant-/releases/latest/download/";
+
+// ---------- Wifi ----------
+// Hoeft niet meer: je kunt de wifi ook via de telefoon instellen (zie boven). Vul je het hier wel in,
+// dan gebruikt hij dit zolang er via de telefoon nog niets is ingesteld.
+const char *WIFI_NAAM       = "JOUW_WIFI_NAAM";
+const char *WIFI_WACHTWOORD = "JOUW_WIFI_WACHTWOORD";
+
+// Wachtwoord voor draadloos updaten (zelf iets verzinnen; de IDE vraagt erom bij uploaden).
+// Dit is het beginwachtwoord: daarna kun je het in de telefoon-app veranderen (Software bijwerken).
+const char *OTA_WACHTWOORD = "kies-een-wachtwoord";
+
+const char *TIJDZONE   = "CET-1CEST,M3.5.0,M10.5.0/3";
+const char *NTP_SERVER = "pool.ntp.org";
+
+// ---------- Feeds ----------
+const char *BRON_HOOFD   = "http://p2000.brandweer-berkel-enschot.nl/rss.asp";
+const char *BRON_RESERVE = "https://www.p2000-online.net/p2000.py?aantal=30";
+const uint32_t OPHAAL_MS = 30000;            // nooit vaker dan elke 30 seconden
+const uint32_t GEEN_VERBINDING_MS = 120000;  // 2 minuten niets = "GEEN VERBINDING"
+const uint32_t HOOFD_OPNIEUW_MS = 600000;    // op de reserve: elke 10 minuten de hoofdbron proberen
+
+// ---------- Weergaveduur (9 dec): standaard 60 s, 30 s als er iets wacht. Instelbaar via de telefoon.
+const uint8_t  MAX_LEEFTIJD_MIN = 5;  // oudere meldingen niet meer tonen (bij opstarten/overschakelen)
+
+// ---------- Paneel (zelfde als de tafeltest) ----------
+#define PANEEL_BREED 64
+#define PANEEL_HOOG  32
+#define PANEEL_KETEN  4
+#define KETTING_OMGEKEERD false
+#define ONDER_GEDRAAID    true
+#define R1_PIN 25
+#define G1_PIN 26
+#define B1_PIN 27
+#define R2_PIN 14
+#define G2_PIN 12
+#define B2_PIN 13
+#define A_PIN  23
+#define B_PIN  19
+#define C_PIN   5
+#define D_PIN  17
+#define E_PIN  -1
+#define LAT_PIN 4
+#define OE_PIN 15
+#define CLK_PIN 16
+
+// ---------- Zoemer en lichtsensor ----------
+#define ZOEMER_PIN 32   // piëzo: + naar GPIO 32, - naar GND
+#define LICHT_PIN  34   // TEMT6000-lichtsensor: VCC naar 3V3, GND naar GND, SIG/OUT naar GPIO 34
+#define LICHT_VOL  1500 // sensorwaarde (0-4095) waarbij het scherm op volle sterkte mag; de waarde
+                        // staat op de instellingenpagina, pas hem aan als het scherm te donker/fel is
+
+// Eén 5V 4A-adapter voor vier panelen (+ ESP32): helderheid nooit boven 96 van 255.
+#define MAX_HELDER 96
+
+// ---------- Instellingen (aan te passen via de telefoon, bewaard in het geheugen) ----------
+#define MAX_MELODIE 600   // tekens per melodie (RTTTL)
+struct Instellingen {
+  uint8_t helderMelding = 96;   // max 96: één 5V 4A-adapter voor vier panelen
+  uint8_t helderRust = 15;
+  uint8_t nachtBegin = 23;
+  uint8_t nachtEind = 7;
+  bool geluid = true;           // geluid bij meldingen (eigen berichten spelen altijd hun deuntje)
+  bool lichtsensor = true;
+  uint8_t volume = 8;           // 1-10
+  uint16_t duurLang = 60;       // seconden, niets in de wachtrij
+  uint16_t duurKort = 30;       // seconden, wel iets in de wachtrij
+  uint8_t klokThema = 0;        // 0 oranje, 1 wit, 2 blauw, 3 groen, 4 rood, 5 paars, 6 eigen kleur,
+                                // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4
+  uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
+  bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
+  char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
+  bool klokGroot = false;       // grote cijfers in rust
+  char klokEigen[8] = "#ffaa3c"; // eigen klokkleur (thema 6), "#rrggbb"
+  bool striping = false;        // striping van de dienst in de lege hoeken van een melding
+  bool ambuRijdt = true;        // ambulance rechtsonder bij ambulancemeldingen (staat stil, lijkt te rijden)
+  char geluidSoort[4][MAX_MELODIE + 1];  // 0 = A0/reanimatie, 1 = MMT, 2 = A1/P1, 3 = rest
+  // versie 5.0
+  bool vjAan = false;           // verjaardag
+  char vjDatum[6] = "";         // "DD-MM"
+  char vjNaam[24] = "JARIG";
+  bool pushAan = false;         // pushberichten via ntfy.sh
+  char pushTopic[48] = "";
+  bool pushA0 = true, pushMmt = true;
+  bool pushA1 = false;          // elke ambulance-A1 in je plaatsen (versie 5.1)
+  bool pushBrw = false;         // brandweer P1 in je plaatsen
+  bool pushGrip = true;         // GRIP-melding
+  bool pushStoring = true;      // meer dan 10 minuten geen feed of wifi
+  bool seizoen = true;          // seizoensklok: sneeuw in december, oranje op Koningsdag
+  bool weerAan = true;          // weer onder de klok
+  bool jaarAan = true;          // jaarteller en record onder de klok
+  bool nachtRood = false;       // 's nachts een gedimde rode klok (los van "stil 's nachts")
+  bool overzicht = true;        // dagoverzicht om 22:00 op het scherm
+  bool zonVolgen = true;        // helderheid volgt zonsopkomst en -ondergang
+  bool opstartAnim = true;      // ambulance rijdt het scherm op bij het aanzetten
+  bool zelftestAan = true;      // alle leds en kleuren testen bij het aanzetten
+  bool voertuigen = true;       // brandweer- en politievoertuig in de lege hoek
+  bool heli = true;             // Lifeliner-helikopter (vliegt over het scherm + in de hoek)
+  bool vuurwerk = true;         // vuurwerk op 1 januari om 00:00
+  bool stilAfwezig = false;     // geen geluid als je telefoon niet thuis is
+  char telIp[16] = "";
+  bool tvZachter = false;       // zachter als de tv aan staat
+  char tvIp[16] = "";
+  uint16_t tvPoort = 0;
+  uint8_t tvVolume = 3;
+  char otaPw[33] = "";          // wachtwoord voor updaten (Arduino IDE en app)
+  bool autoUpdate = true;       // elke nacht zelf bijwerken vanaf GitHub (versie 5.3)
+} inst;
+
+// Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
+const char *STANDAARD_GELUID[4] = {
+    "Piep:d=4,o=7,b=150:e,8p,e,8p,e",   // drie lange piepen
+    "Sirene:d=4,o=7,b=240:d,f#,d,f#",   // twee tonen
+    "Kort2:d=8,o=7,b=200:e,16p,e",      // twee korte piepen
+    "Kort1:d=16,o=7,b=125:e"};          // één korte piep
+
+// Eigen melodieën (8 plekken), favorieten (8) en ingeplande berichten (6). Staan alleen in het
+// geheugen dat blijft bewaard (Preferences); worden pas gelezen als ze nodig zijn (scheelt werkgeheugen).
+#define MAX_EIGEN 8
+#define MAX_FAV 8
+#define MAX_PLAN 6
+enum PlanModus : uint8_t { P_UIT = 0, P_EENMALIG = 1, P_ELKE_DAG = 2, P_ELK_JAAR = 3 };
+struct Plan { uint8_t modus; uint16_t jaar; uint8_t maand, dag, uur, minuut; };
+Plan plan[MAX_PLAN];
+int laatstePlanMinuut = -1;
+
+// Eigen bericht van de telefoon
+struct Bericht {
+  bool actief = false;
+  char tekst[104];
+  char kleur[12];       // "#rrggbb" of "regenboog"
+  bool regenboog = false;
+  uint16_t k565 = 0;
+  uint32_t start = 0;
+  uint32_t duurMs = 0;  // 0 = tot je op stoppen drukt
+} bericht;
+Speler speler;
+
+// Opmaak van een eigen bericht (hier bovenaan, zodat de Arduino IDE het type kent)
+struct Opmaak {
+  uint8_t sz = 2;
+  uint8_t n = 0;
+  char r[8][22];
+  bool schuif = false;
+};
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST };
+
+// Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
+struct Melding;
+void telMelding(const Melding &m);
+void zetPushInRij(const Melding &m);
+bool niemandThuis();
+float zonFactor();
+bool nachtRoodNu();
+void controleerTellingDag();
+int16_t tekstBreedte(const char *s, uint8_t sz);
+void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur);
+void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur);
+void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h);
+int seizoenNu();
+uint16_t regenboogKleur(int i, uint32_t nu);
+extern volatile bool tvAan;
+extern bool testBezig;
+int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *tags);
+bool haalWeer();
+void controleerAanwezig();
+void schoonTekst(char *doel, const String &bron, size_t n);
+// pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
+struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
+Push pushRij[4];
+int nPush = 0;
+
+Filter filter;
+// Geen gedeelde Preferences meer (13 dec, codecontrole): de feed-taak en loop() bewaarden soms tegelijk iets
+// en dan ging een van de twee mis. Elke functie die iets bewaart of leest, maakt nu zijn eigen exemplaar.
+
+const char *STANDAARD_PLAATSEN = "'s-Hertogenbosch\nDen Bosch\nRosmalen";
+const char *STANDAARD_REGIO =
+    "'s-Hertogenbosch, Den Bosch, Rosmalen, Empel, Vught, Cromvoirt, Helvoirt, Haaren, Heusden, Drunen, "
+    "Vlijmen, Nieuwkuijk, Sint-Michielsgestel, Berlicum, Middelrode, Oss, Berghem, Ravenstein, Uden, Volkel, "
+    "Veghel, Erp, Schijndel, Sint-Oedenrode, Heesch, Nistelrode, Heeswijk-Dinther, Boekel, Cuijk, Haps, Grave, "
+    "Boxmeer, Sint Anthonis, Mill";
+const char *STANDAARD_LL = "0923993, 1420059, 0120901";
+
+// ---------- Scherm ----------
+MatrixPanel_I2S_DMA *dma = nullptr;
+Scherm128 *scherm = nullptr;
+uint16_t KLEUR[5], WIT, GRIJS, ZWART, ROOD, KLOK, DATUM, GROEN, GEEL;
+uint16_t STRIP[3][3];  // striping per dienst: kleur auto, baan boven, baan onder
+
+// ---------- Gedeelde toestand (feed-taak en scherm) ----------
+SemaphoreHandle_t slot;
+#define MAX_WACHT 8
+Melding huidig;
+bool heeftHuidig = false;
+uint32_t huidigStart = 0;
+Melding wacht[MAX_WACHT];
+int nWacht = 0;
+uint32_t volgnr = 0;
+volatile bool schermOpnieuw = true;
+
+uint32_t gezien[64];        // sleutels van meldingen die al verwerkt zijn
+int gezienPos = 0;
+int tellerVandaag = 0;
+int tellerDag = -1;
+
+volatile int bron = 0;                 // 0 = hoofdbron, 1 = reservebron
+volatile uint32_t laatsteSucces = 0;
+volatile bool ooitSucces = false;
+uint32_t opReserveSinds = 0;
+int foutenHoofd = 0;
+
+// ---------- Laatste meldingen (voor de instellingenpagina) ----------
+#define MAX_LOG 50
+// Kleiner dan een hele Melding, zodat er 50 in passen zonder veel werkgeheugen
+struct LogRegel {
+  uint32_t wanneer;  // tijdstempel (0 = tijd nog onbekend)
+  uint8_t dienst;
+  char prio[4];
+  char tijd[6];
+  char plaats[32];
+  char eenheden[48];
+  char omschrijving[80];
+};
+LogRegel logboek[MAX_LOG];
+int logN = 0, logPos = 0;
+
+// ---------- Bewaking (watchdog) ----------
+volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
+const uint32_t FEED_VAST_MS = 5UL * 60 * 1000;   // 5 minuten geen ronde = vastgelopen
+const uint32_t WIFI_WEG_MS = 10UL * 60 * 1000;   // 10 minuten geen wifi = opnieuw starten
+uint32_t wifiWegSinds = 0;
+volatile bool otaBezig = false;
+// automatisch bijwerken (versie 5.3)
+char updInfo[72] = "nog niet gekeken";
+volatile bool updVraag = false;   // knop in de app
+volatile bool updBezig = false;
+int updDag = -1;                  // dag van het jaar waarop 's nachts al gekeken is
+
+// ---------- Wifi en instelmodus ----------
+// WP_ i.p.v. W_: W_OK bestaat al in <unistd.h> (esp32-core 4.0)
+enum WifiPoging { WP_GEEN, WP_BEZIG, WP_OK, WP_MISLUKT };
+WifiPoging wifiPoging = WP_GEEN;
+bool pogingStil = false;         // opnieuw proberen op de achtergrond (niets op het scherm)
+String wifiSsid, wifiPw;         // het netwerk dat werkt (bewaard)
+String nieuwSsid, nieuwPw;       // het netwerk dat we nu proberen
+uint32_t pogingStart = 0;
+bool apModus = false;            // eigen wifi "Lichtkrant-xxxx" staat aan
+uint32_t apUitOm = 0;            // eigen wifi uitzetten op dit moment (0 = niet)
+uint32_t apVolgendePoging = 0;
+bool netwerkGestart = false;     // OTA en lichtkrant.local gestart
+char apNaam[20];
+DNSServer dns;
+const IPAddress AP_IP(192, 168, 4, 1);
+
+// Tijdelijk scherm (verbonden / mislukt), gaat voor alles
+enum Info { I_GEEN, I_VERBONDEN, I_MISLUKT };
+// Typen die in functiekoppen voorkomen staan hier, boven de eerste functie: de Arduino IDE zet de
+// automatische prototypes voor de eerste functie, en daar moeten deze typen al bekend zijn.
+struct TijdNu { bool ok; int jaar, maand, dag, uur, min, sec, wdag, ydag; };
+struct DagTelling { long datum; uint16_t tot, dienst[5], a0, a1; };
+struct JaarTelling { int jaar; uint16_t mmt, a1; uint16_t recA1, recMmt; long recA1Dag, recMmtDag; };
+struct Vonk { float x, y, vx, vy; uint8_t kleur; int16_t leven; };
+struct Vak { int16_t x, y, w, h; };
+struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; };  // klokthema (versie 5.2)
+Info info = I_GEEN;
+uint32_t infoTot = 0;
+
+// ===================================================================== tijd
+
+bool tijdGeldig() { return time(nullptr) > 1700000000; }
+
+bool isNacht() {
+  if (!tijdGeldig()) return false;
+  time_t nu = time(nullptr);
+  struct tm t;
+  localtime_r(&nu, &t);
+  int u = t.tm_hour;
+  if (inst.nachtBegin == inst.nachtEind) return false;
+  if (inst.nachtBegin > inst.nachtEind) return u >= inst.nachtBegin || u < inst.nachtEind;
+  return u >= inst.nachtBegin && u < inst.nachtEind;
+}
+
+// Hoeveel minuten geleden was "hh:mm"? (-1 = onbekend)
+int minutenGeleden(const char *hhmm) {
+  if (!tijdGeldig() || strlen(hhmm) < 5) return -1;
+  time_t nu = time(nullptr);
+  struct tm t;
+  localtime_r(&nu, &t);
+  int m = atoi(hhmm) * 60 + atoi(hhmm + 3);
+  int n = t.tm_hour * 60 + t.tm_min;
+  int d = n - m;
+  if (d < -720) d += 1440;  // over middernacht
+  return d;
+}
+
+// ===================================================================== instellingen
+
+void laadInstellingen() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("lichtkrant", true);
+  inst.helderMelding = prefs.getUChar("hm", 96);
+  inst.helderRust = prefs.getUChar("hr", 15);
+  inst.nachtBegin = prefs.getUChar("nb", 23);
+  inst.nachtEind = prefs.getUChar("ne", 7);
+  inst.geluid = prefs.getBool("gl", true);
+  inst.lichtsensor = prefs.getBool("ls", true);
+  inst.volume = prefs.getUChar("vo", 8);
+  inst.duurLang = prefs.getUShort("dl", 60);
+  inst.duurKort = prefs.getUShort("dk", 30);
+  inst.klokThema = prefs.getUChar("kt", 0);
+  if (inst.klokThema > 15) inst.klokThema = 0;
+  inst.klokStijl = prefs.getUChar("ks", 0);
+  inst.weerAnim = prefs.getBool("wn", true);
+  inst.autoUpdate = prefs.getBool("au", true);
+  for (int i = 0; i < 4; i++) {
+    char k[3] = {'e', (char)('0' + i), 0};
+    kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
+  }
+  inst.klokGroot = prefs.getBool("kg", false);
+  inst.striping = prefs.getBool("st", false);
+  inst.ambuRijdt = prefs.getBool("am", true);
+  kopie(inst.klokEigen, prefs.getString("kk", "#ffaa3c").c_str(), sizeof(inst.klokEigen));
+  inst.vjAan = prefs.getBool("va", false);
+  kopie(inst.vjDatum, prefs.getString("vj", "").c_str(), sizeof(inst.vjDatum));
+  kopie(inst.vjNaam, prefs.getString("vn", "JARIG").c_str(), sizeof(inst.vjNaam));
+  inst.pushAan = prefs.getBool("pa", false);
+  kopie(inst.pushTopic, prefs.getString("pt", "").c_str(), sizeof(inst.pushTopic));
+  inst.pushA0 = prefs.getBool("p0", true);
+  inst.pushMmt = prefs.getBool("p1", true);
+  inst.pushA1 = prefs.getBool("p2", false);
+  inst.pushBrw = prefs.getBool("p3", false);
+  inst.pushGrip = prefs.getBool("p4", true);
+  inst.pushStoring = prefs.getBool("p5", true);
+  inst.seizoen = prefs.getBool("sz", true);
+  inst.weerAan = prefs.getBool("wa", true);
+  inst.jaarAan = prefs.getBool("ja", true);
+  inst.nachtRood = prefs.getBool("nr", false);
+  inst.overzicht = prefs.getBool("ov", true);
+  inst.zonVolgen = prefs.getBool("zv", true);
+  inst.opstartAnim = prefs.getBool("oa", true);
+  inst.zelftestAan = prefs.getBool("zt", true);
+  inst.voertuigen = prefs.getBool("vt", true);
+  inst.heli = prefs.getBool("hk", true);
+  inst.vuurwerk = prefs.getBool("vw", true);
+  inst.stilAfwezig = prefs.getBool("sa", false);
+  kopie(inst.telIp, prefs.getString("ti", "").c_str(), sizeof(inst.telIp));
+  inst.tvZachter = prefs.getBool("tz", false);
+  kopie(inst.tvIp, prefs.getString("tv", "").c_str(), sizeof(inst.tvIp));
+  inst.tvPoort = prefs.getUShort("tp", 0);
+  inst.tvVolume = prefs.getUChar("tw", 3);
+  kopie(inst.otaPw, prefs.getString("op", OTA_WACHTWOORD).c_str(), sizeof(inst.otaPw));
+  char sleutel[6];
+  for (int i = 0; i < 4; i++) {
+    snprintf(sleutel, sizeof(sleutel), "s%d", i);
+    String g = prefs.getString(sleutel, STANDAARD_GELUID[i]);
+    kopie(inst.geluidSoort[i], g.c_str(), sizeof(inst.geluidSoort[i]));
+  }
+  String s = prefs.getString("pl", STANDAARD_PLAATSEN);
+  kopie(filter.plaatsen, s.c_str(), sizeof(filter.plaatsen));
+  s = prefs.getString("rg", STANDAARD_REGIO);
+  kopie(filter.regio, s.c_str(), sizeof(filter.regio));
+  s = prefs.getString("ll", STANDAARD_LL);
+  kopie(filter.llcaps, s.c_str(), sizeof(filter.llcaps));
+  tellerDag = prefs.getInt("td", -1);
+  tellerVandaag = prefs.getInt("tl", 0);  // was "tv", maar onder die naam staat ook het tv-adres (13 dec)
+  prefs.end();
+  if (inst.helderMelding > MAX_HELDER) inst.helderMelding = MAX_HELDER;
+  if (inst.volume < 1 || inst.volume > 10) inst.volume = 8;
+  if (inst.duurLang < 10 || inst.duurLang > 300) inst.duurLang = 60;
+  if (inst.duurKort < 5 || inst.duurKort > inst.duurLang) inst.duurKort = inst.duurLang < 30 ? inst.duurLang : 30;
+
+  prefs.begin("wifi", true);
+  wifiSsid = prefs.getString("s", "");
+  wifiPw = prefs.getString("p", "");
+  prefs.end();
+  if (!wifiSsid.length() && strcmp(WIFI_NAAM, "JOUW_WIFI_NAAM") != 0) {  // nog niets via de telefoon: neem die uit de code
+    wifiSsid = WIFI_NAAM;
+    wifiPw = WIFI_WACHTWOORD;
+  }
+}
+
+void bewaarWifi() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("wifi", false);
+  prefs.putString("s", wifiSsid);
+  prefs.putString("p", wifiPw);
+  prefs.end();
+}
+
+void bewaarInstellingen() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("lichtkrant", false);
+  prefs.putUChar("hm", inst.helderMelding);
+  prefs.putUChar("hr", inst.helderRust);
+  prefs.putUChar("nb", inst.nachtBegin);
+  prefs.putUChar("ne", inst.nachtEind);
+  prefs.putBool("gl", inst.geluid);
+  prefs.putBool("ls", inst.lichtsensor);
+  prefs.putUChar("vo", inst.volume);
+  prefs.putUShort("dl", inst.duurLang);
+  prefs.putUShort("dk", inst.duurKort);
+  prefs.putUChar("kt", inst.klokThema);
+  prefs.putUChar("ks", inst.klokStijl);
+  prefs.putBool("wn", inst.weerAnim);
+  prefs.putBool("au", inst.autoUpdate);
+  for (int i = 0; i < 4; i++) {
+    char k[3] = {'e', (char)('0' + i), 0};
+    prefs.putString(k, inst.eigenThema[i]);
+  }
+  prefs.putBool("kg", inst.klokGroot);
+  prefs.putBool("st", inst.striping);
+  prefs.putBool("am", inst.ambuRijdt);
+  prefs.putString("kk", inst.klokEigen);
+  prefs.putBool("va", inst.vjAan);
+  prefs.putString("vj", inst.vjDatum);
+  prefs.putString("vn", inst.vjNaam);
+  prefs.putBool("pa", inst.pushAan);
+  prefs.putString("pt", inst.pushTopic);
+  prefs.putBool("p0", inst.pushA0);
+  prefs.putBool("p1", inst.pushMmt);
+  prefs.putBool("p2", inst.pushA1);
+  prefs.putBool("p3", inst.pushBrw);
+  prefs.putBool("p4", inst.pushGrip);
+  prefs.putBool("p5", inst.pushStoring);
+  prefs.putBool("sz", inst.seizoen);
+  prefs.putBool("wa", inst.weerAan);
+  prefs.putBool("ja", inst.jaarAan);
+  prefs.putBool("nr", inst.nachtRood);
+  prefs.putBool("ov", inst.overzicht);
+  prefs.putBool("zv", inst.zonVolgen);
+  prefs.putBool("oa", inst.opstartAnim);
+  prefs.putBool("zt", inst.zelftestAan);
+  prefs.putBool("vt", inst.voertuigen);
+  prefs.putBool("hk", inst.heli);
+  prefs.putBool("vw", inst.vuurwerk);
+  prefs.putBool("sa", inst.stilAfwezig);
+  prefs.putString("ti", inst.telIp);
+  prefs.putBool("tz", inst.tvZachter);
+  prefs.putString("tv", inst.tvIp);
+  prefs.putUShort("tp", inst.tvPoort);
+  prefs.putUChar("tw", inst.tvVolume);
+  prefs.putString("op", inst.otaPw);
+  char sleutel[4];
+  for (int i = 0; i < 4; i++) {
+    snprintf(sleutel, sizeof(sleutel), "s%d", i);
+    prefs.putString(sleutel, inst.geluidSoort[i]);
+  }
+  prefs.putString("pl", filter.plaatsen);
+  prefs.putString("rg", filter.regio);
+  prefs.putString("ll", filter.llcaps);
+  prefs.end();
+}
+
+void bewaarTeller() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("lichtkrant", false);
+  prefs.putInt("td", tellerDag);
+  prefs.putInt("tl", tellerVandaag);  // eigen naam: "tv" is het tv-adres
+  prefs.end();
+}
+
+// Teller terug naar 0 als het een nieuwe dag is.
+void controleerTellerDag() {
+  if (!tijdGeldig()) return;
+  time_t nu = time(nullptr);
+  struct tm t;
+  localtime_r(&nu, &t);
+  if (t.tm_yday != tellerDag) {
+    tellerDag = t.tm_yday;
+    tellerVandaag = 0;
+    bewaarTeller();
+    schermOpnieuw = true;
+  }
+}
+
+// ===================================================================== wachtrij en voorrang
+
+void start(const Melding &m) {
+  huidig = m;
+  heeftHuidig = true;
+  huidigStart = millis();
+  schermOpnieuw = true;
+}
+
+void inWachtrij(const Melding &m) {
+  if (nWacht < MAX_WACHT) { wacht[nWacht++] = m; return; }
+  // vol: de minst belangrijke (en daarbij de oudste) eruit, als de nieuwe belangrijker is
+  int slechtste = 0;
+  for (int i = 1; i < nWacht; i++)
+    if (wacht[i].rang > wacht[slechtste].rang ||
+        (wacht[i].rang == wacht[slechtste].rang && wacht[i].volgnr < wacht[slechtste].volgnr)) slechtste = i;
+  if (m.rang <= wacht[slechtste].rang) wacht[slechtste] = m;
+}
+
+// Volgende uit de wachtrij: belangrijkste eerst, daarbinnen de oudste.
+void volgende() {
+  heeftHuidig = false;
+  schermOpnieuw = true;
+  if (!nWacht) return;
+  int beste = 0;
+  for (int i = 1; i < nWacht; i++)
+    if (wacht[i].rang < wacht[beste].rang ||
+        (wacht[i].rang == wacht[beste].rang && wacht[i].volgnr < wacht[beste].volgnr)) beste = i;
+  Melding m = wacht[beste];
+  wacht[beste] = wacht[--nWacht];
+  start(m);
+}
+
+// Welk geluid hoort bij deze melding? 0 = A0/reanimatie, 1 = MMT, 2 = GRIP en A1/P1, 3 = rest
+int soortVan(uint8_t rang) {
+  if (rang == 0) return 0;
+  if (rang == 1) return 1;
+  if (rang <= 3) return 2;
+  return 3;
+}
+
+// De zoemer wordt alleen vanuit loop() bediend (13 dec, codecontrole). piep() komt ook uit de feed-taak; als die
+// en loop() tegelijk aan de zoemer zaten, kon een deuntje verminkt raken. Daarom zet piep() alleen een verzoek
+// klaar en speelt loop() het af (speelPiep).
+volatile int8_t piepSoort = -1;
+volatile uint8_t piepVolume = 0;
+void piep(const Melding &m) {
+  if (!inst.geluid || isNacht()) return;  // 's nachts nooit geluid (ook niet bij A0/MMT)
+  if (niemandThuis()) return;             // slimme stilte: je telefoon is al 20 minuten niet thuis
+  piepVolume = tvAan && inst.tvZachter && inst.tvVolume < inst.volume ? inst.tvVolume : inst.volume;
+  piepSoort = soortVan(m.rang);
+}
+void speelPiep() {
+  int8_t s = piepSoort;
+  if (s < 0) return;
+  piepSoort = -1;
+  speler.volume(piepVolume);
+  speler.speel(inst.geluidSoort[s]);
+}
+
+// ---------- zelfde incident samenvoegen (versie 5.1)
+// P2000 stuurt bij één incident vaak meerdere berichten: eerst één eenheid, later een tweede, of de prio gaat
+// omhoog (A2 -> A1, brand -> GRIP). Zelfde incident = zelfde dienst en
+//  - ambulance: zelfde ritnummer ("Rit: 146908"); zonder ritnummer: zelfde plaats + prio + omschrijving binnen 5 min;
+//  - brandweer/politie/MMT: zelfde plaats en (zelfde omschrijving of zelfde laatste woord = straat), binnen 60 min.
+#define RECENT_N 8
+Melding recent[RECENT_N];  // net getoonde incidenten (ook als ze niet meer op het scherm staan)
+uint8_t recentPos = 0, recentN = 0;
+
+static const char *laatsteWoord(const char *s) {
+  const char *e = s + strlen(s);
+  while (e > s && e[-1] == ' ') e--;
+  const char *b = e;
+  while (b > s && b[-1] != ' ') b--;
+  return b;
+}
+bool zelfdeIncident(const Melding &a, const Melding &b) {
+  if (a.dienst != b.dienst || a.vws != b.vws) return false;
+  if (b.binnen - a.binnen > 60UL * 60 * 1000) return false;
+  if (a.rit || b.rit) return a.rit == b.rit;
+  if (strcmp(a.plaats, b.plaats)) return false;
+  if (a.dienst == D_AMBU)  // zonder ritnummer alleen kort na elkaar (anders zijn het twee ritten)
+    return b.binnen - a.binnen < 5UL * 60 * 1000 && !strcmp(a.prio, b.prio) && !strcmp(a.omschrijving, b.omschrijving);
+  if (!strcmp(a.omschrijving, b.omschrijving)) return true;
+  const char *wa = laatsteWoord(a.omschrijving), *wb = laatsteWoord(b.omschrijving);
+  return strlen(wa) >= 5 && !strcmp(wa, wb);
+}
+// Voeg de eenheden van n toe aan o (alleen die er nog niet in staan). true als er iets bij kwam.
+bool voegEenhedenToe(Melding &o, const Melding &n) {
+  bool bij = false;
+  char w[24];
+  const char *p = n.eenheden;
+  while (*p) {
+    while (*p == ' ') p++;
+    if (!*p) break;
+    // eenheden staan met twee spaties ertussen ("21-116  21-113", "TS 21-2432  21-2051")
+    const char *e = strstr(p, "  ");
+    size_t l = e ? (size_t)(e - p) : strlen(p);
+    if (l < sizeof(w)) {
+      memcpy(w, p, l); w[l] = 0;
+      if (!strstr(o.eenheden, w) && strlen(o.eenheden) + l + 3 < sizeof(o.eenheden)) {
+        if (o.eenheden[0]) strcat(o.eenheden, "  ");
+        strcat(o.eenheden, w);
+        bij = true;
+      }
+    }
+    p += l;
+  }
+  return bij;
+}
+// n hoort bij incident o: neem de nieuwe gegevens over. true als het een echte UPDATE is (hogere prio of opgeschaald).
+bool werkBij(Melding &o, const Melding &n) {
+  bool hoger = n.rang < o.rang || n.grip > o.grip;
+  bool andersBrw = o.dienst != D_AMBU && strcmp(o.omschrijving, n.omschrijving);  // bv. middelbrand -> grote brand
+  voegEenhedenToe(o, n);
+  if (hoger || andersBrw) {
+    kopie(o.prio, n.prio, sizeof(o.prio));
+    kopie(o.omschrijving, n.omschrijving, sizeof(o.omschrijving));
+    kopie(o.tijd, n.tijd, sizeof(o.tijd));
+    o.crit = o.crit || n.crit;
+    if (n.grip > o.grip) o.grip = n.grip;
+    if (n.rang < o.rang) o.rang = n.rang;
+    o.update = true;
+    return true;
+  }
+  return false;
+}
+void onthoudRecent(const Melding &m) {
+  for (int i = 0; i < recentN; i++)
+    if (zelfdeIncident(recent[i], m)) { recent[i] = m; return; }
+  recent[recentPos] = m;
+  recentPos = (recentPos + 1) % RECENT_N;
+  if (recentN < RECENT_N) recentN++;
+}
+void logUpdate(const Melding &m);
+void zetPushInRij(const Melding &m);
+void piep(const Melding &m);
+// true = m is verwerkt als deel van een bestaand incident (niet opnieuw tellen)
+bool voegSamen(const Melding &m) {
+  // 1. staat nu op het scherm
+  if (heeftHuidig && zelfdeIncident(huidig, m)) {
+    bool upd = werkBij(huidig, m);
+    onthoudRecent(huidig);
+    if (upd) { huidigStart = millis(); logUpdate(huidig); piep(huidig); if (!testBezig) zetPushInRij(huidig); }
+    schermOpnieuw = true;
+    return true;
+  }
+  // 2. staat in de wachtrij
+  for (int i = 0; i < nWacht; i++)
+    if (zelfdeIncident(wacht[i], m)) {
+      bool upd = werkBij(wacht[i], m);
+      onthoudRecent(wacht[i]);
+      if (upd) {
+        logUpdate(wacht[i]); piep(wacht[i]); if (!testBezig) zetPushInRij(wacht[i]);
+        if (heeftHuidig && gaatVoor(wacht[i].rang, huidig.rang)) {  // nu belangrijker dan wat er staat
+          Melding w = wacht[i];
+          wacht[i] = huidig;
+          start(w);
+        }
+      }
+      return true;
+    }
+  // 3. was er net (binnen 60 min): alleen terug op het scherm als het een UPDATE is
+  for (int i = 0; i < recentN; i++)
+    if (zelfdeIncident(recent[i], m)) {
+      Melding o = recent[i];
+      bool upd = werkBij(o, m);
+      recent[i] = o;
+      if (!upd) return true;  // alleen een extra eenheid of herhaling: niet opnieuw tonen
+      o.volgnr = volgnr++;
+      o.binnen = m.binnen;
+      logUpdate(o); piep(o); if (!testBezig) zetPushInRij(o);
+      if (!heeftHuidig) start(o);
+      else if (gaatVoor(o.rang, huidig.rang)) { inWachtrij(huidig); start(o); }
+      else inWachtrij(o);
+      return true;
+    }
+  return false;
+}
+
+void bewaarLogboek();
+void schrijfLog(const Melding &m) {
+  LogRegel &lr = logboek[logPos];
+  lr.wanneer = tijdGeldig() ? (uint32_t)time(nullptr) : 0;
+  lr.dienst = m.dienst;
+  kopie(lr.prio, m.prio, sizeof(lr.prio));
+  kopie(lr.tijd, m.tijd, sizeof(lr.tijd));
+  kopie(lr.plaats, m.plaats, sizeof(lr.plaats));
+  kopie(lr.eenheden, m.eenheden, sizeof(lr.eenheden));
+  if (m.update) {
+    char u[sizeof(lr.omschrijving)];
+    snprintf(u, sizeof(u), "UPDATE %s", m.omschrijving);
+    kopie(lr.omschrijving, u, sizeof(lr.omschrijving));
+  } else kopie(lr.omschrijving, m.omschrijving, sizeof(lr.omschrijving));
+  logPos = (logPos + 1) % MAX_LOG;
+  if (logN < MAX_LOG) logN++;
+  if (!testBezig) bewaarLogboek();
+}
+void logUpdate(const Melding &m) { schrijfLog(m); }
+
+// Een nieuwe melding uit de feed (binnen het slot aanroepen).
+extern Melding laatsteMelding;
+extern bool heeftLaatste;
+void nieuweMelding(Melding m) {
+  m.binnen = millis();
+  if (voegSamen(m)) return;  // (testmeldingen hebben een eigen ritnummer en worden dus nooit samengevoegd)  // hoort bij een incident dat al op het scherm/in de wachtrij staat of net geweest is
+
+  m.volgnr = volgnr++;
+  schrijfLog(m);
+  if (!testBezig && !m.vws) {  // een testmelding of VWS-rit telt nergens mee en geeft geen pushbericht
+    controleerTellerDag();
+    tellerVandaag++;
+    bewaarTeller();
+    telMelding(m);
+    zetPushInRij(m);
+    laatsteMelding = m;
+    heeftLaatste = true;
+  }
+  if (!testBezig) onthoudRecent(m);
+  piep(m);
+  Serial.printf("Melding: %s %s %s | %s | %s\n", DIENST_KORT[m.dienst], m.prio, m.plaats, m.eenheden, m.omschrijving);
+
+  if (!heeftHuidig) { start(m); return; }
+  if (gaatVoor(m.rang, huidig.rang)) {
+    inWachtrij(huidig);  // de verdrongen melding komt terug in de wachtrij
+    start(m);
+    return;
+  }
+  inWachtrij(m);
+  // staat de huidige al 30 seconden (instelbaar) of langer? Dan meteen door (9 dec)
+  if (millis() - huidigStart >= inst.duurKort * 1000UL) volgende();
+}
+
+void controleerDuur() {
+  if (!heeftHuidig) return;
+  uint32_t staat = millis() - huidigStart;
+  if (staat >= inst.duurLang * 1000UL || (nWacht > 0 && staat >= inst.duurKort * 1000UL)) volgende();
+}
+
+bool alGezien(uint32_t s) {
+  for (int i = 0; i < 64; i++) if (gezien[i] == s) return true;
+  gezien[gezienPos] = s;
+  gezienPos = (gezienPos + 1) % 64;
+  return false;
+}
+
+// ===================================================================== feed ophalen (eigen taak)
+
+static Verzamelaar verz;
+static Filter filterKopie;  // kopie, zodat de instellingenpagina het filter tijdens het lezen kan wijzigen
+static char regel[2048];
+
+// Eén regel van de feed verwerken. true = dit was het einde van de feed.
+static bool verwerkRegel(int welke) {
+  bool einde = strstr(regel, "</rss>") || strstr(regel, "</channel>") || strstr(regel, "</html>") || strstr(regel, "</body>");
+  if (welke == 0) rssRegel(verz, regel);
+  else reserveRegel(verz, regel);
+  vTaskDelay(1);  // na elke regel even ruimte voor de rest van CPU 0 (anders slaat de waakhond aan, 13 dec)
+  return einde;
+}
+
+bool haalOp(int welke) {
+  WiFiClient gewoon;
+  WiFiClientSecure veilig;
+  HTTPClient http;  // na de clients: wordt dan als eerste opgeruimd
+  http.useHTTP10(true);  // geen "chunked" antwoord: makkelijker regel voor regel lezen
+  http.setTimeout(10000);
+  http.setUserAgent("Lichtkrant/1.0");
+  bool ok;
+  if (welke == 0) ok = http.begin(gewoon, BRON_HOOFD);
+  else {
+    veilig.setInsecure();  // certificaat niet controleren: het zijn openbare meldingen
+    ok = http.begin(veilig, BRON_RESERVE);
+  }
+  if (!ok) return false;
+  int code = http.GET();
+  if (code != 200) {
+    Serial.printf("Bron %d: HTTP %d\n", welke, code);
+    http.end();
+    return false;
+  }
+  auto *st = http.getStreamPtr();
+  xSemaphoreTake(slot, portMAX_DELAY);
+  filterKopie = filter;
+  xSemaphoreGive(slot);
+  verz.begin(&filterKopie);
+  // Eigen regellezer (13 dec, codecontrole). readBytesUntil bleef tot 10 s rondjes draaien als de laatste
+  // regel geen regeleinde had (ophalen duurde zo 12 s, terwijl CPU 0 vol bezig was). Nu lezen we alleen wat
+  // er al binnen is en zijn we klaar bij het einde van de feed, bij de opgegeven lengte, als de server de
+  // verbinding sluit of na 2 s zonder nieuwe tekst.
+  static uint8_t blok[512];
+  int32_t lengte = http.getSize();  // -1 = onbekend
+  int32_t binnen = 0;               // precies het aantal gelezen bytes
+  size_t rl = 0;                    // tekens in regel[]
+  bool klaar = false;               // einde van de feed gezien
+  uint32_t t0 = millis(), laatsteData = millis();
+  while (!klaar && millis() - t0 < 20000) {
+    int a = st->available();
+    if (a <= 0) {
+      if (!http.connected() || millis() - laatsteData > 2000) break;
+      vTaskDelay(pdMS_TO_TICKS(5));
+      continue;
+    }
+    int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
+    if (k <= 0) {
+      vTaskDelay(pdMS_TO_TICKS(5));
+      continue;
+    }
+    laatsteData = millis();
+    binnen += k;
+    for (int i = 0; i < k && !klaar; i++) {
+      char c = (char)blok[i];
+      if (c != '\n' && rl < sizeof(regel) - 1) {
+        regel[rl++] = c;
+        continue;
+      }
+      regel[rl] = 0;
+      klaar = verwerkRegel(welke);
+      rl = 0;
+      if (c != '\n') regel[rl++] = c;  // te lange regel: dit teken hoort bij het volgende stuk
+    }
+    if (lengte > 0 && binnen >= lengte) break;  // alles binnen
+  }
+  if (!klaar && rl) {  // laatste regel zonder regeleinde
+    regel[rl] = 0;
+    verwerkRegel(welke);
+  }
+  Serial.printf("Bron %d: ophalen duurde %lu ms\n", welke, (unsigned long)(millis() - t0));
+  verz.klaar();
+  http.end();
+  Serial.printf("Bron %d: %d meldingen gelezen, %d voor ons\n", welke, verz.gelezen, verz.n);
+  return verz.gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
+}
+
+// Storingsbericht (versie 5.1): meer dan 10 minuten geen feed of geen wifi -> pushbericht. Zonder wifi kan dat
+// pas als de wifi terug is; dan komt er één bericht met hoe lang het weg was.
+const uint32_t STORING_MS = 10UL * 60 * 1000;
+uint32_t storingBegin = 0;
+bool storingGemeld = false;
+void controleerStoring(bool ok) {
+  bool wifi = WiFi.status() == WL_CONNECTED;
+  if (ok) {
+    if (storingBegin && millis() - storingBegin >= STORING_MS && inst.pushStoring && inst.pushAan && inst.pushTopic[0]) {
+      char t[120];
+      snprintf(t, sizeof(t), "De lichtkrant had %lu minuten geen %s. Nu werkt alles weer.",
+               (unsigned long)((millis() - storingBegin) / 60000), storingGemeld ? "feed" : "verbinding (wifi of feed)");
+      stuurPush("Lichtkrant weer verbonden", t, 3, "white_check_mark");
+    }
+    storingBegin = 0;
+    storingGemeld = false;
+    return;
+  }
+  if (!storingBegin) storingBegin = millis() ? millis() : 1;
+  // wifi werkt maar de feed niet: dan kan het bericht nu al
+  if (wifi && !storingGemeld && millis() - storingBegin >= STORING_MS && inst.pushStoring && inst.pushAan && inst.pushTopic[0]) {
+    if (stuurPush("Lichtkrant: storing", "Al 10 minuten geen P2000-meldingen binnen (de feed reageert niet). Wifi werkt wel.", 3,
+                  "warning") > 0) storingGemeld = true;
+  }
+}
+
+void feedTaak(void *) {
+  for (;;) {
+    uint32_t begin = millis();
+    feedHartslag = begin;
+    if (WiFi.status() == WL_CONNECTED && !otaBezig) {
+      int nu = bron;
+      // op de reserve: af en toe de hoofdbron weer proberen
+      if (nu == 1 && millis() - opReserveSinds >= HOOFD_OPNIEUW_MS) {
+        nu = 0;
+        opReserveSinds = millis();
+      }
+      bool ok = haalOp(nu);
+      if (!ok && nu == 0) {
+        foutenHoofd++;
+        if (foutenHoofd >= 2 || bron == 1) {  // twee keer mis: over op de reserve
+          if (bron == 0) Serial.println("Hoofdbron werkt niet: over op de reservebron.");
+          bron = 1;
+          opReserveSinds = millis();
+          ok = haalOp(1);
+          nu = 1;
+        }
+      }
+      if (ok) {
+        if (nu == 0) {
+          foutenHoofd = 0;
+          if (bron == 1) Serial.println("Hoofdbron werkt weer.");
+          bron = 0;
+        }
+        laatsteSucces = millis();
+        ooitSucces = true;
+        xSemaphoreTake(slot, portMAX_DELAY);
+        // oudste eerst verwerken (de feed staat nieuwste bovenaan)
+        for (int i = verz.n - 1; i >= 0; i--) {
+          Melding &m = verz.gevonden[i];
+          if (alGezien(m.sleutel)) continue;
+          int oud = minutenGeleden(m.tijd);
+          if (oud < 0 || oud > MAX_LEEFTIJD_MIN) continue;  // te oud of tijd onbekend
+          nieuweMelding(m);
+        }
+        xSemaphoreGive(slot);
+      }
+      // pushberichten versturen (buiten het slot: dat duurt even)
+      xSemaphoreTake(slot, portMAX_DELAY);
+      int np = nPush;
+      Push p[4];
+      memcpy(p, pushRij, sizeof(Push) * np);
+      nPush = 0;
+      xSemaphoreGive(slot);
+      for (int i = 0; i < np; i++) stuurPush(p[i].titel, p[i].tekst, p[i].prio, p[i].tags);
+      controleerStoring(ok);
+      autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
+      // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
+      static uint32_t weerVolgende = 0;
+      if ((inst.weerAan || inst.weerAnim) && (int32_t)(millis() - weerVolgende) >= 0) {  // ook voor de achtergrond (5.2)
+        bool wOk = haalWeer();
+        Serial.printf("Weer: %s\n", wOk ? "ok" : "mislukt");
+        weerVolgende = millis() + (wOk ? 15UL * 60 * 1000 : 2UL * 60 * 1000);
+        schermOpnieuw = true;
+      }
+      // telefoon thuis? tv aan? elke minuut
+      static uint32_t aanwezigVolgende = 0;
+      if ((int32_t)(millis() - aanwezigVolgende) >= 0) {
+        aanwezigVolgende = millis() + 60000;
+        controleerAanwezig();
+      }
+    }
+    else controleerStoring(false);  // geen wifi
+    uint32_t bezig = millis() - begin;
+    vTaskDelay(pdMS_TO_TICKS(bezig < OPHAAL_MS ? OPHAAL_MS - bezig : 1000));
+  }
+}
+
+bool geenVerbinding() {
+  if (WiFi.status() != WL_CONNECTED) return millis() > GEEN_VERBINDING_MS;
+  if (!ooitSucces) return millis() > GEEN_VERBINDING_MS;
+  return millis() - laatsteSucces > GEEN_VERBINDING_MS;
+}
+
+// ===================================================================== tekenen
+
+// Klokthema's (zelfde als in de telefoon-app). Versie 5.2: elk thema heeft een kleur voor de tijd, een
+// tweede kleur (voor een verloop of om en om), een kleur voor de datum en de regels eronder, en een effect:
+// 0 effen, 1 verloop van boven naar onder, 2 verloop van links naar rechts, 3 regenboog, 4 cijfers om en om.
+// (struct ThemaDef staat bovenaan, bij struct Vak, voor de Arduino IDE)
+const ThemaDef THEMA[12] = {
+    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0},    // 0 oranje (zoals eerst)
+    {{255, 255, 255}, {255, 255, 255}, {150, 150, 150}, 0}, // 1 wit
+    {{70, 150, 255}, {70, 150, 255}, {40, 100, 200}, 0},    // 2 blauw
+    {{40, 220, 90}, {40, 220, 90}, {30, 150, 60}, 0},       // 3 groen
+    {{255, 40, 30}, {255, 40, 30}, {170, 30, 20}, 0},       // 4 rood
+    {{190, 90, 255}, {190, 90, 255}, {120, 60, 180}, 0},    // 5 paars
+    {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0},    // 6 eigen kleur (wordt hieronder ingevuld)
+    {{255, 0, 0}, {255, 0, 0}, {170, 170, 170}, 3},         // 7 regenboog
+    {{255, 210, 0}, {255, 30, 120}, {255, 110, 60}, 1},     // 8 zonsondergang
+    {{255, 255, 255}, {40, 150, 255}, {110, 180, 255}, 1},  // 9 ijs
+    {{230, 20, 30}, {30, 200, 60}, {255, 190, 60}, 4},      // 10 kerst
+    {{255, 50, 200}, {40, 220, 255}, {40, 220, 255}, 2}};   // 11 neon
+ThemaDef themaNu = THEMA[0];
+// "#rrggbb" geldig? (precies 7 tekens, alleen hex-cijfers)
+bool isHex(const char *h) {
+  if (strlen(h) != 7 || h[0] != '#') return false;
+  for (int i = 1; i < 7; i++) if (!isxdigit((unsigned char)h[i])) return false;
+  return true;
+}
+void hexNaarRgb(const char *h, uint8_t *rgb) {
+  long v = strtol(h + 1, nullptr, 16);
+  rgb[0] = (v >> 16) & 255; rgb[1] = (v >> 8) & 255; rgb[2] = v & 255;
+}
+// Eigen thema uit de app: "effect,#tijd,#tijd2,#datum,naam" (naam mag leeg). false = ongeldig of leeg.
+bool leesEigenThema(const char *s, ThemaDef &t) {
+  if (strlen(s) < 25 || s[0] < '0' || s[0] > '4' || s[1] != ',' || s[9] != ',' || s[17] != ',') return false;
+  char h[8];
+  for (int i = 0; i < 3; i++) {
+    memcpy(h, s + 2 + i * 8, 7); h[7] = 0;
+    if (!isHex(h)) return false;
+    hexNaarRgb(h, i == 0 ? t.t1 : i == 1 ? t.t2 : t.dat);
+  }
+  if (s[25] != ',' && s[25] != 0) return false;
+  t.effect = s[0] - '0';
+  return true;
+}
+void zetKlokKleuren() {
+  uint8_t k = inst.klokThema;
+  themaNu = THEMA[k < 12 ? k : 0];
+  if (k == 6 && isHex(inst.klokEigen)) {  // eigen kleur; datum op 70 procent
+    hexNaarRgb(inst.klokEigen, themaNu.t1);
+    memcpy(themaNu.t2, themaNu.t1, 3);
+    for (int i = 0; i < 3; i++) themaNu.dat[i] = themaNu.t1[i] * 7 / 10;
+    themaNu.effect = 0;
+  } else if (k >= 12 && k <= 15) {
+    ThemaDef t;
+    if (leesEigenThema(inst.eigenThema[k - 12], t)) themaNu = t;
+  }
+  KLOK = scherm->color565(themaNu.t1[0], themaNu.t1[1], themaNu.t1[2]);
+  DATUM = scherm->color565(themaNu.dat[0], themaNu.dat[1], themaNu.dat[2]);
+}
+
+// Nederlandse striping, nagetekend naar foto's: schuine banen (/) zo breed als de ruimte
+// ertussen, op de kleur van de auto. Elke baan is boven en onder anders van kleur.
+//  politie:   wit,  banen blauw boven en rood onder
+//  ambulance: geel, banen blauw boven (kort) en rood onder (Lifeliner ook zo)
+//  brandweer: rood, banen wit boven en blauw onder, andersom schuin (\) en het blauw iets naar links
+//             (naar het voorbeeld van eigenaar, 10 dec: wit is ongeveer 60 procent van de hoogte)
+// Kleuren: STRIP in setup(); zelfde als STRIP_NL in de telefoon-app.
+// Striping 2019 (nagetekend naar foto's van politieauto's): steile banen "/", boven blauw (brandweer: wit),
+// onder rood (brandweer: blauw) een baanbreedte naar voren. Zie tekenStriping().
+const int16_t STRIP_X = 66, STRIP_W = 44;  // vaste plek in de bovenbalk
+void tekenStriping(uint8_t dienst, int16_t x0, int16_t y0, int16_t w, int16_t h) {
+  if (dienst == D_MELD || w < 8) return;
+  uint8_t d = dienst == D_POL ? 0 : dienst == D_BRW ? 2 : 1;
+  const uint16_t *k = STRIP[d];
+  for (int16_t y = y0; y < y0 + h; y++)
+    for (int16_t x = x0; x < x0 + w; x++) {
+      // Striping 2019 zoals op de politieauto's (foto's, 10 dec: "klopt niet" -> nagetekend), alle drie
+      // diensten hetzelfde patroon, alleen andere kleuren: steile banen "/", 3 breed. Bovenin alleen de
+      // bovenkleur (blauw), onderin alleen de onderkleur (rood), en in het midden staat de onderkleur
+      // direct rechts naast de bovenkleur (een baanbreedte naar voren). Daarna wit (kleur auto) tot de volgende baan.
+      int16_t r = y - y0, u = (x - x0) + r / 2;
+      bool boven = r < h - 2 && u % 9 < 3;
+      bool onder = r >= h - 4 && (u + 6) % 9 < 3;
+      scherm->drawPixel(x, y, boven ? k[1] : onder ? k[2] : k[0]);
+    }
+}
+
+// ---------- Ambulance rechtsonder bij ambulancemeldingen ----------
+// Nagetekend naar foto's van Nederlandse ambulances (VW T5 en Mercedes Sprinter met hoog dak),
+// van opzij gezien, voorkant rechts, schuine voorruit en korte neus. Middenweg tussen versie 4.5 en 4.6
+// (10 dec). Geel, rode baan langs het dak, donkere ramen, blauwe Star of Life,
+// blauwe tekst AMBULANCE (stippels), striping voorin (schuin /, blauw boven, rood onder),
+// zwaailichtbalk op het dak, flitser achter en in de grille, koplamp, knipperlicht, achterlicht.
+// Hij staat stil (geen hobbelen, 10 dec); rijden wordt nagedaan met een weg die onder hem
+// door schuift, luchtlijntjes en draaiende wielen (even snel als de weg).
+// Groot (34x17) als er 44 punten ruimte is, anders klein (22x12) vanaf 30 punten.
+// Y geel, R rood, B blauw, W raam, T achterlicht, F koplamp, O knipperlicht, S treeplank/bumper,
+// L/l/m zwaailichten (L en l om en om, m = grille), D band, H velg, C naaf/gat in de velg.
+const char *AMBU_GROOT[17] = {
+    "l...............LLLHll............",
+    ".YYYYYYYYYYYYYYYYYYYYYY...........",
+    ".YYYYYYYYYYYYYYYYYYYYYYW..........",
+    ".RRRRRRRRRRRRRRRRRRRRRYWW.........",
+    ".YWWBWWWWYWWWWWWYWWWWWYWWW........",
+    ".YWBBBWWWYWWWWWWYWWWWWYWWWW.......",
+    ".YWWBWWWWYWWWWWWYWWWWWYWWWWW......",
+    ".YWWWWWWWYWWWWWWYWWWWWYWWWWWW.....",
+    ".YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY...",
+    ".TYBYBYBYBYYYYYBBYYBBYYBBYYBBYYBB.",
+    ".TYYYYYYYYYYYYBBYYBBYYBBYYBBYYBBFF",
+    ".TYYYYYYYYYYYYRYYRRYYRRYYRRYYRRYYO",
+    ".YY.......YYYYYYRRYYR.......RRYYRm",
+    ".YY.......YYYYYRRYYRR.......RYYRRY",
+    "..Y.......YYYYRRYYRRY.......YYRRY.",
+    "..................................",
+    "..................................",
+};
+const char *AMBU_KLEIN[12] = {
+    "l........LLHll........",
+    ".YYYYYYYYYYYYY........",
+    ".RRRRRRRRRRRRYW.......",
+    ".YWBWWYWWWYWWYWW......",
+    ".YBBBWYWWWYWWYWWW.....",
+    ".YWBWWYWWWYWWYWWWW....",
+    ".YYYYYYYYYYYYYYYYYY...",
+    ".TYYYYYYYBBYYBBYYBBYFF",
+    ".TYBYBBYYRYYRRYYRRYYRO",
+    ".Y.....YYYYRRY.....RRm",
+    ".......YYYRRYY.....RY.",
+    "......................",
+};
+// wielen: 4 standen, de gaten in de velg draaien met de klok mee (rijdt naar rechts)
+const char *WIEL_GROOT[4][5] = {
+    {".DDD.", "DHCHD", "DHCHD", "DHCHD", ".DDD."},
+    {".DDD.", "DHHCD", "DHCHD", "DCHHD", ".DDD."},
+    {".DDD.", "DHHHD", "DCCCD", "DHHHD", ".DDD."},
+    {".DDD.", "DCHHD", "DHCHD", "DHHCD", ".DDD."}};
+const char *WIEL_KLEIN[4][3] = {
+    {"DCD", "DHD", "DCD"},
+    {"DDC", "DHD", "CDD"},
+    {"DDD", "CHC", "DDD"},
+    {"CDD", "DHD", "DDC"}};
+#define AMBU_Y0 43                 // vak rechtsonder: y 43 t/m 61 (onder de lijn op y=41)
+uint16_t ambuVak[19][124];         // eerst hier tekenen, dan in één keer naar het scherm (knippert niet)
+int16_t ambuX0;
+
+// zwaailichten flitsen dubbel, links en rechts om en om: per 600 ms
+bool ambuFlits(uint32_t nu, bool kant) {
+  int32_t t = (int32_t)(nu % 600) - (kant ? 300 : 0);
+  return (t >= 0 && t < 75) || (t >= 150 && t < 225);
+}
+uint16_t ambuKleur(char t, bool zwaai, uint32_t nu) {
+  switch (t) {
+    case 'Y': return scherm->color565(255, 220, 0);
+    case 'R': case 'T': return ROOD;
+    case 'B': return scherm->color565(0, 60, 255);
+    case 'W': return scherm->color565(35, 55, 95);
+    case 'F': return WIT;
+    case 'O': return scherm->color565(255, 120, 0);
+    case 'S': return scherm->color565(110, 110, 110);
+    case 'H': return scherm->color565(170, 170, 170);
+    case 'D': case 'C': return scherm->color565(60, 60, 60);
+    case 'L': return zwaai && ambuFlits(nu, 0) ? scherm->color565(0, 70, 255) : scherm->color565(60, 60, 60);
+    case 'l': return zwaai && ambuFlits(nu, 1) ? scherm->color565(0, 70, 255) : scherm->color565(60, 60, 60);
+    case 'm': return zwaai && ambuFlits(nu, 1) ? scherm->color565(0, 70, 255) : scherm->color565(25, 25, 25);
+  }
+  return ZWART;
+}
+void ambuZet(int16_t x, int16_t y, uint16_t k) {
+  if (x >= ambuX0 && x <= 125 && y >= AMBU_Y0 && y <= 61) ambuVak[y - AMBU_Y0][x - ambuX0] = k;
+}
+// Gemaakt met spr.py (zelfde sprites als in de telefoon-app en de monitor).
+const char *BRW_GROOT[17] = {
+    "...SSSSSSSSSSSSSSSSSSS...LLLHlll..",
+    "...S..S..S..S..S..S..S.QQQQQQQQQQ.",
+    ".QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    ".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWQ",
+    ".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWW",
+    ".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWW",
+    ".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWQ",
+    ".QAAAAAAQAAAAAAQAAAAAAQQQQQQQQQQQQ",
+    ".QaaaaaaQaaaaaaQaaaaaaQQQQQQQQQQQQ",
+    ".QQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQQw",
+    "TQQQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQF",
+    "TQQbbbQQQbbbQQQbbbQQQbbbQQQbbbQQQO",
+    ".QQ.......QQQQQQQQQQQ.........QQQm",
+    ".QQ.......SSSSSSSSSSS.........SSSS",
+    "..................................",
+    "..................................",
+    "..................................",
+};
+const char *BRW_KLEIN[12] = {
+    "..SSSSSSSSSSSS..LLHll.",
+    ".QQQQQQQQQQQQQQQQQQQQQ",
+    ".QAAAAAQAAAAAAQQWWWQWW",
+    ".QaaaaaQaaaaaaQQWWWQWW",
+    ".QAAAAAQAAAAAAQQWWWQWW",
+    ".QaaaaaQaaaaaaQQQQQQQQ",
+    "TwwQQQwwwQQQwwwQQQwwwF",
+    ".bQQQbbbQQQbbbQQQbbbQO",
+    ".QQQQQQQQQQQQQQQQQQQQm",
+    ".Q.....SSSSSSS.....QQQ",
+    "......................",
+    "......................",
+};
+// Politie (10 dec middag, eigenaar: "klopt niet"): VW Touran van de Nationale Politie, wit, lichtbalk op het dak,
+// drie zijruiten, schuine voorruit, wielen in de wielkasten. Striping sinds 2019: schuine banen "/",
+// 2 banen op de voordeur en 1 op het voorspatbord: blauw, rood een baan naar voren (eigenaar: rood).
+const char *POL_GROOT[17] = {
+    "..................................",
+    "..................................",
+    "..................................",
+    "..................................",
+    "..................................",
+    "............LLLHlll...............",
+    ".....PPPPPPPPPPPPPPPPPP...........",
+    "....PWWWWPWWWWWWWPWWWWWP..........",
+    "...PWWWWWPWWWWWWWPWWWWWWP.........",
+    "..PWWWWWWPWWWWWWWPWWWWWWWWPP......",
+    ".PPPPPPPPPuuPPPPuuPPPPuuPPPPuuPP..",
+    ".TP.......uuooPPuuooP.......uuooPF",
+    ".TP.......uooPPuuooPP.......uooPPO",
+    ".PP.......PooPPPPooPP.......PooPPm",
+    ".KK.......KKKKKKKKKKK.......KKKKKK",
+    "..................................",
+    "..................................",
+};
+const char *POL_KLEIN[12] = {
+    "......................",
+    "......................",
+    "........LLHll.........",
+    "....PPPPPPPPPP........",
+    "...PWWWPWWWWPWWP......",
+    "..PWWWWPWWWWPWWWWPP...",
+    ".PPPPPPPuuPPPPuuPPPPu.",
+    ".TPPPPPPuuooPPuuooPPuF",
+    ".P.....PPooPPP.....PPO",
+    ".K.....KKKKKKK.....KKK",
+    "......................",
+    "......................",
+};
+// Lifeliner (10 dec, opnieuw getekend naar foto's van de echte ANWB-Lifeliner, Airbus/Eurocopter EC135):
+// limoengeel, fenestron (staartrotor in een ring) met vin, dunne staartboom met stabilisator, grote donkere
+// voorruit tot in de neus, schuifdeur, motorkap met rotormast, blauw/rode schuine banen voorin, landingssleden.
+const char *HELI_GROOT[17] = {
+    "..................................",
+    "..................................",
+    "Lg..................SHS...........",
+    ".gg...............gDggDg..........",
+    ".gg............gggggggggggg.......",
+    ".ggg.........gggggggggggggggg.....",
+    ".ggg........ggggWWgWWWWgWWWWWgg...",
+    "gSSSg.g....gggggWWgWWWWgWWWWWWWg..",
+    "gSHSgggggggggggggggWWWWgWWWWWWWWg.",
+    "gSSSg.ggggggggggggggggggggWWWWWWWK",
+    ".ggg..g.....ggggggbgBBgRRgBBgRKKK.",
+    "..g...........ggggggBgRRgBBgRRg...",
+    ".................ggggRRgBBgR......",
+    ".................D..l......D......",
+    ".................D.........D....D.",
+    "..............DDDDDDDDDDDDDDDDDD..",
+    "..................................",
+};
+const char *HELI_KLEIN[12] = {
+    "......................",
+    "L............SSS......",
+    "gg.........gggggg.....",
+    ".g.......ggWgWWgWWg...",
+    "gSg.....gggggWWgWWWW..",
+    "gSgggggggggggggggWWWW.",
+    ".g...gggggggggBgRgBggK",
+    "..........gggBgRgBgKK.",
+    "............ggRgBg....",
+    "...........D..l...D..D",
+    ".........DDDDDDDDDDDD.",
+    "......................",
+};
+// rotor: {rij, x van, x tot} voor vier standen (draait), rond de rotormast
+const int8_t ROTOR_GROOT[4][3] = {{1, 8, 33}, {1, 12, 30}, {1, 17, 25}, {1, 12, 30}};
+const int8_t ROTOR_KLEIN[4][3] = {{0, 6, 21}, {0, 9, 19}, {0, 12, 16}, {0, 9, 19}};
+
+// ===================================================================== extra's (versie 5.0)
+// Verjaardag, dagoverzicht, jaarteller, weer, zon, slimme stilte, pushberichten, animaties, vuurwerk.
+// Alles is aan en uit te zetten in de telefoon-app.
+
+void startBericht(const String &tekst, const char *kleur, const char *rtttl, long duur);  // staat verderop
+
+const char *HAPPY_BIRTHDAY =  // publiek domein; zelfde als in de telefoon-app
+    "HappyBirthday:d=4,o=6,b=125:8g.,16g,a,g,c7,2b,8g.,16g,a,g,d7,2c7,8g.,16g,g7,e7,c7,b,a,8f7.,16f7,e7,c7,d7,2c7";
+
+TijdNu tijdNu() {
+  TijdNu r = {false, 0, 0, 0, 0, 0, 0, 0, 0};
+  if (!tijdGeldig()) return r;
+  time_t nu = time(nullptr);
+  struct tm t;
+  localtime_r(&nu, &t);
+  r = {true, t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday, t.tm_yday};
+  return r;
+}
+long datumGetal(const TijdNu &t) { return t.jaar * 10000L + t.maand * 100 + t.dag; }
+
+// ---------- verjaardag
+bool isJarig() {
+  TijdNu t = tijdNu();
+  if (!inst.vjAan || !t.ok || strlen(inst.vjDatum) != 5) return false;
+  int d = atoi(inst.vjDatum), m = atoi(inst.vjDatum + 3);
+  return d == t.dag && m == t.maand;
+}
+void jarigBericht() {
+  char b[80];
+  snprintf(b, sizeof(b), "HIEP HIEP HOERA! GEFELICITEERD %s!", inst.vjNaam[0] ? inst.vjNaam : "");
+  startBericht(b, "regenboog", HAPPY_BIRTHDAY, 90);
+}
+
+// ---------- dagoverzicht en jaarteller
+// Vandaag: totaal, per dienst, A0 en A1. De laatste 7 dagen staan in het geheugen (voor de app).
+DagTelling vandaagT = {0, 0, {0, 0, 0, 0, 0}, 0, 0};
+JaarTelling jaarT = {0, 0, 0, 0, 0, 0, 0};
+bool testBezig = false;  // testmelding: telt nergens mee, geen pushbericht
+Melding laatsteMelding;  // voor "laatste melding herhalen"
+bool heeftLaatste = false;
+
+void laadTellingen() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("tel", true);
+  if (prefs.getBytesLength("v") == sizeof(vandaagT)) prefs.getBytes("v", &vandaagT, sizeof(vandaagT));
+  if (prefs.getBytesLength("j") == sizeof(jaarT)) prefs.getBytes("j", &jaarT, sizeof(jaarT));
+  prefs.end();
+}
+void bewaarTellingen() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  prefs.begin("tel", false);
+  prefs.putBytes("v", &vandaagT, sizeof(vandaagT));
+  prefs.putBytes("j", &jaarT, sizeof(jaarT));
+  prefs.end();
+}
+// Geschiedenis bewaren, zodat die een stroomstoring overleeft (versie 5.1). Alleen de laatste 20 meldingen,
+// want het instellingengeheugen (NVS) is maar 20 kB. 20 x 160 bytes = 3,2 kB.
+#define LOG_BEWAAR 20
+void bewaarLogboek() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  static LogRegel b[LOG_BEWAAR];
+  int n = logN < LOG_BEWAAR ? logN : LOG_BEWAAR;
+  for (int i = 0; i < n; i++) b[i] = logboek[(logPos - n + i + MAX_LOG) % MAX_LOG];  // oudste eerst
+  prefs.begin("log", false);
+  prefs.putBytes("b", b, n * sizeof(LogRegel));
+  prefs.end();
+}
+void laadLogboek() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  static LogRegel b[LOG_BEWAAR];
+  prefs.begin("log", true);
+  size_t l = prefs.getBytesLength("b");
+  if (l && l % sizeof(LogRegel) == 0 && l <= sizeof(b)) {
+    prefs.getBytes("b", b, l);
+    int n = l / sizeof(LogRegel);
+    for (int i = 0; i < n; i++) logboek[i] = b[i];
+    logN = n;
+    logPos = n % MAX_LOG;
+  }
+  prefs.end();
+}
+// Nieuwe dag (of nieuw jaar)? Dan de oude dag in de geschiedenis (7 dagen) en opnieuw beginnen.
+void controleerTellingDag() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  TijdNu t = tijdNu();
+  if (!t.ok) return;
+  long d = datumGetal(t);
+  if (vandaagT.datum == d) return;
+  if (vandaagT.datum) {
+    DagTelling hist[7];
+    memset(hist, 0, sizeof(hist));
+    prefs.begin("tel", false);
+    if (prefs.getBytesLength("h") == sizeof(hist)) prefs.getBytes("h", hist, sizeof(hist));
+    memmove(&hist[1], &hist[0], sizeof(DagTelling) * 6);
+    hist[0] = vandaagT;
+    prefs.putBytes("h", hist, sizeof(hist));
+    prefs.end();
+  }
+  memset(&vandaagT, 0, sizeof(vandaagT));
+  vandaagT.datum = d;
+  if (jaarT.jaar != t.jaar) {  // nieuw jaar: jaartelling opnieuw, het record blijft
+    jaarT.jaar = t.jaar;
+    jaarT.mmt = jaarT.a1 = 0;
+  }
+  bewaarTellingen();
+}
+void telMelding(const Melding &m) {
+  controleerTellingDag();
+  if (!vandaagT.datum) return;  // tijd nog onbekend
+  vandaagT.tot++;
+  if (m.dienst < 5) vandaagT.dienst[m.dienst]++;
+  if (m.crit || !strcmp(m.prio, "A0")) vandaagT.a0++;
+  bool a1 = m.dienst == D_AMBU && !strcmp(m.prio, "A1");
+  if (a1) { vandaagT.a1++; jaarT.a1++; }
+  if (m.dienst == D_MMT) jaarT.mmt++;
+  if (vandaagT.a1 > jaarT.recA1) { jaarT.recA1 = vandaagT.a1; jaarT.recA1Dag = vandaagT.datum; }
+  if (vandaagT.dienst[D_MMT] > jaarT.recMmt) { jaarT.recMmt = vandaagT.dienst[D_MMT]; jaarT.recMmtDag = vandaagT.datum; }
+  bewaarTellingen();
+}
+// "VANDAAG 14 MELDINGEN: 10 AMBU, 2 BRW, 1 POL, 1 LIFELINER"
+void maakOverzicht(char *b, size_t n) {
+  if (!vandaagT.tot) { kopie(b, "VANDAAG GEEN MELDINGEN", n); return; }
+  snprintf(b, n, "VANDAAG %u %s:", vandaagT.tot, vandaagT.tot == 1 ? "MELDING" : "MELDINGEN");
+  const char *naam[5] = {"AMBU", "BRW", "POL", "LIFELINER", "OVERIG"};
+  const uint8_t volg[5] = {D_AMBU, D_BRW, D_POL, D_MMT, D_MELD};
+  bool eerste = true;
+  for (int i = 0; i < 5; i++) {
+    uint16_t c = vandaagT.dienst[volg[i]];
+    if (!c) continue;
+    char s[24];
+    snprintf(s, sizeof(s), "%s %u %s", eerste ? "" : ",", c, naam[i]);
+    plak(b, s, n);
+    eerste = false;
+  }
+  if (vandaagT.a0) {
+    char s[16];
+    snprintf(s, sizeof(s), ", %u A0", vandaagT.a0);
+    plak(b, s, n);
+  }
+}
+
+// Elke minuut: verjaardag (08:00, 12:00, 18:00), dagoverzicht (22:00), vuurwerk (1 januari 00:00).
+uint32_t feestTot = 0;
+int laatsteExtraMinuut = -1;
+void controleerExtra() {
+  TijdNu t = tijdNu();
+  if (!t.ok) return;
+  int sl = t.ydag * 1440 + t.uur * 60 + t.min;
+  if (sl == laatsteExtraMinuut) return;
+  laatsteExtraMinuut = sl;
+  controleerTellingDag();
+  if (t.min == 0 && (t.uur == 8 || t.uur == 12 || t.uur == 18) && isJarig() && !isNacht()) jarigBericht();
+  if (t.min == 0 && t.uur == 22 && inst.overzicht && !bericht.actief) {
+    char b[100];
+    maakOverzicht(b, sizeof(b));
+    startBericht(b, "#ffaa3c", "", 60);
+  }
+  if (t.maand == 1 && t.dag == 1 && t.uur == 0 && t.min == 0 && t.sec < 50 && inst.vuurwerk) {
+    feestTot = millis() + 60000;
+    schermOpnieuw = true;
+  }
+}
+
+// ---------- weer (Open-Meteo, gratis, zonder account), elke 15 minuten in de feed-taak
+// Plek: Den Bosch. Woon je ergens anders, pas dan deze twee getallen aan.
+const char *WEER_LAT = "51.69";
+const char *WEER_LON = "5.30";
+struct Weer { bool geldig; float temp; int code; int kans; uint32_t wanneer; } weer = {false, 0, 0, 0, 0};
+volatile uint16_t weerVersie = 0;
+
+// zoek "naam": en lees het getal erachter
+bool jsonGetal(const char *s, const char *naam, float &uit) {
+  char z[40];
+  snprintf(z, sizeof(z), "\"%s\":", naam);
+  const char *p = strstr(s, z);
+  if (!p) return false;
+  p += strlen(z);
+  if (*p == '[') p++;
+  char *e;
+  float v = strtof(p, &e);
+  if (e == p) return false;
+  uit = v;
+  return true;
+}
+bool haalWeer() {
+  WiFiClientSecure veilig;
+  veilig.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  char url[260];
+  snprintf(url, sizeof(url),
+           "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code"
+           "&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%%2FAmsterdam",
+           WEER_LAT, WEER_LON);
+  if (!http.begin(veilig, url)) return false;
+  int code = http.GET();
+  if (code != 200) { http.end(); return false; }
+  String s = http.getString();
+  http.end();
+  const char *c = strstr(s.c_str(), "\"current\":{");
+  const char *h = strstr(s.c_str(), "\"hourly\":{");
+  float t, w;
+  if (!c || !jsonGetal(c, "temperature_2m", t) || !jsonGetal(c, "weather_code", w)) return false;
+  int kans = 0;
+  if (h) {  // hoogste regenkans in de komende 3 uur
+    const char *p = strstr(h, "\"precipitation_probability\":[");
+    if (p) {
+      p = strchr(p, '[') + 1;
+      for (int i = 0; i < 3 && p && *p && *p != ']'; i++) {
+        int v = atoi(p);
+        if (v > kans) kans = v;
+        p = strchr(p, ',');
+        if (p) p++;
+      }
+    }
+  }
+  weer.temp = t;
+  weer.code = (int)w;
+  weer.kans = kans;
+  weer.wanneer = millis();
+  weer.geldig = true;
+  weerVersie++;
+  return true;
+}
+
+// Weerplaatje 9x7: 0 zon, 1 maan, 2 half bewolkt, 3 bewolkt, 4 regen, 5 sneeuw, 6 onweer, 7 mist
+const char *WEER_ICO[8][7] = {
+    {"....Z....", ".Z.....Z.", "...ZZZ...", "Z.ZZZZZ.Z", "...ZZZ...", ".Z.....Z.", "....Z...."},
+    {"...MMM...", "..MM.....", ".MM......", ".MM......", ".MM......", "..MM...M.", "...MMMM.."},
+    {".Z.......", "..ZZ.....", ".ZZ.WW...", "ZZ.WWWWW.", "..WWWWWWW", "..WWWWWWW", "...WWWWW."},
+    {"...WW....", "..WWWWW..", ".WWWWWWW.", "WWWWWWWWW", "WWWWWWWWW", ".WWWWWWW.", "........."},
+    {"..WWWW...", ".WWWWWWW.", "WWWWWWWWW", ".WWWWWWW.", ".D..D..D.", "D..D..D..", "........."},
+    {"..WWWW...", ".WWWWWWW.", "WWWWWWWWW", ".WWWWWWW.", ".S..S..S.", "...S..S..", ".S......."},
+    {"..WWWW...", ".WWWWWWW.", "WWWWWWWWW", ".WWWWWWW.", "....ZZ...", "...ZZ....", "....Z...."},
+    {"WWWWWWW..", ".........", "..WWWWWWW", ".........", "WWWWWWW..", ".........", "..WWWWWWW"}};
+int weerSoort(int code, int uur) {
+  bool nacht = uur < 7 || uur >= 19;
+  if (code <= 1) return nacht ? 1 : 0;
+  if (code == 2) return nacht ? 3 : 2;
+  if (code == 3) return 3;
+  if (code == 45 || code == 48) return 7;
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return 5;
+  if (code >= 95) return 6;
+  if (code >= 51) return 4;
+  return 3;
+}
+
+// ---------- zonsopkomst en -ondergang (NOAA-benadering), voor de helderheid
+int zonOpMin = -1, zonOnderMin = -1, zonDag = -1;
+void berekenZon(const TijdNu &t) {
+  if (zonDag == t.ydag) return;
+  zonDag = t.ydag;
+  const float lat = atof(WEER_LAT) * DEG_TO_RAD, lon = atof(WEER_LON);
+  float g = 2 * PI / 365.0f * t.ydag;
+  float eqt = 229.18f * (0.000075f + 0.001868f * cos(g) - 0.032077f * sin(g) - 0.014615f * cos(2 * g) - 0.040849f * sin(2 * g));
+  float decl = 0.006918f - 0.399912f * cos(g) + 0.070257f * sin(g) - 0.006758f * cos(2 * g) + 0.000907f * sin(2 * g) -
+               0.002697f * cos(3 * g) + 0.00148f * sin(3 * g);
+  float ha = acos(cos(90.833f * DEG_TO_RAD) / (cos(lat) * cos(decl)) - tan(lat) * tan(decl)) * RAD_TO_DEG;
+  // tijdzone: verschil tussen lokale tijd en UTC (winter 60, zomer 120 minuten)
+  time_t nu = time(nullptr);
+  struct tm lt, ut;
+  localtime_r(&nu, &lt);
+  gmtime_r(&nu, &ut);
+  int tz = (lt.tm_hour - ut.tm_hour) * 60 + (lt.tm_min - ut.tm_min);
+  if (tz < -720) tz += 1440;
+  if (tz > 720) tz -= 1440;
+  float midden = 720 - 4 * lon - eqt + tz;
+  zonOpMin = (int)(midden - 4 * ha);
+  zonOnderMin = (int)(midden + 4 * ha);
+}
+// 1 = dag, 0.3 = nacht; een uur lang geleidelijk rond zonsopkomst en -ondergang
+float zonFactor() {
+  TijdNu t = tijdNu();
+  if (!t.ok) return 1;
+  berekenZon(t);
+  int m = t.uur * 60 + t.min;
+  float d = 1;
+  if (m < zonOpMin - 30 || m > zonOnderMin + 30) d = 0;
+  else if (m < zonOpMin + 30) d = (m - (zonOpMin - 30)) / 60.0f;
+  else if (m > zonOnderMin - 30) d = ((zonOnderMin + 30) - m) / 60.0f;
+  return 0.3f + 0.7f * d;
+}
+
+// ---------- slimme stilte: niemand thuis (telefoon niet op de wifi) of de tv staat aan
+uint32_t thuisLaatst = 0;     // laatste keer dat de telefoon antwoordde
+volatile bool tvAan = false;
+bool poortOpen(const char *ip, uint16_t poort, int ms) {
+  IPAddress a;
+  if (!a.fromString(ip)) return false;
+  WiFiClient c;
+  bool ok = c.connect(a, poort, ms);
+  c.stop();
+  return ok;
+}
+// iPhone: poort 62078 staat open zolang hij op de wifi is (ook vergrendeld, al antwoordt hij dan soms traag)
+void controleerAanwezig() {
+  if (inst.stilAfwezig && inst.telIp[0]) {
+    if (poortOpen(inst.telIp, 62078, 1500)) thuisLaatst = millis();
+  }
+  if (inst.tvZachter && inst.tvIp[0] && inst.tvPoort) tvAan = poortOpen(inst.tvIp, inst.tvPoort, 600);
+  else tvAan = false;
+}
+bool niemandThuis() {
+  return inst.stilAfwezig && inst.telIp[0] && millis() - thuisLaatst > 20UL * 60 * 1000;  // 20 minuten niet gezien
+}
+const uint16_t TV_POORTEN[] = {8008, 8009, 8001, 8002, 3000, 3001, 1925, 1926, 6466, 7000, 9080, 52323, 80};
+
+// ---------- pushberichten via ntfy.sh (gratis app "ntfy" op de iPhone, abonneer op je eigen onderwerp)
+// (de wachtrij pushRij staat bovenaan, de feed-taak verstuurt ze)
+int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *tags) {
+  if (!inst.pushTopic[0] || WiFi.status() != WL_CONNECTED) return -1;
+  WiFiClientSecure veilig;
+  veilig.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  String url = String("https://ntfy.sh/") + inst.pushTopic;
+  if (!http.begin(veilig, url)) return -1;
+  http.addHeader("Title", titel);
+  http.addHeader("Priority", String(prio));
+  if (tags && *tags) http.addHeader("Tags", tags);
+  int code = http.POST((uint8_t *)tekst, strlen(tekst));
+  http.end();
+  Serial.printf("Pushbericht: HTTP %d\n", code);
+  return code;
+}
+void zetPushInRij(const Melding &m) {
+  if (!inst.pushAan || !inst.pushTopic[0] || nPush >= 4) return;
+  bool a0 = m.crit || !strcmp(m.prio, "A0"), mmt = m.dienst == D_MMT;
+  bool a1 = m.dienst == D_AMBU && !strcmp(m.prio, "A1"), brw = m.dienst == D_BRW && !strcmp(m.prio, "P1");
+  if (!((a0 && inst.pushA0) || (mmt && inst.pushMmt) || (m.grip && inst.pushGrip) || (a1 && inst.pushA1) ||
+        (brw && inst.pushBrw))) return;
+  Push &p = pushRij[nPush++];
+  snprintf(p.titel, sizeof(p.titel), "%s%s %s %s", m.update ? "UPDATE " : "", DIENST_KORT[m.dienst], m.prio, m.plaats);
+  snprintf(p.tekst, sizeof(p.tekst), "%s %s\n%s\n%s", m.tijd, m.plaats, m.omschrijving, m.eenheden);
+  p.prio = a0 ? 5 : (mmt || m.grip) ? 4 : 3;
+  kopie(p.tags, mmt ? "helicopter" : m.dienst == D_BRW ? "fire_engine" : "rotating_light", sizeof(p.tags));
+}
+
+// ---------- tekenhulpjes voor de extra's
+uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return scherm->color565(r, g, b); }
+
+// Graden-teken (3x3 rondje) op hoogte van de bovenkant van de cijfers
+void gradenTeken(int16_t x, int16_t y, uint16_t k) {
+  scherm->drawPixel(x + 1, y, k); scherm->drawPixel(x, y + 1, k); scherm->drawPixel(x + 2, y + 1, k); scherm->drawPixel(x + 1, y + 2, k);
+}
+// Weerregel in het midden op hoogte y: plaatje, temperatuur, en regenkans als die 20% of meer is
+void tekenWeerRegel(int16_t y, bool rood) {
+  TijdNu t = tijdNu();
+  char tmp[8], regen[16] = "";
+  int temp = (int)lroundf(weer.temp);
+  snprintf(tmp, sizeof(tmp), "%d", temp);
+  if (weer.kans >= 20) snprintf(regen, sizeof(regen), "REGEN %d%%", weer.kans);
+  int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
+  int16_t x = (128 - w) / 2;
+  int soort = weerSoort(weer.code, t.ok ? t.uur : 12);
+  neemVakOp(x, y, 9, 7);
+  for (int r = 0; r < 7; r++)
+    for (int c = 0; c < 9; c++) {
+      char ch = WEER_ICO[soort][r][c];
+      if (ch == '.') continue;
+      uint16_t k = rood ? rgb(ch == 'W' ? 90 : 160, 0, 0)
+                        : ch == 'Z' ? rgb(255, 200, 0) : ch == 'M' ? rgb(230, 230, 180) : ch == 'D' ? rgb(60, 140, 255)
+                        : ch == 'S' ? WIT : rgb(150, 150, 160);
+      scherm->drawPixel(x + c, y + r, k);
+    }
+  x += 13;
+  tekst(tmp, x, y, 1, DATUM);
+  x += tekstBreedte(tmp, 1) + 1;
+  gradenTeken(x, y, DATUM);
+  x += 4;
+  tekst("C", x, y, 1, DATUM);
+  x += tekstBreedte("C", 1);
+  if (regen[0]) tekst(regen, x + 6, y, 1, rood ? DATUM : rgb(90, 160, 255));
+}
+
+// ---------- opstarten: zelftest van alle leds en kleuren, daarna de ambulance die het scherm op rijdt
+void zelftest() {
+  // Lage helderheid: een heel wit scherm trekt veel stroom (één 4A-adapter).
+  scherm->setBrightness8(20);
+  const uint8_t K[5][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}, {0, 0, 0}};
+  for (int i = 0; i < 4; i++) {
+    scherm->fillScreen(rgb(K[i][0], K[i][1], K[i][2]));
+    delay(450);
+  }
+  // elk paneel zijn nummer, met een rand: zo zie je meteen welk paneel niet goed zit
+  scherm->fillScreen(ZWART);
+  scherm->setBrightness8(inst.helderMelding);
+  for (int p = 0; p < 4; p++) {
+    int16_t x = (p == 1 || p == 2) ? 64 : 0, y = p >= 2 ? 32 : 0;
+    scherm->drawRect(x, y, 64, 32, p == 0 ? ROOD : p == 1 ? GROEN : p == 2 ? rgb(0, 80, 255) : GEEL);
+    char n[2] = {(char)('1' + p), 0};
+    tekst(n, x + 27, y + 9, 2, WIT);
+  }
+  delay(1200);
+  scherm->fillScreen(ZWART);
+}
+
+// Zet een sprite op het scherm, elk punt s x s groot; '.' wordt zwart (zo knippert er niets)
+uint16_t voertuigKleur(char t, uint8_t dienst, bool zwaai, uint32_t nu);
+void spriteGroot(const char *const *pl, int W, int H, int16_t x0, int16_t y0, uint8_t s, bool zwaai, uint32_t nu, uint8_t dienst = D_AMBU) {
+  for (int r = 0; r < H; r++)
+    for (int c = 0; c < W; c++) {
+      int16_t x = x0 + c * s, y = y0 + r * s;
+      if (x + s <= 0 || x >= 128) continue;
+      char t = pl[r][c];
+      scherm->fillRect(x, y, s, s, t == '.' ? ZWART : voertuigKleur(t, dienst, zwaai, nu));
+    }
+}
+void opstartAnimatie() {
+  scherm->setBrightness8(inst.helderMelding);
+  scherm->fillScreen(ZWART);
+  const int S = 2, W = 34, H = 15;  // onderste twee lege rijen niet nodig
+  const int16_t y0 = 4, grond = y0 + 16 * S + 1;
+  uint32_t begin = millis();
+  int16_t vorigeX = -W * S;
+  for (;;) {
+    uint32_t t = millis() - begin;
+    if (t > 3400) break;
+    // inrijden in 2 s, afremmen (kwadratisch), dan stilstaan met zwaailichten
+    float f = t >= 2000 ? 1.0f : t / 2000.0f;
+    float pos = 1 - (1 - f) * (1 - f);
+    int16_t x = (int16_t)(-W * S + pos * (W * S + (128 - W * S) / 2));
+    if (x > vorigeX) scherm->fillRect(vorigeX < 0 ? 0 : vorigeX, y0, x - vorigeX, H * S + 6, ZWART);
+    vorigeX = x;
+    spriteGroot(AMBU_GROOT, W, H, x, y0, S, true, t);
+    int wiel = (int)(pos * 60) % 4;  // wielen draaien mee met de afstand en staan stil als hij stilstaat
+    for (int n = 0; n < 2; n++)
+      spriteGroot(WIEL_GROOT[wiel], 5, 5, x + (n ? 22 : 4) * S, y0 + 12 * S, S, true, t);
+    for (int16_t gx = 0; gx < 128; gx++) scherm->drawPixel(gx, grond, rgb(60, 60, 60));
+    if (t > 2000) inMidden("P2000 LICHTKRANT", 52, 1, GEEL);
+    delay(25);
+  }
+  scherm->fillScreen(ZWART);
+}
+
+// ---------- voertuigen in de lege hoek rechtsonder: brandweer, politie, Lifeliner (zie spr.py)
+// Q rood brandweer, A/a rolluik, w wit, b blauw (brandweerstriping), P wit (politie), K donkergrijs
+uint16_t voertuigKleur(char t, uint8_t dienst, bool zwaai, uint32_t nu) {
+  switch (t) {
+    case 'Q': return rgb(194, 14, 26);
+    case 'A': return rgb(150, 150, 160);
+    case 'a': return rgb(110, 110, 120);
+    case 'w': return WIT;
+    case 'b': return rgb(0, 75, 143);
+    case 'P': return rgb(235, 235, 235);
+    case 'K': return rgb(60, 60, 60);
+    case 'g': return rgb(205, 235, 0);   // limoengeel van de Lifeliner
+    case 'u': return rgb(0, 50, 170);    // politieblauw
+    case 'o': return rgb(220, 20, 30);   // rood van de politiestriping (10 dec: rood)
+  }
+  if (dienst == D_MMT && (t == 'L' || t == 'l'))  // flitsers van de helikopter: wit, om en om
+    return ambuFlits(nu, t == 'l') ? WIT : (t == 'L' ? ROOD : rgb(60, 60, 60));
+  return ambuKleur(t, zwaai, nu);
+}
+
+// Tekent het vak van x0 t/m 125, y 43 t/m 61. Ruimte minder dan 30 punten: niets.
+// dienst: D_AMBU ambulance, D_BRW tankautospuit, D_POL politieauto, D_MMT Lifeliner (helikopter, zweeft:
+// geen weg en geen wielen, wel een draaiende rotor).
+void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
+  int16_t w = 126 - x0;
+  if (w < 30) return;
+  ambuX0 = x0;
+  bool groot = w >= 44;
+  bool heli = dienst == D_MMT;
+  int W = groot ? 34 : 22, H = groot ? 17 : 12;
+  const char **pl = dienst == D_BRW ? (groot ? BRW_GROOT : BRW_KLEIN)
+                  : dienst == D_POL ? (groot ? POL_GROOT : POL_KLEIN)
+                  : heli ? (groot ? HELI_GROOT : HELI_KLEIN)
+                  : (groot ? AMBU_GROOT : AMBU_KLEIN);
+  int16_t vx = 126 - W, vy = 62 - H;  // linksboven van het voertuig (rechts onderin het vak)
+  // wielen en weg even snel: de weg schuift 1 punt per 30 ms; een wiel draait dan 45 graden per
+  // 60 ms (groot, omtrek 16 punten) of per 35 ms (klein, omtrek 9 punten)
+  int wiel = (nu / (groot ? 60 : 35)) % 4;
+  uint32_t sch = nu / 30;
+  for (int r = 0; r < 19; r++)
+    for (int c = 0; c < w; c++) ambuVak[r][c] = ZWART;
+  // weg: streepjes op de grond, schuiven naar links
+  uint16_t weg = scherm->color565(80, 80, 80);
+  if (!heli)
+    for (int16_t x = x0; x <= 125; x++)
+      if ((x + sch) % 7 < 3) ambuZet(x, vy + H - 1, weg);
+  // luchtlijntjes links van het voertuig, even snel als de weg; kop fel, staart donkerder
+  const int rijG[2] = {3, 9}, rijK[2] = {2, 6}, lenG[2] = {5, 3}, lenK[2] = {3, 2};
+  const int rijH[2] = {6, 10}, rijHK[2] = {4, 7};
+  int16_t eind = vx - 2, D = eind - x0;
+  if (heli) eind = vx + (groot ? 9 : 6) - 2, D = eind - x0;  // de staart is smal: lijntjes onder/boven de staart
+  if (D > 14) D = 14;
+  for (int i = 0; i < 2; i++) {
+    int len = groot ? lenG[i] : lenK[i];
+    if (D < len) continue;
+    int o = (sch + i * 7) % (D + len);
+    int rij = heli ? (groot ? rijH[i] : rijHK[i]) : (groot ? rijG[i] : rijK[i]);
+    for (int k = 0; k < len; k++) {
+      int16_t x = eind - o + k;
+      uint8_t g = 200 - 110 * k / (len - 1);
+      if (x <= eind && x >= eind - D) ambuZet(x, vy + rij, scherm->color565(g, g, g));
+    }
+  }
+  // carrosserie (staat stil)
+  for (int r = 0; r < H; r++)
+    for (int c = 0; c < W; c++) {
+      char t = pl[r][c];
+      if (t != '.') ambuZet(vx + c, vy + r, voertuigKleur(t, dienst, zwaai, nu));
+    }
+  if (heli) {  // rotor: vier standen, het blad lijkt korter als het naar je toe wijst
+    const int8_t *ro = groot ? ROTOR_GROOT[(nu / 45) % 4] : ROTOR_KLEIN[(nu / 45) % 4];
+    for (int16_t x = ro[1]; x <= ro[2]; x++) ambuZet(vx + x, vy + ro[0], scherm->color565(150, 150, 150));
+  } else {
+    // wielen (draaien)
+    int n5 = groot ? 5 : 3;
+    for (int n = 0; n < 2; n++) {
+      int16_t wx = vx + (groot ? (n ? 22 : 4) : (n ? 15 : 3));
+      int16_t wy = vy + (groot ? 12 : 9);
+      for (int r = 0; r < n5; r++)
+        for (int c = 0; c < n5; c++) {
+          char t = groot ? WIEL_GROOT[wiel][r][c] : WIEL_KLEIN[wiel][r][c];
+          if (t != '.') ambuZet(wx + c, wy + r, ambuKleur(t, zwaai, nu));
+        }
+    }
+  }
+  for (int r = 0; r < 19; r++)
+    for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, ambuVak[r][c]);
+}
+void tekenAmbulance(int16_t x0, bool zwaai, uint32_t nu) { tekenVoertuig(D_AMBU, x0, zwaai, nu); }
+
+// ---------- Lifeliner vliegt over het scherm (eerste 2,5 seconde van een MMT-melding)
+const uint32_t HELI_VLUCHT_MS = 2500;
+int16_t heliVorigeX = -999;
+void tekenHeliVlucht(uint32_t t, uint32_t nu) {
+  const int S = 2, W = 34, H = 16;
+  const int16_t y0 = 16;
+  if (heliVorigeX == -999) { scherm->fillScreen(ZWART); heliVorigeX = -W * S; }
+  int16_t x = (int16_t)(-W * S + (long)(128 + W * S) * t / HELI_VLUCHT_MS);
+  if (x > heliVorigeX) {
+    int16_t a = heliVorigeX < 0 ? 0 : heliVorigeX;
+    if (x > a) scherm->fillRect(a, y0, x - a, H * S, ZWART);
+  }
+  heliVorigeX = x;
+  spriteGroot(HELI_GROOT, W, H, x, y0, S, true, nu, D_MMT);
+  const int8_t *ro = ROTOR_GROOT[(nu / 45) % 4];
+  for (int16_t c = ro[1]; c <= ro[2]; c++) {
+    int16_t px = x + c * S;
+    if (px >= 0 && px < 128) scherm->fillRect(px, y0 + ro[0] * S, S, S, scherm->color565(150, 150, 150));
+  }
+}
+
+// ---------- vuurwerk (1 januari 00:00, één minuut)
+// Vuurpijlen gaan omhoog en spatten uiteen in vonken die vallen en uitdoven. Alleen de punten die
+// veranderen worden getekend (geen knipperen).
+#define MAX_VONK 120
+Vonk *vonken = nullptr;
+uint8_t *vuurNu = nullptr, *vuurVorig = nullptr;  // 128x34 kleurnummers (0 = zwart)
+uint32_t vuurVolgende = 0, vuurVorigeFrame = 0;
+const uint8_t VUUR_KLEUR[8][3] = {{0, 0, 0}, {255, 60, 60}, {255, 200, 0}, {60, 220, 90}, {80, 140, 255}, {220, 80, 255}, {255, 255, 255}, {255, 140, 0}};
+const char *vuurRegel1 = nullptr, *vuurRegel2 = nullptr;  // andere tekst onder het vuurwerk (feestshow)
+void stopVuurwerk() {
+  free(vonken); free(vuurNu); free(vuurVorig);
+  vonken = nullptr; vuurNu = vuurVorig = nullptr;
+}
+void tekenVuurwerk(uint32_t nu, bool alles) {
+  const int VH = 34;  // vuurwerk boven in het scherm, tekst eronder
+  if (!vonken) {
+    vonken = (Vonk *)calloc(MAX_VONK, sizeof(Vonk));
+    vuurNu = (uint8_t *)calloc(128 * VH, 1);
+    vuurVorig = (uint8_t *)calloc(128 * VH, 1);
+    if (!vonken || !vuurNu || !vuurVorig) { stopVuurwerk(); return; }
+    alles = true;
+    vuurVorigeFrame = nu;
+  }
+  if (alles) {
+    scherm->fillScreen(ZWART);
+    memset(vuurVorig, 0, 128 * VH);
+    TijdNu t = tijdNu();
+    char j[24];
+    snprintf(j, sizeof(j), "%d", t.ok ? t.jaar : 2027);
+    if (vuurRegel1) kopie(j, vuurRegel1, sizeof(j));
+    inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
+    inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
+  }
+  float dt = (nu - vuurVorigeFrame) / 1000.0f;
+  if (dt > 0.1f) dt = 0.1f;
+  vuurVorigeFrame = nu;
+  // nieuwe vuurpijl
+  if ((int32_t)(nu - vuurVolgende) >= 0) {
+    vuurVolgende = nu + 350 + esp_random() % 500;
+    for (int i = 0; i < MAX_VONK; i++)
+      if (vonken[i].leven <= 0) {
+        vonken[i] = {(float)(14 + esp_random() % 100), (float)VH, 0, -(38.0f + esp_random() % 14), (uint8_t)(1 + esp_random() % 7), -1};
+        break;
+      }
+  }
+  memset(vuurNu, 0, 128 * VH);
+  for (int i = 0; i < MAX_VONK; i++) {
+    Vonk &v = vonken[i];
+    if (v.leven == 0) continue;
+    if (v.leven < 0) {  // pijl op weg omhoog; op het hoogste punt: uiteenspatten
+      v.y += v.vy * dt;
+      v.vy += 30 * dt;
+      if (v.vy > -6) {
+        int n = 0;
+        for (int k = 0; k < MAX_VONK && n < 18; k++)
+          if (vonken[k].leven == 0) {
+            float hoek = n * (2 * PI / 18), snel = 10 + esp_random() % 8;
+            vonken[k] = {v.x, v.y, cosf(hoek) * snel, sinf(hoek) * snel, v.kleur, (int16_t)(900 + esp_random() % 500)};
+            n++;
+          }
+        v.leven = 0;
+        continue;
+      }
+    } else {
+      v.x += v.vx * dt;
+      v.y += v.vy * dt;
+      v.vy += 14 * dt;
+      v.leven -= (int16_t)(dt * 1000);
+      if (v.leven <= 0) { v.leven = 0; continue; }
+    }
+    int16_t x = (int16_t)v.x, y = (int16_t)v.y;
+    if (x >= 0 && x < 128 && y >= 0 && y < VH) vuurNu[y * 128 + x] = v.leven < 0 ? 7 : (v.leven < 300 && (nu / 60) % 2 ? 0 : v.kleur);
+  }
+  for (int i = 0; i < 128 * VH; i++)
+    if (vuurNu[i] != vuurVorig[i]) {
+      const uint8_t *k = VUUR_KLEUR[vuurNu[i]];
+      scherm->drawPixel(i % 128, i / 128, scherm->color565(k[0], k[1], k[2]));
+    }
+  uint8_t *tmp = vuurVorig; vuurVorig = vuurNu; vuurNu = tmp;
+}
+
+// ---------- feestshow (versie 5.1, knop in de app): optocht van ambulance, brandweer en politie,
+// de Lifeliner vliegt over, daarna vuurwerk met een felicitatie. 30 seconden.
+bool showAan = false;
+uint32_t showStart = 0;
+int showFase = -1;
+const uint32_t SHOW_AUTO_MS = 3000, SHOW_TOTAAL_MS = 30000;
+void tekenVuurwerk(uint32_t nu, bool alles);
+void tekenOptocht(uint8_t d, uint32_t tt, bool alles, uint32_t nu) {
+  const int S = 2, W = 34, H = 15;
+  const int16_t y0 = 4, grond = y0 + 16 * S + 1;
+  static int16_t vorigeX = -W * S;
+  if (alles) {
+    scherm->fillScreen(ZWART);
+    for (int16_t gx = 0; gx < 128; gx++) scherm->drawPixel(gx, grond, rgb(60, 60, 60));
+    inMidden("FEEST!", 46, 2, GEEL);
+    vorigeX = -W * S;
+  }
+  int16_t x = (int16_t)(-W * S + (long)(128 + W * S) * tt / SHOW_AUTO_MS);
+  if (x > vorigeX) {
+    int16_t a = vorigeX < 0 ? 0 : vorigeX;
+    if (x > a) scherm->fillRect(a, y0, x - a, H * S + 6, ZWART);
+  }
+  vorigeX = x;
+  const char *const *pl = d == D_BRW ? BRW_GROOT : d == D_POL ? POL_GROOT : AMBU_GROOT;
+  spriteGroot(pl, W, H, x, y0, S, true, nu, d);
+  int wiel = (x / 2 + 64) % 4;
+  for (int n = 0; n < 2; n++) spriteGroot(WIEL_GROOT[wiel], 5, 5, x + (n ? 22 : 4) * S, y0 + 12 * S, S, true, nu);
+}
+void tekenShow(uint32_t nu, bool alles) {
+  uint32_t t = millis() - showStart;
+  int fase = t < 3 * SHOW_AUTO_MS ? t / SHOW_AUTO_MS : t < 3 * SHOW_AUTO_MS + HELI_VLUCHT_MS ? 3 : 4;
+  if (fase != showFase) {
+    showFase = fase;
+    alles = true;
+    if (fase == 3) heliVorigeX = -999;
+    if (fase == 4) {
+      static char naam[24];
+      kopie(naam, inst.vjNaam[0] ? inst.vjNaam : "FEEST", sizeof(naam));
+      vuurRegel1 = naam;
+      vuurRegel2 = "HIEP HIEP HOERA!";
+      stopVuurwerk();
+    }
+  }
+  const uint8_t volg[3] = {D_AMBU, D_BRW, D_POL};
+  if (fase < 3) tekenOptocht(volg[fase], t % SHOW_AUTO_MS, alles, nu);
+  else if (fase == 3) tekenHeliVlucht(t - 3 * SHOW_AUTO_MS, nu);
+  else tekenVuurwerk(nu, alles);
+}
+void startShow() {
+  stopVuurwerk();
+  showAan = true;
+  showStart = millis();
+  showFase = -1;
+  feestTot = millis() + SHOW_TOTAAL_MS;
+  schermOpnieuw = true;
+  if (inst.geluid && !isNacht()) { speler.volume(inst.volume); speler.speel(HAPPY_BIRTHDAY); }
+}
+
+int16_t tekstBreedte(const char *s, uint8_t sz) {
+  int l = strlen(s);
+  return l ? l * 6 * sz - sz : 0;
+}
+
+// Vakken waar op het rustscherm tekst of een plaatje staat (sneeuw valt daar achter langs)
+#define MAX_VAK 40
+Vak rustVak[MAX_VAK];
+int nRustVak = 0;
+bool rustVakOpnemen = false;
+void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h) {
+  if (rustVakOpnemen && nRustVak < MAX_VAK) rustVak[nRustVak++] = {(int16_t)(x - 1), (int16_t)(y - 1), (int16_t)(w + 2), (int16_t)(h + 2)};
+}
+bool inRustVak(int16_t x, int16_t y) {
+  for (int i = 0; i < nRustVak; i++)
+    if (x >= rustVak[i].x && x < rustVak[i].x + rustVak[i].w && y >= rustVak[i].y && y < rustVak[i].y + rustVak[i].h) return true;
+  return false;
+}
+void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur) {
+  neemVakOp(x, y, tekstBreedte(s, sz), 7 * sz);
+  scherm->setTextSize(sz);
+  scherm->setTextColor(kleur);
+  scherm->setCursor(x, y);
+  scherm->print(s);
+}
+
+// Tekst in een vak van breedte wA: staat stil als hij past, schuift anders.
+// alleenSchuivend = true: stilstaande tekst niet opnieuw tekenen (die staat er al).
+bool schuif(const char *s, int16_t x0, int16_t wA, int16_t y, uint8_t sz, uint16_t kleur, uint32_t nu, bool alleenSchuivend) {
+  int16_t w = tekstBreedte(s, sz);
+  if (w <= wA) {
+    if (!alleenSchuivend) tekst(s, x0, y, sz, kleur);
+    return false;
+  }
+  int16_t o = (nu / 45) % (w + wA + 16);
+  scherm->fillRect(x0, y, wA, 7 * sz, ZWART);
+  scherm->klem(x0, y, x0 + wA - 1, y + 7 * sz - 1);
+  tekst(s, x0 + wA - o, y, sz, kleur);
+  scherm->geenKlem();
+  return true;
+}
+
+// Woorden verdelen over regels van max 20 tekens.
+int verdeel(const char *s, char regels[][21], int maxRegels, bool &tePassen) {
+  int n = 0;
+  char cur[21] = "";
+  tePassen = true;
+  char buf[160];
+  kopie(buf, s, sizeof(buf));
+  for (char *w = strtok(buf, " "); w; w = strtok(nullptr, " ")) {
+    if (strlen(w) > 20) tePassen = false;
+    if (strlen(cur) + (cur[0] ? 1 : 0) + strlen(w) <= 20) {
+      if (cur[0]) strcat(cur, " ");
+      strncat(cur, w, 20 - strlen(cur));
+    } else {
+      if (n < maxRegels) kopie(regels[n], cur, 21);
+      n++;
+      kopie(cur, w, sizeof(cur));
+    }
+  }
+  if (cur[0]) { if (n < maxRegels) kopie(regels[n], cur, 21); n++; }
+  return n;
+}
+
+// Omschrijving: twee vaste regels (y=44 en y=53). Past het niet, dan blijft
+// regel 1 staan en schuift de rest over regel 2.
+char rest[160];
+// Geeft terug vanaf welke x beide regels leeg zijn (-1 = er schuift iets).
+// *eindRegel2 = vanaf welke x regel 2 leeg is (2 als regel 2 helemaal leeg is).
+int16_t tekenOmschrijving(const char *s, uint32_t nu, bool alleenSchuivend, int16_t *eindRegel2) {
+  char r[8][21];
+  bool past;
+  int n = verdeel(s, r, 8, past);
+  if (n <= 2 && past) {
+    if (!alleenSchuivend) for (int i = 0; i < n; i++) tekst(r[i], 2, 44 + i * 9, 1, WIT);
+    int16_t e1 = 2 + tekstBreedte(r[0], 1), e2 = n == 2 ? 2 + tekstBreedte(r[1], 1) : 2;
+    if (n == 0) e1 = 2;
+    *eindRegel2 = e2;
+    return e1 > e2 ? e1 : e2;
+  }
+  if (!alleenSchuivend) tekst(r[0], 2, 44, 1, WIT);
+  // rest = alles na de eerste regel
+  const char *p = s + strlen(r[0]);
+  while (*p == ' ') p++;
+  kopie(rest, p, sizeof(rest));
+  schuif(rest, 2, 124, 53, 1, WIT, nu, alleenSchuivend);
+  *eindRegel2 = -1;
+  return -1;
+}
+
+void tekenMelding(uint32_t nu, bool alles) {
+  const Melding &m = huidig;
+  uint16_t k = KLEUR[m.dienst];
+  // Lifeliner: eerst vliegt de helikopter over het scherm, daarna de melding
+  if (inst.heli && m.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) {
+    if (alles) heliVorigeX = -999;
+    tekenHeliVlucht(millis() - huidigStart, nu);
+    return;
+  }
+  if (heliVorigeX != -999) { heliVorigeX = -999; alles = true; }
+  if (alles) {
+    scherm->fillScreen(ZWART);
+    char kop[24];
+    snprintf(kop, sizeof(kop), "%s %s", DIENST_KORT[m.dienst], m.tijd);
+    tekst(kop, 2, 2, 1, k);
+    // prio rechtsboven in de dienstkleur; bij VWS staat "VWS" ervoor (10 dec): "VWS A2"
+    char pr[12];
+    snprintf(pr, sizeof(pr), "%s%s%s", m.vws ? "VWS" : "", m.vws && m.prio[0] ? " " : "", m.prio);
+    int16_t xPrio = 126 - tekstBreedte(pr, 1);
+    if (pr[0]) tekst(pr, xPrio, 2, 1, k);
+    scherm->drawFastHLine(2, 11, 124, k);
+    scherm->drawFastHLine(2, 41, 124, k);
+    // Striping (10 dec): alleen in de bovenbalk, altijd op dezelfde plek en even breed,
+    // tussen "AMBU 14:35" (eindigt op x 60) en de prio (begint op x 115). Bij VWS is de prio breder:
+    // dan begint de striping op dezelfde plek maar stopt hij 3 punten voor "VWS".
+    if (inst.striping) {
+      int16_t w = STRIP_W;
+      if (pr[0] && STRIP_X + w > xPrio - 3) w = xPrio - 3 - STRIP_X;
+      tekenStriping(m.dienst, STRIP_X, 2, w, 7);
+    }
+  }
+  const char *eh = m.eenheden[0] ? m.eenheden : "EENHEID ONBEKEND";
+  schuif(eh, 2, 124, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
+  schuif(m.plaats, 2, 124, 24, 2, WIT, nu, !alles);  // plaats altijd grootte 2
+  int16_t eind2;
+  // UPDATE (zelfde incident, hogere prio of opgeschaald) staat vooraan in de omschrijving
+  static char oms[180];
+  snprintf(oms, sizeof(oms), "%s%s", m.update ? "UPDATE: " : "", m.omschrijving);
+  int16_t vrij = tekenOmschrijving(oms, nu, !alles, &eind2);
+  // Ruimte rechtsonder (naast/onder de omschrijving, minstens 30 punten): voertuig van de dienst, elke beurt
+  // opnieuw. Ambulance (instelling "am"), brandweer en politie ("vt"), Lifeliner-helikopter ("hk").
+  bool magVoertuig = (m.dienst == D_AMBU && inst.ambuRijdt) || ((m.dienst == D_BRW || m.dienst == D_POL) && inst.voertuigen) ||
+                     (m.dienst == D_MMT && inst.heli);
+  bool ambu = magVoertuig && vrij >= 0 && 126 - (vrij + 3) >= 30;
+  bool zwaai = m.crit || !strcmp(m.prio, "A0") || !strcmp(m.prio, "A1") || !strcmp(m.prio, "P1") || m.dienst == D_MMT ||
+              m.dienst == D_POL || m.grip;  // politie: altijd zwaailichten (de feed geeft bij politie bijna nooit een prioriteit)
+  if (m.vws) zwaai = false;  // voorwaardenscheppend: geen spoed naar een patiënt
+  if (ambu) tekenVoertuig(m.dienst, vrij + 3, zwaai, nu);
+  // A0/reanimatie: knipperende rode rand
+  if (m.crit) {
+    uint16_t c = ((nu / 350) % 2 == 0) ? ROOD : ZWART;
+    scherm->drawRect(0, 0, 128, 64, c);
+    scherm->drawRect(1, 1, 126, 62, c);
+  }
+}
+
+const char *DAGEN[7] = {"ZO", "MA", "DI", "WO", "DO", "VR", "ZA"};
+const char *MAANDEN[12] = {"JAN", "FEB", "MRT", "APR", "MEI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEC"};
+
+void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur) {
+  tekst(s, (128 - tekstBreedte(s, sz)) / 2, y, sz, kleur);
+}
+
+// Rust: klok, datum, (weer) en onderaan om de 6 seconden iets anders: meldingen vandaag, de jaarteller,
+// het record en op je verjaardag een felicitatie. GEEN VERBINDING blijft altijd staan.
+// 's Nachts (als dat aan staat): alles in gedimd rood.
+bool nachtRoodNu() { return inst.nachtRood && isNacht(); }
+#define RUST_WISSEL_MS 6000
+int rustRegels(char regels[][24], bool *regenboog) {
+  int n = 0;
+  if (inst.seizoen) {  // feestdagen in de wisselregel
+    TijdNu t = tijdNu();
+    const char *f = nullptr;
+    if (t.ok && t.maand == 12 && t.dag >= 24 && t.dag <= 26) f = "FIJNE KERSTDAGEN";
+    else if (t.ok && t.maand == 12 && t.dag == 31) f = "FIJNE JAARWISSELING";
+    else if (seizoenNu() == 2) f = "FIJNE KONINGSDAG";
+    if (f) { kopie(regels[n], f, 24); regenboog[n++] = true; }
+  }
+  if (isJarig()) {
+    snprintf(regels[n], 24, "%s IS JARIG!", inst.vjNaam[0] ? inst.vjNaam : "IEMAND");
+    if (tekstBreedte(regels[n], 1) > 124) kopie(regels[n], "HIEP HIEP HOERA!", 24);
+    regenboog[n++] = true;
+  }
+  snprintf(regels[n], 24, tellerVandaag == 1 ? "%d MELDING VANDAAG" : "%d MELDINGEN VANDAAG", tellerVandaag);
+  regenboog[n++] = false;
+  if (inst.jaarAan && jaarT.jaar) {
+    snprintf(regels[n], 24, "%d: %u MMT %u A1", jaarT.jaar, jaarT.mmt, jaarT.a1);
+    if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "%u MMT %u A1", jaarT.mmt, jaarT.a1);
+    regenboog[n++] = false;
+    if (jaarT.recA1 || jaarT.recMmt) {
+      snprintf(regels[n], 24, "RECORD: %u A1 %u MMT", jaarT.recA1, jaarT.recMmt);
+      regenboog[n++] = false;
+    }
+  }
+  return n;
+}
+// ---------- seizoensklok (versie 5.1, aan/uit in de app): december sneeuw, Koningsdag oranje
+// 0 = gewoon, 1 = december (sneeuw), 2 = Koningsdag (27 april; valt die op zondag, dan 26 april)
+int seizoenNu() {
+  if (!inst.seizoen) return 0;
+  TijdNu t = tijdNu();
+  if (!t.ok) return 0;
+  if (t.maand == 12) return 1;
+  if (t.maand == 4 && ((t.dag == 27 && t.wdag != 0) || (t.dag == 26 && t.wdag == 6))) return 2;
+  return 0;
+}
+// ---------- achtergrond van het rustscherm (versie 5.2): volgt het weer, anders de seizoensklok
+// Alles valt achter de tekst langs (niet over de cijfers heen). Zie WeerAnim.h.
+WeerAnim anim;
+uint8_t weerTestSoort = 0, weerTestSterkte = 2;  // test vanuit de app: 1 minuut een bepaalde soort
+uint32_t weerTestTot = 0;
+bool rustVrij(int16_t x, int16_t y) { return !inRustVak(x, y); }
+// Welke achtergrond nu? sterkte 1-3 (motregen of plensbui, een paar vlokken of veel).
+uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
+  sterkte = 2;
+  nacht = false;
+  if (nachtRoodNu()) return WA_GEEN;
+  if (weerTestTot) {
+    if ((int32_t)(millis() - weerTestTot) < 0) { sterkte = weerTestSterkte; nacht = weerTestSoort == WA_STERREN; return weerTestSoort; }
+    weerTestTot = 0;
+  }
+  if (inst.weerAnim && weer.geldig && millis() - weer.wanneer < 2UL * 3600 * 1000) {
+    TijdNu t = tijdNu();
+    int uur = t.ok ? t.uur : 12;
+    nacht = uur < 7 || uur >= 19;  // zelfde als het weerplaatje
+    uint8_t s;
+    weerAnimVan(weer.code, nacht, s, sterkte);
+    return s;
+  }
+  if (seizoenNu() == 1) return WA_SNEEUW;  // december zonder weer: sneeuw zoals eerst
+  return WA_GEEN;
+}
+void sneeuwGrond() {  // laagje sneeuw op de onderste rijen
+  uint16_t k = rgb(170, 170, 190);
+  for (int16_t x = 0; x < 128; x++) {
+    scherm->drawPixel(x, 63, k);
+    if (x % 9 < 4 || x % 13 < 2) scherm->drawPixel(x, 62, k);
+  }
+}
+
+// ---------- tijd tekenen met het thema (effect) en de cijferstijl (versie 5.2)
+uint16_t mengKleur(const uint8_t *a, const uint8_t *b, int i, int n) {
+  if (n <= 0) return rgb(a[0], a[1], a[2]);
+  return rgb(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, a[2] + (b[2] - a[2]) * i / n);
+}
+uint16_t tintKleur(int h) {  // 0 = rood ... 300 = paars
+  h = ((h % 360) + 360) % 360;
+  int x = 255 * (60 - abs(h % 120 - 60)) / 60;
+  if (h < 60) return rgb(255, x, 0);
+  if (h < 120) return rgb(x, 255, 0);
+  if (h < 180) return rgb(0, 255, x);
+  if (h < 240) return rgb(0, x, 255);
+  if (h < 300) return rgb(x, 0, 255);
+  return rgb(255, 0, x);
+}
+// Digitale cijfers: zeven streepjes in hetzelfde vak als een gewoon cijfer (5x7 keer de grootte).
+const uint8_t SEGMENTEN[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  // a=1 b=2 c=4 d=8 e=16 f=32 g=64
+void segmentCijfer(char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
+  uint8_t m = c == '-' ? 0x40 : (c >= '0' && c <= '9') ? SEGMENTEN[c - '0'] : 0;
+  if (!m) { scherm->drawChar(x, y, c, k, k, sz); return; }  // dubbele punt en de rest: gewoon
+  int16_t T = sz, W = 5 * sz, H = 7 * sz, ym = (H - T) / 2;
+  if (m & 1) scherm->fillRect(x + T, y, W - 2 * T, T, k);
+  if (m & 2) scherm->fillRect(x + W - T, y + T, T, ym - T, k);
+  if (m & 4) scherm->fillRect(x + W - T, y + ym + T, T, H - 2 * T - ym, k);
+  if (m & 8) scherm->fillRect(x + T, y + H - T, W - 2 * T, T, k);
+  if (m & 16) scherm->fillRect(x, y + ym + T, T, H - 2 * T - ym, k);
+  if (m & 32) scherm->fillRect(x, y + T, T, ym - T, k);
+  if (m & 64) scherm->fillRect(x + T, y + ym, W - 2 * T, T, k);
+}
+void tijdTekens(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t k, int alleen) {  // alleen = -1: alle tekens
+  for (int i = 0; s[i]; i++, x += 6 * sz) {
+    if (alleen >= 0 && i != alleen) continue;
+    if (inst.klokStijl == 1) segmentCijfer(s[i], x, y, sz, k);
+    else scherm->drawChar(x, y, s[i], k, k, sz);
+  }
+}
+void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
+  int16_t w = tekstBreedte(s, sz), x = (128 - w) / 2;
+  neemVakOp(x, y, w, 7 * sz);
+  bool op = rustVakOpnemen;
+  rustVakOpnemen = false;
+  if (t.effect == 1) {  // verloop van boven naar onder: per rij van het lettertype een eigen kleur
+    for (int r = 0; r < 7; r++) {
+      scherm->klem(0, y + r * sz, 127, y + r * sz + sz - 1);
+      tijdTekens(s, x, y, sz, mengKleur(t.t1, t.t2, r, 6), -1);
+    }
+  } else if (t.effect == 2 || t.effect == 3) {  // verloop of regenboog van links naar rechts
+    int n = (w + sz - 1) / sz;
+    for (int c = 0; c < n; c++) {
+      scherm->klem(x + c * sz, 0, x + c * sz + sz - 1, 63);
+      tijdTekens(s, x, y, sz, t.effect == 2 ? mengKleur(t.t1, t.t2, c, n - 1) : tintKleur(c * 300 / (n > 1 ? n - 1 : 1)), -1);
+    }
+  } else if (t.effect == 4) {  // cijfers om en om in kleur 1 en 2; de dubbele punt in de datumkleur
+    int nr = 0;
+    for (int i = 0; s[i]; i++) {
+      bool cijfer = s[i] >= '0' && s[i] <= '9';
+      uint16_t k = !cijfer ? rgb(t.dat[0], t.dat[1], t.dat[2]) : (nr++ % 2) ? rgb(t.t2[0], t.t2[1], t.t2[2]) : rgb(t.t1[0], t.t1[1], t.t1[2]);
+      tijdTekens(s, x, y, sz, k, i);
+    }
+  } else tijdTekens(s, x, y, sz, rgb(t.t1[0], t.t1[1], t.t1[2]), -1);
+  scherm->geenKlem();
+  rustVakOpnemen = op;
+}
+
+void tekenRust() {
+  scherm->fillScreen(ZWART);
+  nRustVak = 0;
+  rustVakOpnemen = true;
+  char buf[24];
+  bool rood = nachtRoodNu();
+  int seizoen = rood ? 0 : seizoenNu();
+  ThemaDef th = themaNu;  // 's nachts rood en op Koningsdag oranje, anders het gekozen thema
+  if (rood || seizoen == 2) {
+    const ThemaDef vast = rood ? ThemaDef{{200, 0, 0}, {200, 0, 0}, {110, 0, 0}, 0} : ThemaDef{{255, 110, 0}, {255, 110, 0}, {190, 80, 0}, 0};
+    th = vast;
+  }
+  uint16_t kKlok = rgb(th.t1[0], th.t1[1], th.t1[2]);
+  uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
+  uint16_t oudDatum = DATUM;
+  DATUM = kDatum;  // tekenWeerRegel gebruikt DATUM
+  bool metWeer = inst.weerAan && weer.geldig && millis() - weer.wanneer < 2UL * 3600 * 1000;
+  bool g = inst.klokGroot;
+  // zonder weer: precies de indeling van eerst
+  int16_t yTijd = metWeer ? (g ? 1 : 3) : (g ? 4 : 8);
+  int16_t yDatum = metWeer ? (g ? 31 : 27) : (g ? 38 : 36);
+  int16_t yOnder = metWeer ? (g ? 54 : 52) : 50;
+  TijdNu t = tijdNu();
+  if (t.ok) {
+    snprintf(buf, sizeof(buf), "%02d:%02d", t.uur, t.min);
+    tekenTijd(buf, yTijd, g ? 4 : 3, th);
+    snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
+    inMidden(buf, yDatum, 1, kDatum);
+  } else {
+    tekenTijd("--:--", yTijd, g ? 4 : 3, th);
+  }
+  if (metWeer) tekenWeerRegel(g ? 42 : 39, rood);
+  if (geenVerbinding()) inMidden("GEEN VERBINDING", yOnder, 1, rood ? kDatum : ROOD);
+  else {
+    char regels[5][24];
+    bool rb[5];
+    int n = rustRegels(regels, rb);
+    int i = (millis() / RUST_WISSEL_MS) % n;
+    if (rb[i] && !rood) {
+      int16_t x = (128 - tekstBreedte(regels[i], 1)) / 2;
+      for (int c = 0; regels[i][c]; c++) {
+        char s[2] = {regels[i][c], 0};
+        tekst(s, x + c * 6, yOnder, 1, regenboogKleur(c, 0));
+      }
+    } else inMidden(regels[i], yOnder, 1, kDatum);
+  }
+  uint8_t st;
+  bool nacht;
+  if (animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();
+  rustVakOpnemen = false;
+  (void)kKlok;
+  DATUM = oudDatum;
+}
+
+// ===================================================================== eigen bericht tekenen
+
+// Zelfde opmaak als het voorbeeld in de telefoon-app: zo groot mogelijk (3 of 2), woorden heel
+// laten, in het midden. Past het niet: korte tekst (tot 60 tekens) groot laten schuiven, lange
+// tekst klein (grootte 1) als dat past, anders ook schuiven.
+Opmaak opm;
+char berichtEenRegel[104];
+
+// Versie 5.2: in pixels gerekend, want een emoji is 8 breed en een letter 6. Zonder emoji precies als eerst.
+void maakOpmaak(const char *t, Opmaak &o) {
+  const uint8_t maten[3] = {3, 2, 1};
+  for (uint8_t mi = 0; mi < 3; mi++) {
+    uint8_t sz = maten[mi];
+    if (sz == 1 && strlen(t) <= 60) break;  // korte tekst niet klein maken, maar groot laten schuiven
+    int max = (64 + sz) / (8 * sz);
+    int n = 0;
+    bool past = true;
+    const char *p = t;
+    while (past) {
+      // één stuk tot de volgende Enter
+      const char *eind = strchr(p, '\n');
+      if (!eind) eind = p + strlen(p);
+      char cur[22] = "";
+      const char *w = p;
+      while (w < eind && past) {
+        while (w < eind && *w == ' ') w++;
+        if (w >= eind) break;
+        const char *we = w;
+        while (we < eind && *we != ' ') we++;
+        int wl = we - w, cl = strlen(cur);
+        if (berichtBreedte(w, sz, wl) > 128 || wl > 21) { past = false; break; }
+        char probeer[44];
+        memcpy(probeer, cur, cl);
+        probeer[cl] = ' ';
+        memcpy(probeer + cl + 1, w, wl);
+        probeer[cl + 1 + wl] = 0;
+        if (!cl) { memcpy(cur, w, wl); cur[wl] = 0; }
+        else if (cl + 1 + wl <= 21 && berichtBreedte(probeer, sz) <= 128) strcpy(cur, probeer);
+        else {
+          if (n >= max) { past = false; break; }
+          strcpy(o.r[n++], cur);
+          memcpy(cur, w, wl);
+          cur[wl] = 0;
+        }
+        w = we;
+      }
+      if (!past) break;
+      if (n >= max) { past = false; break; }
+      strcpy(o.r[n++], cur);
+      if (!*eind) break;
+      p = eind + 1;
+    }
+    while (n > 0 && !o.r[n - 1][0]) n--;  // lege regels aan het eind weg
+    if (past && n > 0 && n <= max) {
+      o.sz = sz;
+      o.n = n;
+      o.schuif = false;
+      return;
+    }
+  }
+  o.sz = 2;
+  o.n = 1;
+  o.schuif = true;
+  // Enters worden spaties
+  int j = 0;
+  for (const char *p = t; *p && j < (int)sizeof(berichtEenRegel) - 1; p++) {
+    if (*p == '\n') { if (j && berichtEenRegel[j - 1] != ' ') berichtEenRegel[j++] = ' '; }
+    else berichtEenRegel[j++] = *p;
+  }
+  berichtEenRegel[j] = 0;
+}
+
+uint16_t regenboogKleur(int i, uint32_t nu) {
+  int h = (i * 25 + nu / 10) % 360;
+  int x = 255 * (60 - abs(h % 120 - 60)) / 60;  // stijgend/dalend deel
+  uint8_t r, g, b;
+  if (h < 60) { r = 255; g = x; b = 0; }
+  else if (h < 120) { r = x; g = 255; b = 0; }
+  else if (h < 180) { r = 0; g = 255; b = x; }
+  else if (h < 240) { r = 0; g = x; b = 255; }
+  else if (h < 300) { r = x; g = 0; b = 255; }
+  else { r = 255; g = 0; b = x; }
+  return scherm->color565(r, g, b);
+}
+
+// Eén teken van een bericht: een letter in de kleur van het bericht, of een emoji in zijn eigen kleuren.
+void berichtTeken(unsigned char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
+  if (isEmoji(c)) tekenEmoji(scherm, c, x, y, sz);
+  else scherm->drawChar(x, y, c, k, k, sz);  // zelfde kleur als achtergrond = doorzichtig
+}
+// Tekst teken voor teken (voor regenboog). eerste = nummer van het eerste teken (voor de kleur).
+void tekstBericht(const char *s, int16_t x, int16_t y, uint8_t sz, int eerste, uint32_t nu) {
+  for (int i = 0; s[i]; i++) {
+    uint16_t k = bericht.regenboog ? regenboogKleur(eerste + i, nu) : bericht.k565;
+    berichtTeken((unsigned char)s[i], x, y, sz, k);
+    x += tekenStap((unsigned char)s[i]) * sz;
+  }
+}
+
+uint32_t vorigeRegenboog = 0;
+void tekenBericht(uint32_t nu, bool alles) {
+  if (alles) {
+    scherm->fillScreen(ZWART);
+    maakOpmaak(bericht.tekst, opm);
+  }
+  uint8_t sz = opm.sz;
+  if (opm.schuif) {
+    int16_t w = berichtBreedte(berichtEenRegel, sz);
+    int16_t o = (nu / 30) % (w + 128 + 16);
+    scherm->fillRect(0, 25, 128, 7 * sz, ZWART);
+    scherm->klem(0, 25, 127, 25 + 7 * sz - 1);
+    // alleen de tekens die (deels) in beeld zijn
+    int16_t x = 128 - o;
+    for (int i = 0; berichtEenRegel[i]; i++) {
+      unsigned char c = berichtEenRegel[i];
+      int16_t stap = tekenStap(c) * sz;
+      if (x > 127) break;
+      if (x + stap >= 0) berichtTeken(c, x, 25, sz, bericht.regenboog ? regenboogKleur(i, nu) : bericht.k565);
+      x += stap;
+    }
+    scherm->geenKlem();
+    return;
+  }
+  // stilstaande tekst: één keer tekenen; regenboog elke 80 ms opnieuw kleuren
+  if (!alles && !(bericht.regenboog && nu - vorigeRegenboog >= 80)) return;
+  vorigeRegenboog = nu;
+  int16_t h = opm.n * 8 * sz - sz, y0 = (64 - h) / 2;
+  int idx = 0;
+  for (int i = 0; i < opm.n; i++) {
+    int16_t w = berichtBreedte(opm.r[i], sz);
+    tekstBericht(opm.r[i], (128 - w) / 2, y0 + i * 8 * sz, sz, idx, nu);
+    idx += strlen(opm.r[i]);
+  }
+}
+
+uint16_t kleurVanHex(const char *h) {
+  if (!isHex(h)) return scherm->color565(255, 255, 255);
+  long v = strtol(h + 1, nullptr, 16);
+  return scherm->color565((v >> 16) & 255, (v >> 8) & 255, v & 255);
+}
+
+int berichtRestSeconden() {
+  if (!bericht.actief) return 0;
+  if (!bericht.duurMs) return -1;
+  uint32_t weg = millis() - bericht.start;
+  return weg >= bericht.duurMs ? 0 : (bericht.duurMs - weg) / 1000;
+}
+
+// ===================================================================== opstart- en wifischermen
+
+void tekenVerbinden(const char *ssid, uint32_t bezig, uint32_t totaal) {
+  static bool kop = false;
+  if (!kop) {
+    scherm->fillScreen(ZWART);
+    inMidden("LICHTKRANT", 6, 2, KLOK);
+    inMidden("VERBINDEN MET", 28, 1, DATUM);
+    char s[22];
+    kopie(s, ssid, sizeof(s));
+    inMidden(s, 38, 1, WIT);
+    scherm->drawRect(13, 52, 102, 6, GRIJS);
+    kop = true;
+  }
+  int w = 100L * (bezig > totaal ? totaal : bezig) / totaal;
+  if (w > 0) scherm->fillRect(14, 53, w, 4, KLOK);
+}
+
+void tekenVerbonden() {
+  scherm->fillScreen(ZWART);
+  inMidden("VERBONDEN!", 3, 2, GROEN);
+  inMidden("OPEN OP JE TELEFOON:", 24, 1, DATUM);
+  inMidden("lichtkrant.local", 36, 1, WIT);
+  String ip = WiFi.localIP().toString();
+  inMidden(ip.c_str(), 48, 1, WIT);
+}
+
+void tekenMislukt() {
+  scherm->fillScreen(ZWART);
+  inMidden("WIFI LUKT NIET", 6, 1, ROOD);
+  inMidden("KLOPT HET", 22, 1, WIT);
+  inMidden("WACHTWOORD?", 32, 1, WIT);
+  inMidden(apModus ? "PROBEER OPNIEUW" : "OUDE WIFI BLIJFT", 50, 1, GRIJS);
+}
+
+void tekenInstelmodus() {
+  scherm->fillScreen(ZWART);
+  inMidden("WIFI INSTELLEN", 1, 1, GEEL);
+  tekst("1 VERBIND MET WIFI:", 2, 13, 1, DATUM);
+  tekst(apNaam, 8, 23, 1, WIT);
+  tekst("2 OPEN IN BROWSER:", 2, 36, 1, DATUM);
+  tekst("192.168.4.1", 8, 46, 1, WIT);
+  if (wifiPoging == WP_BEZIG && !pogingStil) inMidden("VERBINDEN...", 56, 1, GEEL);
+}
+
+void toonInfo(Info i, uint32_t ms) {
+  info = i;
+  infoTot = millis() + ms;
+  schermOpnieuw = true;
+}
+
+// ===================================================================== helderheid
+
+uint8_t gezetteHelderheid = 255;
+float lichtGemiddeld = -1;
+bool felScherm = false;  // melding, bericht of opstart/wifi-scherm: helderheid "melding"
+
+void regelHelderheid() {
+  uint8_t doel = felScherm ? inst.helderMelding : inst.helderRust;
+  if (inst.lichtsensor) {
+    int ruw = analogRead(LICHT_PIN);  // 0 = donker, 4095 = heel licht
+    lichtGemiddeld = lichtGemiddeld < 0 ? ruw : lichtGemiddeld * 0.95f + ruw * 0.05f;
+    float f = 0.2f + 0.8f * (lichtGemiddeld > LICHT_VOL ? 1.0f : lichtGemiddeld / (float)LICHT_VOL);
+    if (inst.zonVolgen) f = 0.7f * f + 0.3f * zonFactor();  // lichtsensor 70 procent, zon 30 procent
+    doel = (uint8_t)(doel * f + 0.5f);
+  } else if (inst.zonVolgen) doel = (uint8_t)(doel * zonFactor() + 0.5f);
+  if (!felScherm && nachtRoodNu()) doel = doel / 2;  // rode nachtklok: ook gedimd
+  if (doel < 2) doel = 2;
+  if (doel > MAX_HELDER) doel = MAX_HELDER;  // nooit boven 96 met één 4A-adapter
+  if (doel != gezetteHelderheid) {
+    scherm->setBrightness8(doel);
+    gezetteHelderheid = doel;
+  }
+}
+
+// ===================================================================== telefoon-app (webserver)
+
+WebServer server(80);
+
+// JSON-tekst met aanhalingstekens en escapes
+void js(String &o, const char *s) {
+  o += '"';
+  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+    if (*p == '"' || *p == '\\') { o += '\\'; o += (char)*p; }
+    else if (*p == '\n') o += "\\n";
+    else if (*p < 32) { char b[8]; snprintf(b, sizeof(b), "\\u%04x", *p); o += b; }
+    else o += (char)*p;
+  }
+  o += '"';
+}
+void jsVeld(String &o, const char *naam, const char *waarde, bool komma) {
+  if (komma) o += ',';
+  o += '"'; o += naam; o += "\":";
+  js(o, waarde);
+}
+void jsGetal(String &o, const char *naam, long waarde, bool komma) {
+  if (komma) o += ',';
+  o += '"'; o += naam; o += "\":";
+  o += waarde;
+}
+
+void stuurJson(const String &s) {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", s);
+}
+void stuurOk() { stuurJson("{\"ok\":1}"); }
+void stuurFout(const char *waarom) {
+  String o = "{\"ok\":0";
+  jsVeld(o, "fout", waarom, true);
+  o += '}';
+  server.send(400, "application/json", o);
+}
+
+void paginaHoofd() {
+  if (server.header("If-None-Match") == PAGINA_ETAG) {  // telefoon heeft hem al: niets opnieuw sturen
+    server.send(304);
+    return;
+  }
+  server.sendHeader("Content-Encoding", "gzip");
+  server.sendHeader("ETag", PAGINA_ETAG);
+  server.sendHeader("Cache-Control", "no-cache");
+  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)PAGINA_GZ, PAGINA_GZ_LEN);
+}
+
+void apiStatus() {
+  String o;
+  o.reserve(4500);
+  o += '{';
+  jsVeld(o, "v", VERSIE, false);
+  jsVeld(o, "modus", apModus ? "ap" : "sta", true);
+  jsVeld(o, "ssid", apModus ? apNaam : WiFi.SSID().c_str(), true);
+  jsVeld(o, "ip", apModus ? "192.168.4.1" : WiFi.localIP().toString().c_str(), true);
+  jsGetal(o, "rssi", WiFi.RSSI(), true);
+  jsGetal(o, "bron", bron, true);
+  jsGetal(o, "feed", geenVerbinding() ? 0 : 1, true);
+  jsGetal(o, "nacht", isNacht() ? 1 : 0, true);
+  jsGetal(o, "teller", tellerVandaag, true);
+  jsGetal(o, "licht", (long)lichtGemiddeld, true);
+  jsGetal(o, "helder", gezetteHelderheid, true);
+  jsGetal(o, "melding", heeftHuidig ? 1 : 0, true);
+  jsGetal(o, "uptime", millis() / 1000, true);
+  jsGetal(o, "heap", ESP.getFreeHeap(), true);
+  jsGetal(o, "feedGeleden", ooitSucces ? (long)((millis() - laatsteSucces) / 1000) : -1, true);
+  jsGetal(o, "laatsteMelding", logN ? (long)logboek[(logPos - 1 + MAX_LOG) % MAX_LOG].wanneer : 0, true);
+  jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
+  jsGetal(o, "wacht", nWacht, true);
+  jsGetal(o, "weerOk", weer.geldig ? 1 : 0, true);
+  jsGetal(o, "temp", weer.geldig ? lroundf(weer.temp) : 0, true);
+  jsGetal(o, "weerCode", weer.code, true);
+  jsGetal(o, "regen", weer.kans, true);
+  {
+    uint8_t st;
+    bool nacht;
+    jsVeld(o, "anim", WA_NAAM[animSoortNu(st, nacht)], true);  // achtergrond die nu op de klok staat
+  }
+  jsGetal(o, "zonOp", zonOpMin, true);
+  jsGetal(o, "zonOnder", zonOnderMin, true);
+  jsGetal(o, "thuis", niemandThuis() ? 0 : 1, true);
+  jsGetal(o, "tvAan", tvAan ? 1 : 0, true);
+  jsGetal(o, "jarig", isJarig() ? 1 : 0, true);
+  jsGetal(o, "laatste", heeftLaatste ? 1 : 0, true);
+  jsGetal(o, "otaStd", !strcmp(inst.otaPw, "kies-een-wachtwoord") ? 1 : 0, true);
+  jsGetal(o, "bouw", BOUW, true);
+  jsVeld(o, "upd", updInfo, true);
+  jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
+  o += ",\"inst\":{";
+  jsGetal(o, "hm", inst.helderMelding, false);
+  jsGetal(o, "hr", inst.helderRust, true);
+  jsGetal(o, "ls", inst.lichtsensor, true);
+  jsGetal(o, "gl", inst.geluid, true);
+  jsGetal(o, "vol", inst.volume, true);
+  jsGetal(o, "nb", inst.nachtBegin, true);
+  jsGetal(o, "ne", inst.nachtEind, true);
+  jsGetal(o, "dl", inst.duurLang, true);
+  jsGetal(o, "dk", inst.duurKort, true);
+  jsGetal(o, "kt", inst.klokThema, true);
+  jsGetal(o, "ks", inst.klokStijl, true);
+  jsGetal(o, "wn", inst.weerAnim, true);
+  jsGetal(o, "au", inst.autoUpdate, true);
+  for (int i = 0; i < 4; i++) {
+    char k[3] = {'e', (char)('0' + i), 0};
+    jsVeld(o, k, inst.eigenThema[i], true);
+  }
+  jsGetal(o, "kg", inst.klokGroot, true);
+  jsGetal(o, "st", inst.striping, true);
+  jsGetal(o, "am", inst.ambuRijdt, true);
+  jsVeld(o, "kk", inst.klokEigen, true);
+  jsGetal(o, "va", inst.vjAan, true);
+  jsVeld(o, "vj", inst.vjDatum, true);
+  jsVeld(o, "vn", inst.vjNaam, true);
+  jsGetal(o, "pa", inst.pushAan, true);
+  jsVeld(o, "pt", inst.pushTopic, true);
+  jsGetal(o, "p0", inst.pushA0, true);
+  jsGetal(o, "p1", inst.pushMmt, true);
+  jsGetal(o, "p2", inst.pushA1, true);
+  jsGetal(o, "p3", inst.pushBrw, true);
+  jsGetal(o, "p4", inst.pushGrip, true);
+  jsGetal(o, "p5", inst.pushStoring, true);
+  jsGetal(o, "sz", inst.seizoen, true);
+  jsGetal(o, "wa", inst.weerAan, true);
+  jsGetal(o, "ja", inst.jaarAan, true);
+  jsGetal(o, "nr", inst.nachtRood, true);
+  jsGetal(o, "ov", inst.overzicht, true);
+  jsGetal(o, "zv", inst.zonVolgen, true);
+  jsGetal(o, "oa", inst.opstartAnim, true);
+  jsGetal(o, "zt", inst.zelftestAan, true);
+  jsGetal(o, "vt", inst.voertuigen, true);
+  jsGetal(o, "hk", inst.heli, true);
+  jsGetal(o, "vw", inst.vuurwerk, true);
+  jsGetal(o, "sa", inst.stilAfwezig, true);
+  jsVeld(o, "ti", inst.telIp, true);
+  jsGetal(o, "tz", inst.tvZachter, true);
+  jsVeld(o, "tv", inst.tvIp, true);
+  jsGetal(o, "tp", inst.tvPoort, true);
+  jsGetal(o, "tw", inst.tvVolume, true);
+  char k[4];
+  for (int i = 0; i < 4; i++) {
+    snprintf(k, sizeof(k), "s%d", i);
+    jsVeld(o, k, inst.geluidSoort[i], true);
+  }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  jsVeld(o, "pl", filter.plaatsen, true);
+  jsVeld(o, "rg", filter.regio, true);
+  jsVeld(o, "ll", filter.llcaps, true);
+  xSemaphoreGive(slot);
+  o += "},\"bericht\":{";
+  jsGetal(o, "actief", bericht.actief, false);
+  {
+    char t[sizeof(bericht.tekst) * 4];  // emoji terug naar echte emoji voor de telefoon
+    internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
+    jsVeld(o, "tekst", t, true);
+  }
+  jsVeld(o, "kleur", bericht.kleur, true);
+  jsGetal(o, "rest", berichtRestSeconden(), true);
+  o += "}}";
+  stuurJson(o);
+}
+
+void apiMeldingen() {
+  String o;
+  o.reserve(10000);
+  o += '[';
+  xSemaphoreTake(slot, portMAX_DELAY);
+  for (int i = 0; i < logN; i++) {
+    const LogRegel &m = logboek[(logPos - 1 - i + MAX_LOG) % MAX_LOG];
+    if (i) o += ',';
+    o += '{';
+    jsVeld(o, "t", m.tijd, false);
+    jsGetal(o, "w", m.wanneer, true);
+    jsVeld(o, "d", DIENST_KORT[m.dienst], true);
+    jsVeld(o, "p", m.prio, true);
+    jsVeld(o, "pl", m.plaats, true);
+    jsVeld(o, "e", m.eenheden, true);
+    jsVeld(o, "o", m.omschrijving, true);
+    o += '}';
+  }
+  xSemaphoreGive(slot);
+  o += ']';
+  stuurJson(o);
+}
+
+int argGetal(const char *naam, int min, int max, int oud) {
+  if (!server.hasArg(naam)) return oud;
+  int v = server.arg(naam).toInt();
+  return v < min ? min : (v > max ? max : v);
+}
+
+// Alleen de velden die meegestuurd worden, veranderen. Meteen bewaard en meteen in gebruik.
+void apiInstellingen() {
+  inst.helderMelding = argGetal("hm", 5, MAX_HELDER, inst.helderMelding);
+  inst.helderRust = argGetal("hr", 1, 60, inst.helderRust);
+  inst.nachtBegin = argGetal("nb", 0, 23, inst.nachtBegin);
+  inst.nachtEind = argGetal("ne", 0, 23, inst.nachtEind);
+  inst.geluid = argGetal("gl", 0, 1, inst.geluid);
+  inst.lichtsensor = argGetal("ls", 0, 1, inst.lichtsensor);
+  inst.volume = argGetal("vol", 1, 10, inst.volume);
+  inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
+  inst.duurKort = argGetal("dk", 5, 120, inst.duurKort);
+  inst.klokThema = argGetal("kt", 0, 15, inst.klokThema);
+  inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
+  inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
+  inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
+  for (int i = 0; i < 4; i++) {
+    char k[3] = {'e', (char)('0' + i), 0};
+    if (!server.hasArg(k)) continue;
+    String v = server.arg(k);
+    ThemaDef t;
+    if (!v.length() || (v.length() < sizeof(inst.eigenThema[i]) && leesEigenThema(v.c_str(), t))) {
+      char naam[40];
+      schoonTekst(naam, v, sizeof(naam));  // alleen tekens die de lichtkrant kent (geen emoji in de naam)
+      kopie(inst.eigenThema[i], naam, sizeof(inst.eigenThema[i]));
+    }
+  }
+  inst.klokGroot = argGetal("kg", 0, 1, inst.klokGroot);
+  inst.striping = argGetal("st", 0, 1, inst.striping);
+  inst.ambuRijdt = argGetal("am", 0, 1, inst.ambuRijdt);
+  if (server.hasArg("kk") && isHex(server.arg("kk").c_str())) kopie(inst.klokEigen, server.arg("kk").c_str(), sizeof(inst.klokEigen));
+  inst.vjAan = argGetal("va", 0, 1, inst.vjAan);
+  if (server.hasArg("vj")) {  // "DD-MM" of leeg
+    String v = server.arg("vj");
+    if (!v.length() || (v.length() == 5 && v[2] == '-' && v.substring(0, 2).toInt() >= 1 && v.substring(0, 2).toInt() <= 31 &&
+                        v.substring(3).toInt() >= 1 && v.substring(3).toInt() <= 12))
+      kopie(inst.vjDatum, v.c_str(), sizeof(inst.vjDatum));
+  }
+  if (server.hasArg("vn")) schoonTekst(inst.vjNaam, server.arg("vn"), sizeof(inst.vjNaam));
+  inst.pushAan = argGetal("pa", 0, 1, inst.pushAan);
+  if (server.hasArg("pt")) {  // ntfy-onderwerp: alleen letters, cijfers, - en _
+    String t = server.arg("pt");
+    bool ok = t.length() >= 6 && t.length() < sizeof(inst.pushTopic);
+    for (size_t i = 0; i < t.length() && ok; i++) ok = isalnum((unsigned char)t[i]) || t[i] == '-' || t[i] == '_';
+    if (ok) kopie(inst.pushTopic, t.c_str(), sizeof(inst.pushTopic));
+  }
+  inst.pushA0 = argGetal("p0", 0, 1, inst.pushA0);
+  inst.pushMmt = argGetal("p1", 0, 1, inst.pushMmt);
+  inst.pushA1 = argGetal("p2", 0, 1, inst.pushA1);
+  inst.pushBrw = argGetal("p3", 0, 1, inst.pushBrw);
+  inst.pushGrip = argGetal("p4", 0, 1, inst.pushGrip);
+  inst.pushStoring = argGetal("p5", 0, 1, inst.pushStoring);
+  inst.seizoen = argGetal("sz", 0, 1, inst.seizoen);
+  inst.weerAan = argGetal("wa", 0, 1, inst.weerAan);
+  inst.jaarAan = argGetal("ja", 0, 1, inst.jaarAan);
+  inst.nachtRood = argGetal("nr", 0, 1, inst.nachtRood);
+  inst.overzicht = argGetal("ov", 0, 1, inst.overzicht);
+  inst.zonVolgen = argGetal("zv", 0, 1, inst.zonVolgen);
+  inst.opstartAnim = argGetal("oa", 0, 1, inst.opstartAnim);
+  inst.zelftestAan = argGetal("zt", 0, 1, inst.zelftestAan);
+  inst.voertuigen = argGetal("vt", 0, 1, inst.voertuigen);
+  inst.heli = argGetal("hk", 0, 1, inst.heli);
+  inst.vuurwerk = argGetal("vw", 0, 1, inst.vuurwerk);
+  inst.stilAfwezig = argGetal("sa", 0, 1, inst.stilAfwezig);
+  if (inst.stilAfwezig) thuisLaatst = millis();  // net aangezet: eerst 20 minuten kijken
+  inst.tvZachter = argGetal("tz", 0, 1, inst.tvZachter);
+  if (server.hasArg("tv")) {
+    IPAddress a;
+    String v = server.arg("tv");
+    if (!v.length() || a.fromString(v)) { kopie(inst.tvIp, v.c_str(), sizeof(inst.tvIp)); inst.tvPoort = 0; }
+  }
+  inst.tvVolume = argGetal("tw", 1, 10, inst.tvVolume);
+  zetKlokKleuren();
+  if (inst.duurKort > inst.duurLang) inst.duurKort = inst.duurLang;
+  char k[4];
+  for (int i = 0; i < 4; i++) {
+    snprintf(k, sizeof(k), "s%d", i);
+    if (server.hasArg(k)) kopie(inst.geluidSoort[i], server.arg(k).c_str(), sizeof(inst.geluidSoort[i]));
+  }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (server.hasArg("pl")) kopie(filter.plaatsen, server.arg("pl").c_str(), sizeof(filter.plaatsen));
+  if (server.hasArg("rg")) kopie(filter.regio, server.arg("rg").c_str(), sizeof(filter.regio));
+  if (server.hasArg("ll")) kopie(filter.llcaps, server.arg("ll").c_str(), sizeof(filter.llcaps));
+  xSemaphoreGive(slot);
+  speler.volume(inst.volume);
+  bewaarInstellingen();
+  schermOpnieuw = true;
+  stuurOk();
+}
+
+// Alleen tekens die het 5x7-lettertype heeft (accenten gaan eraf). Emoji vallen hier weg: dit is voor
+// tekst die met het gewone lettertype getekend wordt (zoals de naam bij de verjaardag).
+void schoonTekst(char *doel, const String &bron, size_t n) {
+  utf8NaarIntern(bron.c_str(), bron.length(), doel, n);
+  size_t j = 0;
+  for (size_t i = 0; doel[i]; i++)
+    if (!isEmoji((unsigned char)doel[i])) doel[j++] = doel[i];
+  doel[j] = 0;
+}
+
+// Zet een eigen bericht op het scherm (van de telefoon of uit de planning).
+void startBericht(const String &tekst, const char *kleur, const char *rtttl, long duur) {
+  utf8NaarIntern(tekst.c_str(), tekst.length(), bericht.tekst, sizeof(bericht.tekst));  // met emoji (versie 5.2)
+  kopie(bericht.kleur, kleur && *kleur ? kleur : "#ffffff", sizeof(bericht.kleur));
+  bericht.regenboog = !strcmp(bericht.kleur, "regenboog");
+  bericht.k565 = kleurVanHex(bericht.kleur);
+  if (duur < 0) duur = 0;  // seconden, 0 = tot je stopt
+  if (duur > 86400) duur = 86400;
+  bericht.duurMs = duur * 1000;
+  bericht.start = millis();
+  bericht.actief = true;
+  schermOpnieuw = true;
+  speler.volume(inst.volume);
+  speler.speel(rtttl);  // eigen bericht: altijd het gekozen deuntje (ook 's nachts)
+  Serial.printf("Bericht: %s\n", bericht.tekst);
+}
+
+void apiBericht() {
+  String t = server.arg("tekst");
+  t.trim();
+  if (!t.length()) { stuurFout("leeg bericht"); return; }
+  startBericht(t, server.arg("kleur").c_str(), server.arg("rtttl").c_str(), server.arg("duur").toInt());
+  stuurOk();
+}
+
+void apiBerichtStop() {
+  bericht.actief = false;
+  speler.stop();
+  schermOpnieuw = true;
+  stuurOk();
+}
+
+// Laat een melodie horen op de lichtkrant (altijd, want je drukt er zelf op). Leeg = stil.
+void apiSpeel() {
+  speler.volume(inst.volume);
+  speler.speel(server.arg("rtttl").c_str());
+  stuurOk();
+}
+
+// ---------- eigen melodieën
+
+void apiEigenLijst() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  String o = "[";
+  char k[4];
+  prefs.begin("eigen", true);
+  for (int i = 0; i < MAX_EIGEN; i++) {
+    if (i) o += ',';
+    o += '{';
+    snprintf(k, sizeof(k), "n%d", i);
+    jsVeld(o, "n", prefs.getString(k, "").c_str(), false);
+    snprintf(k, sizeof(k), "r%d", i);
+    jsVeld(o, "r", prefs.getString(k, "").c_str(), true);
+    o += '}';
+  }
+  prefs.end();
+  o += ']';
+  stuurJson(o);
+}
+
+void apiEigen() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  int i = server.arg("i").toInt();
+  if (i < 0 || i >= MAX_EIGEN) { stuurFout("onbekende plek"); return; }
+  String n = server.arg("n"), r = server.arg("r");
+  if (n.length() > 24) n = n.substring(0, 24);
+  if (r.length() > MAX_MELODIE) r = r.substring(0, MAX_MELODIE);
+  char k[4];
+  prefs.begin("eigen", false);
+  snprintf(k, sizeof(k), "n%d", i);
+  prefs.putString(k, n);
+  snprintf(k, sizeof(k), "r%d", i);
+  prefs.putString(k, r);
+  prefs.end();
+  stuurOk();
+}
+
+// ---------- favorieten (de telefoon bepaalt wat erin staat; hier alleen bewaren)
+
+void apiFavLijst() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  String o = "[";
+  char k[4];
+  prefs.begin("fav", true);
+  bool eerste = true;
+  for (int i = 0; i < MAX_FAV; i++) {
+    snprintf(k, sizeof(k), "f%d", i);
+    String f = prefs.getString(k, "");
+    if (!f.length()) continue;
+    if (!eerste) o += ',';
+    eerste = false;
+    o += '{';
+    jsGetal(o, "i", i, false);
+    jsVeld(o, "d", f.c_str(), true);
+    o += '}';
+  }
+  prefs.end();
+  o += ']';
+  stuurJson(o);
+}
+
+void apiFav() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  int i = server.arg("i").toInt();
+  char k[4];
+  prefs.begin("fav", false);
+  if (i < 0) {  // eerste vrije plek
+    for (i = 0; i < MAX_FAV; i++) {
+      snprintf(k, sizeof(k), "f%d", i);
+      if (!prefs.getString(k, "").length()) break;
+    }
+  }
+  if (i >= MAX_FAV) { prefs.end(); stuurFout("vol"); return; }
+  snprintf(k, sizeof(k), "f%d", i);
+  String d = server.arg("d");
+  if (d.length() > 1000) { prefs.end(); stuurFout("te lang"); return; }
+  prefs.putString(k, d);  // leeg = wissen
+  prefs.end();
+  stuurOk();
+}
+
+// ---------- ingeplande berichten
+
+void laadPlanning() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  char k[5];
+  prefs.begin("plan", true);
+  for (int i = 0; i < MAX_PLAN; i++) {
+    snprintf(k, sizeof(k), "w%d", i);
+    String w = prefs.getString(k, "");
+    int m = 0, j = 0, ma = 0, d = 0, u = 0, mi = 0;
+    if (sscanf(w.c_str(), "%d,%d,%d,%d,%d,%d", &m, &j, &ma, &d, &u, &mi) != 6) m = P_UIT;
+    plan[i] = {(uint8_t)m, (uint16_t)j, (uint8_t)ma, (uint8_t)d, (uint8_t)u, (uint8_t)mi};
+  }
+  prefs.end();
+}
+
+void bewaarPlanModus(int i) {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  char k[5], w[40];
+  snprintf(k, sizeof(k), "w%d", i);
+  snprintf(w, sizeof(w), "%d,%d,%d,%d,%d,%d", plan[i].modus, plan[i].jaar, plan[i].maand, plan[i].dag, plan[i].uur, plan[i].minuut);
+  prefs.begin("plan", false);
+  prefs.putString(k, plan[i].modus ? w : "");
+  prefs.end();
+}
+
+void apiPlanLijst() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  String o = "[";
+  bool eerste = true;
+  char k[5], b[16];
+  prefs.begin("plan", true);
+  for (int i = 0; i < MAX_PLAN; i++) {
+    if (plan[i].modus == P_UIT) continue;
+    if (!eerste) o += ',';
+    eerste = false;
+    o += '{';
+    jsGetal(o, "i", i, false);
+    jsGetal(o, "modus", plan[i].modus, true);
+    snprintf(b, sizeof(b), "%04d-%02d-%02d", plan[i].jaar, plan[i].maand, plan[i].dag);
+    jsVeld(o, "datum", b, true);
+    snprintf(b, sizeof(b), "%02d:%02d", plan[i].uur, plan[i].minuut);
+    jsVeld(o, "tijd", b, true);
+    snprintf(k, sizeof(k), "t%d", i);
+    jsVeld(o, "tekst", prefs.getString(k, "").c_str(), true);
+    snprintf(k, sizeof(k), "k%d", i);
+    jsVeld(o, "kleur", prefs.getString(k, "").c_str(), true);
+    snprintf(k, sizeof(k), "r%d", i);
+    jsVeld(o, "rtttl", prefs.getString(k, "").c_str(), true);
+    snprintf(k, sizeof(k), "d%d", i);
+    jsGetal(o, "duur", prefs.getInt(k, 60), true);
+    o += '}';
+  }
+  prefs.end();
+  o += ']';
+  stuurJson(o);
+}
+
+// Nieuw ingepland bericht: modus (1 eenmalig, 2 elke dag, 3 elk jaar), datum JJJJ-MM-DD, tijd UU:MM,
+// tekst, kleur, rtttl, duur (seconden). i = -1: eerste vrije plek.
+void apiPlan() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  int i = server.hasArg("i") ? server.arg("i").toInt() : -1;
+  if (i < 0) for (i = 0; i < MAX_PLAN && plan[i].modus != P_UIT; i++) {}
+  if (i >= MAX_PLAN) { stuurFout("vol"); return; }
+  int m = server.arg("modus").toInt(), j = 0, ma = 0, d = 0, u = 0, mi = 0;
+  String tekst = server.arg("tekst");
+  tekst.trim();
+  if (m < P_EENMALIG || m > P_ELK_JAAR || !tekst.length() ||
+      sscanf(server.arg("datum").c_str(), "%d-%d-%d", &j, &ma, &d) != 3 ||
+      sscanf(server.arg("tijd").c_str(), "%d:%d", &u, &mi) != 2 || ma < 1 || ma > 12 || d < 1 || d > 31 || u > 23 || mi > 59) {
+    stuurFout("klopt niet");
+    return;
+  }
+  char k[5];
+  prefs.begin("plan", false);
+  snprintf(k, sizeof(k), "t%d", i);
+  prefs.putString(k, tekst.substring(0, 100));
+  snprintf(k, sizeof(k), "k%d", i);
+  prefs.putString(k, server.arg("kleur").substring(0, 11));
+  snprintf(k, sizeof(k), "r%d", i);
+  prefs.putString(k, server.arg("rtttl").substring(0, MAX_MELODIE));
+  snprintf(k, sizeof(k), "d%d", i);
+  prefs.putInt(k, server.arg("duur").toInt());
+  prefs.end();
+  plan[i] = {(uint8_t)m, (uint16_t)j, (uint8_t)ma, (uint8_t)d, (uint8_t)u, (uint8_t)mi};
+  bewaarPlanModus(i);
+  String o = "{\"ok\":1";
+  jsGetal(o, "i", i, true);
+  o += '}';
+  stuurJson(o);
+}
+
+void apiPlanWis() {
+  int i = server.arg("i").toInt();
+  if (i < 0 || i >= MAX_PLAN) { stuurFout("onbekende plek"); return; }
+  plan[i].modus = P_UIT;
+  bewaarPlanModus(i);
+  stuurOk();
+}
+
+// Elke minuut: is er een ingepland bericht voor nu? (Staat de lichtkrant op dat moment uit, dan wordt hij overgeslagen.)
+void controleerPlanning() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  if (!tijdGeldig()) return;
+  time_t nu = time(nullptr);
+  struct tm t;
+  localtime_r(&nu, &t);
+  int sleutel = t.tm_yday * 1440 + t.tm_hour * 60 + t.tm_min;
+  if (sleutel == laatstePlanMinuut) return;
+  laatstePlanMinuut = sleutel;
+  for (int i = 0; i < MAX_PLAN; i++) {
+    const Plan &p = plan[i];
+    if (p.modus == P_UIT || p.uur != t.tm_hour || p.minuut != t.tm_min) continue;
+    bool nuDoen = p.modus == P_ELKE_DAG ||
+                  (p.modus == P_ELK_JAAR && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday) ||
+                  (p.modus == P_EENMALIG && p.jaar == t.tm_year + 1900 && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday);
+    if (!nuDoen) continue;
+    char k[5];
+    prefs.begin("plan", true);
+    snprintf(k, sizeof(k), "t%d", i);
+    String tekst = prefs.getString(k, "");
+    snprintf(k, sizeof(k), "k%d", i);
+    String kleur = prefs.getString(k, "#ffffff");
+    snprintf(k, sizeof(k), "r%d", i);
+    String rtttl = prefs.getString(k, "");
+    snprintf(k, sizeof(k), "d%d", i);
+    long duur = prefs.getInt(k, 60);
+    prefs.end();
+    Serial.printf("Ingepland bericht %d: %s\n", i, tekst.c_str());
+    startBericht(tekst, kleur.c_str(), rtttl.c_str(), duur);
+    if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }
+  }
+}
+
+// Testmelding: soort = a0, mmt, a1, brw, pol (standaard a1). Telt niet mee voor "vandaag".
+void apiTest() {
+  Melding m;
+  memset(&m, 0, sizeof(m));
+  String soort = server.arg("soort");
+  Serial.printf("App: test %s ontvangen (%lu s na start)\n", soort.c_str(), (unsigned long)(millis() / 1000));
+  m.dienst = D_AMBU;
+  strcpy(m.prio, "A1");
+  strcpy(m.plaats, "DEN BOSCH");
+  strcpy(m.eenheden, "21-102");
+  strcpy(m.omschrijving, "TESTMELDING");
+  if (soort == "a0") { strcpy(m.prio, "A0"); m.crit = true; strcpy(m.omschrijving, "TEST REANIMATIE"); }
+  else if (soort == "mmt") { m.dienst = D_MMT; strcpy(m.eenheden, "LL3"); strcpy(m.plaats, "ROSMALEN"); strcpy(m.omschrijving, "TEST LIFELINER"); }
+  else if (soort == "brw") { m.dienst = D_BRW; strcpy(m.prio, "P1"); strcpy(m.eenheden, "TS-101"); strcpy(m.omschrijving, "TEST BRAND WONING"); }
+  else if (soort == "pol") { m.dienst = D_POL; strcpy(m.prio, "P1"); strcpy(m.eenheden, "PERSINFORMATIE"); strcpy(m.omschrijving, "TEST POLITIE"); }
+  char t[6] = "00:00";
+  if (tijdGeldig()) {
+    time_t nu = time(nullptr);
+    struct tm tt;
+    localtime_r(&nu, &tt);
+    snprintf(t, sizeof(t), "%02d:%02d", tt.tm_hour, tt.tm_min);
+  }
+  strcpy(m.tijd, t);
+  if (soort == "grip") {
+    m.dienst = D_BRW; strcpy(m.prio, "P1"); m.grip = 1; strcpy(m.eenheden, "TS 21-2031");
+    strcpy(m.omschrijving, "GRIP 1 TEST ZEER GROTE BRAND");
+  }
+  m.rang = rangVan(m.dienst, m.prio, m.crit, m.grip);
+  m.sleutel = millis();
+  m.rit = 900000000UL + (millis() % 99999999UL);  // eigen ritnummer: een test wordt nooit met iets samengevoegd
+  xSemaphoreTake(slot, portMAX_DELAY);
+  testBezig = true;  // een test telt niet mee en geeft geen pushbericht
+  if (soort == "update") {
+    // UPDATE-test: eerst een A2, daarna hetzelfde incident als A1 met een tweede eenheid
+    strcpy(m.prio, "A2"); strcpy(m.omschrijving, "TEST UPDATE"); m.rang = rangVan(m.dienst, m.prio, false);
+    nieuweMelding(m);
+    strcpy(m.prio, "A1"); strcpy(m.eenheden, "21-108"); m.rang = rangVan(m.dienst, m.prio, false);
+    nieuweMelding(m);
+  } else nieuweMelding(m);
+  testBezig = false;
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+
+// ---------- extra's (versie 5.0)
+
+// Dagoverzicht voor de app: vandaag, de 7 dagen ervoor en de jaarteller met records.
+void jsDag(String &o, const DagTelling &d) {
+  o += '{';
+  jsGetal(o, "d", d.datum, false);
+  jsGetal(o, "tot", d.tot, true);
+  jsGetal(o, "ambu", d.dienst[D_AMBU], true);
+  jsGetal(o, "brw", d.dienst[D_BRW], true);
+  jsGetal(o, "pol", d.dienst[D_POL], true);
+  jsGetal(o, "mmt", d.dienst[D_MMT], true);
+  jsGetal(o, "ov", d.dienst[D_MELD], true);
+  jsGetal(o, "a0", d.a0, true);
+  jsGetal(o, "a1", d.a1, true);
+  o += '}';
+}
+void apiDag() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  xSemaphoreTake(slot, portMAX_DELAY);
+  controleerTellingDag();
+  DagTelling v = vandaagT;
+  JaarTelling j = jaarT;
+  xSemaphoreGive(slot);
+  DagTelling hist[7];
+  memset(hist, 0, sizeof(hist));
+  prefs.begin("tel", true);
+  if (prefs.getBytesLength("h") == sizeof(hist)) prefs.getBytes("h", hist, sizeof(hist));
+  prefs.end();
+  String o = "{\"vandaag\":";
+  jsDag(o, v);
+  o += ",\"dagen\":[";
+  bool eerste = true;
+  for (int i = 0; i < 7; i++) {
+    if (!hist[i].datum) continue;
+    if (!eerste) o += ',';
+    jsDag(o, hist[i]);
+    eerste = false;
+  }
+  o += "],\"jaar\":{";
+  jsGetal(o, "jaar", j.jaar, false);
+  jsGetal(o, "mmt", j.mmt, true);
+  jsGetal(o, "a1", j.a1, true);
+  jsGetal(o, "recA1", j.recA1, true);
+  jsGetal(o, "recA1Dag", j.recA1Dag, true);
+  jsGetal(o, "recMmt", j.recMmt, true);
+  jsGetal(o, "recMmtDag", j.recMmtDag, true);
+  o += "}}";
+  stuurJson(o);
+}
+void apiOverzichtNu() {
+  char b[100];
+  maakOverzicht(b, sizeof(b));
+  startBericht(b, "#ffaa3c", "", 60);
+  stuurOk();
+}
+
+// Laatste echte melding nog een keer op het scherm (telt niet opnieuw mee).
+void apiHerhaal() {
+  if (!heeftLaatste) { stuurFout("nog geen melding"); return; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (heeftHuidig) inWachtrij(huidig);
+  Melding m = laatsteMelding;
+  start(m);
+  xSemaphoreGive(slot);
+  piep(m);
+  stuurOk();
+}
+
+// ---------- Siri / Opdrachten: één adres zonder app
+//  /api/snel?tekst=Eten%20is%20klaar&deuntje=Happy%20Birthday&kleur=regenboog&duur=60
+//  /api/snel?fav=1      favoriet 1 (zoals bewaard in de app)
+//  /api/snel?stop=1     bericht stoppen
+// Werkt alleen als de telefoon op dezelfde wifi zit als de lichtkrant.
+const char *const INGEBOUWD[][2] = {
+    {"Happy Birthday", "HappyBirthday:d=4,o=6,b=125:8g.,16g,a,g,c7,2b,8g.,16g,a,g,d7,2c7,8g.,16g,g7,e7,c7,b,a,8f7.,16f7,e7,c7,d7,2c7"},
+    {"Ding-dong", "Dingdong:d=4,o=6,b=100:e,2c"},
+    {"Fanfare", "Fanfare:d=8,o=6,b=180:c,e,g,4c7,16p,g,2c7"},
+    {"Jingle Bells", "JingleBells:d=8,o=6,b=140:e,e,4e,e,e,4e,e,g,c.,16d,2e,f,f,f.,16f,f,e,e,16e,16e,e,d,d,e,4d,4g"},
+    {"Vader Jacob", "VaderJacob:d=4,o=6,b=120:c,d,e,c,c,d,e,c,e,f,2g,e,f,2g"},
+    {"Kortjakje", "Kortjakje:d=4,o=6,b=120:c,c,g,g,a,a,2g,f,f,e,e,d,d,2c"},
+    // echte Nederlandse sirene: tweetoon ca. 500/375 Hz, voor alle hulpdiensten gelijk
+    {"Sirene", "Sirene:d=4,o=5,b=109,g=0:~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375"},
+    {"Sirene snel", "SireneSnel:d=8,o=5,b=109,g=0:~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375"}};
+// Hoofdletters en tekens als spatie/streep negeren bij het vergelijken
+bool zelfdeNaam(const char *a, const char *b) {
+  for (;;) {
+    while (*a && !isalnum((unsigned char)*a)) a++;
+    while (*b && !isalnum((unsigned char)*b)) b++;
+    if (!*a || !*b) return !*a && !*b;
+    if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
+    a++, b++;
+  }
+}
+String zoekDeuntje(const String &naam) {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  if (!naam.length()) return "";
+  for (auto &d : INGEBOUWD)
+    if (zelfdeNaam(naam.c_str(), d[0])) return d[1];
+  char k[4];
+  String gevonden = "";
+  prefs.begin("eigen", true);
+  for (int i = 0; i < MAX_EIGEN && !gevonden.length(); i++) {
+    snprintf(k, sizeof(k), "n%d", i);
+    String n = prefs.getString(k, "");
+    if (n.length() && zelfdeNaam(naam.c_str(), n.c_str())) {
+      snprintf(k, sizeof(k), "r%d", i);
+      gevonden = prefs.getString(k, "");
+    }
+  }
+  prefs.end();
+  if (!gevonden.length() && naam.indexOf(':') > 0) gevonden = naam;  // zelf een RTTTL-tekst meegegeven
+  return gevonden;
+}
+// "t":"..." uit een favoriet (JSON) halen
+String jsonTekst(const String &j, const char *naam) {
+  String z = String("\"") + naam + "\":\"";
+  int p = j.indexOf(z);
+  if (p < 0) return "";
+  String o;
+  for (int i = p + z.length(); i < (int)j.length(); i++) {
+    char c = j[i];
+    if (c == '"') break;
+    if (c == '\\' && i + 1 < (int)j.length()) {
+      char e = j[++i];
+      if (e == 'n') o += '\n';
+      else if (e == 'u' && i + 4 < (int)j.length()) { o += (char)strtol(j.substring(i + 1, i + 5).c_str(), nullptr, 16); i += 4; }
+      else o += e;
+    } else o += c;
+  }
+  return o;
+}
+void snelAntwoord(int code, const char *t) {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(code, "text/plain; charset=utf-8", t);
+}
+void apiSnel() {
+  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
+  if (server.hasArg("stop")) {
+    bericht.actief = false;
+    speler.stop();
+    schermOpnieuw = true;
+    snelAntwoord(200, "Gestopt");
+    return;
+  }
+  if (server.hasArg("fav")) {
+    int i = server.arg("fav").toInt() - 1;
+    if (i < 0 || i >= MAX_FAV) { snelAntwoord(400, "Favoriet bestaat niet"); return; }
+    char k[4];
+    snprintf(k, sizeof(k), "f%d", i);
+    prefs.begin("fav", true);
+    String j = prefs.getString(k, "");
+    prefs.end();
+    if (!j.length()) { snelAntwoord(400, "Favoriet is leeg"); return; }
+    String t = jsonTekst(j, "t"), kl = jsonTekst(j, "k"), r = jsonTekst(j, "r");
+    int p = j.indexOf("\"d\":");
+    long duur = p >= 0 ? j.substring(p + 4).toInt() : 60;
+    startBericht(t, kl.c_str(), r.c_str(), duur);
+    snelAntwoord(200, "Op het scherm");
+    return;
+  }
+  String t = server.arg("tekst");
+  t.trim();
+  String r = zoekDeuntje(server.arg("deuntje"));
+  if (!t.length() && !r.length()) { snelAntwoord(400, "Geef tekst= of deuntje= of fav="); return; }
+  String kl = server.hasArg("kleur") ? server.arg("kleur") : String("#ffc800");
+  if (!isHex(kl.c_str()) && kl != "regenboog") kl = "#ffc800";
+  long duur = server.hasArg("duur") ? server.arg("duur").toInt() : 60;
+  if (t.length()) startBericht(t, kl.c_str(), r.c_str(), duur);
+  else { speler.volume(inst.volume); speler.speel(r.c_str()); }
+  snelAntwoord(200, "Op het scherm");
+}
+
+void apiPushTest() {
+  if (!inst.pushTopic[0]) { stuurFout("nog geen onderwerp"); return; }
+  int c = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark");
+  if (c == 200) stuurOk();
+  else stuurFout(c < 0 ? "geen verbinding met ntfy.sh" : "ntfy.sh gaf een fout");
+}
+
+// "Dit is mijn telefoon": het adres van de telefoon die deze pagina open heeft, onthouden.
+void apiTelefoon() {
+  String ip = server.client().remoteIP().toString();
+  kopie(inst.telIp, ip.c_str(), sizeof(inst.telIp));
+  thuisLaatst = millis();
+  bewaarInstellingen();
+  String o = "{\"ok\":1";
+  jsVeld(o, "ip", inst.telIp, true);
+  o += '}';
+  stuurJson(o);
+}
+// Tv zoeken: probeer bekende poorten van smart-tv's op het ingevulde adres (tv moet AAN staan).
+void apiTvZoek() {
+  if (server.hasArg("ip")) kopie(inst.tvIp, server.arg("ip").c_str(), sizeof(inst.tvIp));
+  IPAddress a;
+  if (!a.fromString(inst.tvIp)) { stuurFout("geen geldig adres"); return; }
+  uint16_t gevonden = 0;
+  for (uint16_t p : TV_POORTEN) {
+    if (poortOpen(inst.tvIp, p, 300)) { gevonden = p; break; }
+  }
+  inst.tvPoort = gevonden;
+  bewaarInstellingen();
+  if (!gevonden) { stuurFout("geen antwoord van de tv"); return; }
+  tvAan = true;
+  String o = "{\"ok\":1";
+  jsGetal(o, "poort", gevonden, true);
+  o += '}';
+  stuurJson(o);
+}
+void apiJarigTest() { jarigBericht(); stuurOk(); }
+// Weeranimatie bekijken zonder op het weer te wachten: soort = regen, sneeuw, onweer, zon, sterren, wolken,
+// mist (of uit), sterkte = 1-3. Staat een minuut op de klok (versie 5.2).
+void apiWeerTest() {
+  String s = server.arg("soort");
+  weerTestTot = 0;
+  for (int i = 1; i < WA_AANTAL; i++)
+    if (s == WA_NAAM[i]) {
+      weerTestSoort = i;
+      weerTestSterkte = constrain(server.arg("sterkte").toInt(), 1, 3);
+      weerTestTot = millis() + 60000;
+      if (!weerTestTot) weerTestTot = 1;
+    }
+  schermOpnieuw = true;
+  stuurOk();
+}
+void apiVuurwerkTest() { feestTot = millis() + 20000; schermOpnieuw = true; stuurOk(); }
+void apiFeest() { startShow(); stuurOk(); }
+
+// ---------- software bijwerken vanuit de app (.bin uit de Arduino IDE), met het update-wachtwoord
+bool updateMag = false;
+String updateFout;
+void updateScherm(const char *t, int procent) {
+  scherm->setBrightness8(15);
+  scherm->fillScreen(ZWART);
+  inMidden(t, 20, 1, DATUM);
+  if (procent >= 0) {
+    scherm->drawRect(14, 34, 100, 8, DATUM);
+    scherm->fillRect(15, 35, procent * 98 / 100, 6, GROEN);
+  }
+}
+void updateDeel() {
+  HTTPUpload &u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    updateMag = server.arg("pw") == inst.otaPw;
+    updateFout = "";
+    if (!updateMag) { updateFout = "verkeerd wachtwoord"; return; }
+    otaBezig = true;
+    speler.stop();
+    updateScherm("UPDATE...", 0);
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) updateFout = Update.errorString();
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (!updateMag || updateFout.length()) return;
+    if (Update.write(u.buf, u.currentSize) != u.currentSize) updateFout = Update.errorString();
+    static int vorig = -1;
+    size_t totaal = server.clientContentLength();  // hele upload, iets meer dan het bestand
+    int pr = totaal ? (int)(u.totalSize * 100 / totaal) : 0;
+    if (pr != vorig) { updateScherm("UPDATE...", pr); vorig = pr; }
+  } else if (u.status == UPLOAD_FILE_END) {
+    if (!updateMag || updateFout.length()) return;
+    if (!Update.end(true)) updateFout = Update.errorString();
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    Update.abort();
+    updateFout = "afgebroken";
+    // Na een afgebroken upload komt updateKlaar() niet meer: hier zelf weer verder (13 dec, codecontrole).
+    // Anders bleef de lichtkrant op "UPDATE..." staan en deden scherm en app niets meer.
+    otaBezig = false;
+    schermOpnieuw = true;
+  }
+}
+void updateKlaar() {
+  if (!updateMag || updateFout.length()) {
+    otaBezig = false;
+    schermOpnieuw = true;
+    stuurFout(updateFout.length() ? updateFout.c_str() : "mislukt");
+    return;
+  }
+  updateScherm("KLAAR, HERSTART", 100);
+  stuurOk();
+  delay(500);
+  ESP.restart();
+}
+// ---------- automatisch bijwerken vanaf GitHub (versie 5.3)
+// GitHub zet bij elke nieuwe versie twee bestanden neer: bouw.txt (alleen het bouwnummer) en lichtkrant.bin.
+// Is het nummer hoger dan BOUW, dan haalt de feed-taak het .bin-bestand op en zet het in de vrije helft van
+// het geheugen. Gaat daarbij iets mis (wifi weg, bestand kapot), dan blijft de oude versie gewoon staan.
+// Na de herstart heeft de nieuwe versie 3 minuten "proeftijd": start hij in die tijd opnieuw op (vastgelopen,
+// crash, geen wifi), dan zet de ESP32 zelf de vorige versie terug (rollback van de bootloader).
+// (updInfo, updVraag, updBezig en updDag staan bovenaan, bij otaBezig)
+
+void updZet(const char *t) {
+  TijdNu n = tijdNu();
+  if (n.ok) snprintf(updInfo, sizeof(updInfo), "%02d-%02d %02d:%02d %s", n.dag, n.maand, n.uur, n.min, t);
+  else kopie(updInfo, t, sizeof(updInfo));
+  Serial.printf("Update: %s\n", t);
+}
+
+// Bouwnummer van de nieuwste versie op GitHub, of -1 als dat niet lukt.
+int haalBouwnummer() {
+  WiFiClientSecure veilig;
+  veilig.setInsecure();  // net als de feed en het weer; het bestand zelf wordt door de ESP32 gecontroleerd
+  veilig.setTimeout(15);
+  HTTPClient http;
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // github.com stuurt door naar de downloadserver
+  http.setTimeout(15000);
+  http.setUserAgent("lichtkrant");
+  int nr = -1;
+  if (http.begin(veilig, String(UPDATE_ADRES) + "bouw.txt")) {
+    int code = http.GET();
+    if (code == 200) {
+      String t = http.getString();
+      t.trim();
+      if (t.length() && t.length() < 8 && isdigit((unsigned char)t[0])) nr = t.toInt();
+    } else Serial.printf("Update: bouw.txt gaf %d\n", code);
+    http.end();
+  }
+  return nr;
+}
+
+void updVoortgang(int nu, int totaal) {
+  static int vorig = -1;
+  int pr = totaal > 0 ? (int)((int64_t)nu * 100 / totaal) : 0;
+  feedHartslag = millis();
+  if (pr != vorig) { updateScherm("NIEUWE VERSIE...", pr); vorig = pr; }
+}
+
+void autoBijwerken() {
+  bool vraag = updVraag;
+  if (!vraag) {
+    if (!inst.autoUpdate) return;
+    TijdNu t = tijdNu();
+    if (!t.ok || t.uur != 3 || t.ydag == updDag) return;  // alleen tussen 03:00 en 04:00, één keer
+    if (heeftHuidig) return;                               // er staat een melding: straks opnieuw
+    updDag = t.ydag;
+  }
+  updBezig = true;
+  updVraag = false;
+  int nr = haalBouwnummer();
+  if (nr < 0) { updZet("kon niet bij GitHub (later opnieuw)"); if (!vraag) updDag = -1; updBezig = false; return; }
+  char t[48];
+  if (nr <= BOUW) {
+    snprintf(t, sizeof(t), "al de nieuwste (bouw %d)", BOUW);
+    updZet(t);
+    updBezig = false;
+    return;
+  }
+  snprintf(t, sizeof(t), "bouw %d gevonden, bezig...", nr);
+  updZet(t);
+  // scherm en geluid overnemen: loop() stopt met tekenen zodra otaBezig aan staat
+  otaBezig = true;
+  vTaskDelay(pdMS_TO_TICKS(200));
+  speler.stop();
+  updateScherm("NIEUWE VERSIE...", 0);
+
+  WiFiClientSecure veilig;
+  veilig.setInsecure();
+  veilig.setTimeout(20);
+  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  httpUpdate.rebootOnUpdate(false);
+  httpUpdate.onProgress(updVoortgang);
+  t_httpUpdate_return r = httpUpdate.update(veilig, String(UPDATE_ADRES) + "lichtkrant.bin");
+  feedHartslag = millis();
+  if (r == HTTP_UPDATE_OK) {
+    snprintf(t, sizeof(t), "bouw %d erop gezet, herstart", nr);
+    updZet(t);
+    updateScherm("KLAAR, HERSTART", 100);
+    vTaskDelay(pdMS_TO_TICKS(800));
+    ESP.restart();
+  }
+  snprintf(t, sizeof(t), "mislukt (%d), oude versie blijft", httpUpdate.getLastError());
+  updZet(t);
+  Serial.println(httpUpdate.getLastErrorString());
+  if (!vraag) updDag = -1;  // 's nachts: binnen het uur nog een keer proberen
+  updBezig = false;
+  otaBezig = false;
+  schermOpnieuw = true;
+}
+
+void apiUpdateZoek() {
+  if (WiFi.status() != WL_CONNECTED) { stuurFout("geen wifi"); return; }
+  updVraag = true;
+  kopie(updInfo, "bezig met kijken...", sizeof(updInfo));
+  stuurOk();
+}
+
+// Proeftijd van een nieuwe versie (zie boven). Arduino keurt een nieuwe versie normaal meteen goed;
+// met verifyRollbackLater() doen we dat zelf, pas na 3 minuten goed draaien met wifi en een werkende feed-taak.
+// (verifyRollbackLater() staat in Proeftijd.h: hij moet extern "C" zijn, dat gaat mis met de Arduino-prototypes)
+void proefperiode() {
+  static bool klaar = false;
+  if (klaar) return;
+  if (millis() < 3UL * 60 * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
+  klaar = true;
+  const esp_partition_t *p = esp_ota_get_running_partition();
+  esp_ota_img_states_t st;
+  if (p && esp_ota_get_state_partition(p, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+    esp_ota_mark_app_valid_cancel_rollback();
+    Serial.println("Update: nieuwe versie goedgekeurd (proeftijd voorbij)");
+  }
+}
+
+// Nieuw update-wachtwoord (het oude is nodig). Geldt meteen voor de app, voor de Arduino IDE na een herstart.
+void apiOtaWachtwoord() {
+  if (server.arg("oud") != inst.otaPw) { stuurFout("oud wachtwoord klopt niet"); return; }
+  String n = server.arg("nieuw");
+  if (n.length() < 6 || n.length() >= sizeof(inst.otaPw)) { stuurFout("kies 6 tot 32 tekens"); return; }
+  kopie(inst.otaPw, n.c_str(), sizeof(inst.otaPw));
+  bewaarInstellingen();
+  stuurOk();
+}
+
+void apiHerstart() {
+  stuurOk();
+  delay(300);
+  ESP.restart();
+}
+
+// ---------- wifi via de telefoon
+
+void apiWifiScan() {
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_FAILED) {
+    WiFi.scanNetworks(true);  // op de achtergrond zoeken; de telefoon vraagt zo nog eens
+    stuurJson("{\"bezig\":1}");
+    return;
+  }
+  if (n == WIFI_SCAN_RUNNING) { stuurJson("{\"bezig\":1}"); return; }
+  String o = "{\"netwerken\":[";
+  int gestuurd = 0;
+  for (int i = 0; i < n && gestuurd < 25; i++) {
+    String s = WiFi.SSID(i);
+    if (!s.length()) continue;
+    bool dubbel = false;  // zelfde naam (meerdere zenders): alleen de sterkste
+    for (int j = 0; j < n; j++)
+      if (j != i && WiFi.SSID(j) == s && (WiFi.RSSI(j) > WiFi.RSSI(i) || (WiFi.RSSI(j) == WiFi.RSSI(i) && j < i))) { dubbel = true; break; }
+    if (dubbel) continue;
+    if (gestuurd++) o += ',';
+    o += '{';
+    jsVeld(o, "s", s.c_str(), false);
+    jsGetal(o, "r", WiFi.RSSI(i), true);
+    jsGetal(o, "o", WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? 1 : 0, true);
+    o += '}';
+  }
+  o += "]}";
+  WiFi.scanDelete();
+  stuurJson(o);
+}
+
+void probeerWifi(const String &ssid, const String &pw, bool stil) {
+  nieuwSsid = ssid;
+  nieuwPw = pw;
+  pogingStil = stil;
+  wifiPoging = WP_BEZIG;
+  pogingStart = millis();
+  if (!stil) Serial.printf("Wifi proberen: %s\n", ssid.c_str());
+  if (WiFi.getMode() == WIFI_AP) WiFi.mode(WIFI_AP_STA);  // na de tweede poging stond alleen de eigen wifi aan
+  WiFi.disconnect();
+  delay(50);
+  WiFi.begin(ssid.c_str(), pw.c_str());
+  schermOpnieuw = true;
+}
+
+void apiWifi() {
+  String s = server.arg("ssid");
+  s.trim();
+  if (!s.length()) { stuurFout("geen netwerknaam"); return; }
+  stuurOk();          // eerst antwoorden: de verbinding met de telefoon kan zo even wegvallen
+  delay(100);
+  probeerWifi(s, server.arg("pw"), false);
+}
+
+void apiWifiStatus() {
+  String o = "{";
+  const char *t = wifiPoging == WP_BEZIG ? "bezig" : wifiPoging == WP_OK ? "ok" : wifiPoging == WP_MISLUKT ? "mislukt" : "geen";
+  if (wifiPoging == WP_BEZIG && pogingStil) t = "geen";
+  jsVeld(o, "toestand", t, false);
+  jsVeld(o, "ssid", wifiSsid.c_str(), true);
+  jsVeld(o, "ip", WiFi.localIP().toString().c_str(), true);
+  o += '}';
+  stuurJson(o);
+}
+
+// Onbekend adres. In de instelmodus: alles naar de instelpagina (dan opent die vanzelf op de telefoon).
+void nietGevonden() {
+  if (apModus && server.hostHeader() != "192.168.4.1") {
+    server.sendHeader("Location", "http://192.168.4.1/", true);
+    server.send(302, "text/plain", "");
+    return;
+  }
+  server.send(404, "text/plain", "Niet gevonden");
+}
+
+// ===================================================================== wifi
+
+// Eén keer, zodra er voor het eerst wifi is: draadloos updaten en lichtkrant.local.
+void netwerkKlaar() {
+  if (netwerkGestart) return;
+  netwerkGestart = true;
+  ArduinoOTA.setHostname("lichtkrant");
+  ArduinoOTA.setPassword(inst.otaPw);  // in de app te veranderen (geldt na herstart)
+  ArduinoOTA.onStart([]() {
+    otaBezig = true;
+    speler.stop();
+    scherm->setBrightness8(15);
+    scherm->fillScreen(ZWART);
+    inMidden("UPDATE...", 28, 1, DATUM);
+  });
+  ArduinoOTA.onEnd([]() { inMidden("KLAAR", 40, 1, DATUM); });
+  ArduinoOTA.onError([](ota_error_t) { ESP.restart(); });
+  ArduinoOTA.begin();  // start ook de naam lichtkrant.local
+  MDNS.addService("http", "tcp", 80);
+  Serial.print("Telefoon-app: http://lichtkrant.local of http://");
+  Serial.println(WiFi.localIP());
+}
+
+void startInstelmodus() {
+  uint64_t mac = ESP.getEfuseMac();
+  snprintf(apNaam, sizeof(apNaam), "Lichtkrant-%02X%02X", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
+  WiFi.setAutoReconnect(false);  // niet steeds zoeken: dan wordt de eigen wifi onrustig
+  WiFi.disconnect();
+  WiFi.mode(WIFI_AP_STA);
+  delay(100);
+  // open netwerk op kanaal 1, alleen zolang er geen wifi is. Eerst starten, dan het adres zetten
+  // (zo werkt het ook op esp32-core 4.0; 13 dec: met de oude volgorde was de wifi niet te zien).
+  bool apOk = WiFi.softAP(apNaam, nullptr, 1, 0, 4);
+  if (!apOk) {  // tweede poging: alleen eigen wifi, zonder het zoeken naar de thuiswifi
+    Serial.println("Eigen wifi start niet, tweede poging (alleen AP)");
+    WiFi.mode(WIFI_OFF);
+    delay(200);
+    WiFi.mode(WIFI_AP);
+    delay(100);
+    apOk = WiFi.softAP(apNaam, nullptr, 1, 0, 4);
+  }
+  delay(100);
+  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
+  Serial.printf("Eigen wifi %s: %s, adres %s, kanaal %d, vrij geheugen %u\n", apNaam, apOk ? "AAN" : "MISLUKT",
+                WiFi.softAPIP().toString().c_str(), WiFi.channel(), (unsigned)ESP.getFreeHeap());
+  dns.setErrorReplyCode(DNSReplyCode::NoError);
+  dns.start(53, "*", AP_IP);
+  apModus = true;
+  apUitOm = 0;
+  apVolgendePoging = millis() + 180000;
+  schermOpnieuw = true;
+  Serial.printf("Instelmodus: verbind met wifi \"%s\" en open http://192.168.4.1\n", apNaam);
+}
+
+void stopInstelmodus() {
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  apModus = false;
+  apUitOm = 0;
+  schermOpnieuw = true;
+  Serial.println("Instelmodus uit.");
+}
+
+void wifiStap() {
+  uint32_t nu = millis();
+  if (wifiPoging == WP_BEZIG) {
+    if (WiFi.status() == WL_CONNECTED) {
+      wifiSsid = nieuwSsid;
+      wifiPw = nieuwPw;
+      bewaarWifi();
+      wifiPoging = WP_OK;
+      WiFi.setAutoReconnect(true);
+      netwerkKlaar();
+      Serial.printf("Wifi verbonden met %s: %s\n", wifiSsid.c_str(), WiFi.localIP().toString().c_str());
+      // in de instelmodus: de eigen wifi nog 2 minuten aan laten (dan kan de telefoon het nog lezen),
+      // tenzij er niemand mee verbonden is
+      if (apModus) apUitOm = nu + (WiFi.softAPgetStationNum() ? 120000 : 1000);
+      toonInfo(I_VERBONDEN, 20000);
+    } else if (nu - pogingStart > 20000) {
+      wifiPoging = WP_MISLUKT;
+      if (pogingStil) {
+        wifiPoging = WP_GEEN;
+        WiFi.disconnect();
+      } else {
+        Serial.println("Wifi lukt niet.");
+        if (!apModus && wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPw.c_str());  // terug naar het oude netwerk
+        else WiFi.disconnect();
+        toonInfo(I_MISLUKT, 10000);
+      }
+      schermOpnieuw = true;
+    }
+  }
+  if (apModus) {
+    if (apUitOm && (int32_t)(nu - apUitOm) >= 0) stopInstelmodus();
+    else if (!apUitOm && wifiPoging != WP_BEZIG && wifiSsid.length() && WiFi.softAPgetStationNum() == 0 &&
+             (int32_t)(nu - apVolgendePoging) >= 0) {
+      // niemand op de eigen wifi: stilletjes het bewaarde netwerk nog eens proberen (router weer aan?)
+      apVolgendePoging = nu + 180000;
+      probeerWifi(wifiSsid, wifiPw, true);
+    }
+  }
+}
+
+// ===================================================================== opstarten
+
+// Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
+// BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
+// stil. Dat gebeurt honderden keren per seconde terwijl de feed wordt opgehaald. Daarom vangen we de
+// ROM-uitvoer zelf af: die regels worden alleen geteld (met de taak die ze geeft), al het andere gaat via
+// een buffer alsnog naar Serial (vanuit loop()). Alles hier staat in IRAM/DRAM: het kan ook draaien als
+// het flashgeheugen even niet leesbaar is.
+static DRAM_ATTR char romRij[1024];
+static volatile uint16_t romIn = 0, romUit = 0;
+static DRAM_ATTR char romRegel[2][100];
+static DRAM_ATTR uint8_t romLen[2] = {0, 0};
+static DRAM_ATTR const char NIET_GEVONDEN[] = "not found";
+static volatile uint32_t wdtRegels = 0;
+static volatile TaskHandle_t wdtTaakH = nullptr;
+static volatile int wdtKern = -1;
+static IRAM_ATTR bool romIsWdt(const char *b, int n) {
+  for (int i = 0; i + 9 <= n; i++) {
+    int j = 0;
+    while (j < 9 && b[i + j] == NIET_GEVONDEN[j]) j++;
+    if (j == 9) return true;
+  }
+  return false;
+}
+static portMUX_TYPE romSlot = portMUX_INITIALIZER_UNLOCKED;  // beide kernen kunnen tegelijk iets afdrukken
+static IRAM_ATTR void romPutc(char c) {
+  portENTER_CRITICAL_SAFE(&romSlot);
+  int k = xPortGetCoreID() ? 1 : 0;
+  if (romLen[k] < sizeof(romRegel[k])) romRegel[k][romLen[k]++] = c;
+  if (c == '\n' || romLen[k] >= sizeof(romRegel[k])) {
+    if (romIsWdt(romRegel[k], romLen[k])) {
+      wdtRegels++;
+      wdtTaakH = xTaskGetCurrentTaskHandle();
+      wdtKern = k;
+    } else {
+      for (int i = 0; i < romLen[k]; i++) {
+        uint16_t n = (romIn + 1) % sizeof(romRij);
+        if (n == romUit) break;  // buffer vol: rest weggooien
+        romRij[romIn] = romRegel[k][i];
+        romIn = n;
+      }
+    }
+    romLen[k] = 0;
+  }
+  portEXIT_CRITICAL_SAFE(&romSlot);
+}
+void romNaarSerial() {
+  while (romUit != romIn) {
+    Serial.write(romRij[romUit]);
+    romUit = (romUit + 1) % sizeof(romRij);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  Serial.println("\nP2000-lichtkrant start, versie " VERSIE);
+  slot = xSemaphoreCreateMutex();
+  laadInstellingen();
+  laadPlanning();
+  laadTellingen();
+  laadLogboek();
+  if (!inst.pushTopic[0]) {  // eigen, moeilijk te raden onderwerp voor pushberichten
+    snprintf(inst.pushTopic, sizeof(inst.pushTopic), "lichtkrant-%08lx%04lx", (unsigned long)esp_random(), (unsigned long)(esp_random() & 0xffff));
+    bewaarInstellingen();
+  }
+
+  HUB75_I2S_CFG::i2s_pins pins = {R1_PIN, G1_PIN, B1_PIN, R2_PIN, G2_PIN, B2_PIN, A_PIN, B_PIN,
+                                  C_PIN,  D_PIN,  E_PIN,  LAT_PIN, OE_PIN, CLK_PIN};
+  HUB75_I2S_CFG cfg(PANEEL_BREED, PANEEL_HOOG, PANEEL_KETEN, pins);
+  cfg.clkphase = false;
+  cfg.setPixelColorDepthBits(5);  // minder kleurdiepte = meer geheugen over voor wifi (genoeg voor tekst)
+  dma = new MatrixPanel_I2S_DMA(cfg);
+  if (!dma->begin()) Serial.println("FOUT: paneel start niet (geheugen?)");
+  scherm = new Scherm128(dma, KETTING_OMGEKEERD, ONDER_GEDRAAID);
+  scherm->setTextWrap(false);
+  KLEUR[D_AMBU] = scherm->color565(255, 200, 0);
+  KLEUR[D_BRW] = scherm->color565(255, 70, 50);
+  KLEUR[D_POL] = scherm->color565(70, 150, 255);
+  KLEUR[D_MMT] = scherm->color565(255, 125, 0);
+  KLEUR[D_MELD] = scherm->color565(0, 200, 200);
+  WIT = scherm->color565(255, 255, 255);
+  GRIJS = scherm->color565(150, 150, 150);
+  ZWART = 0;
+  ROOD = scherm->color565(255, 0, 0);
+  zetKlokKleuren();
+  GROEN = scherm->color565(40, 220, 90);
+  GEEL = scherm->color565(255, 200, 0);
+  // striping: {kleur auto, baan boven, baan onder}; zelfde waarden als STRIP_NL in de telefoon-app
+  // kleuren naar de officiële OOV-striping (2019, voorbeeld van 10 dec): politie en ambulance blauw + rood (10 dec: rood)
+  const uint8_t SK[3][3][3] = {{{255, 255, 255}, {0, 50, 160}, {220, 20, 30}},   // politie: wit, blauw, rood (10 dec)
+                               {{255, 220, 0}, {0, 50, 160}, {220, 20, 30}},    // ambulance: geel, blauw, rood
+                               {{194, 14, 26}, {255, 255, 255}, {0, 75, 143}}};  // brandweer: rood, wit, blauw (kleuren uit eigenaars voorbeeld)
+  for (int d = 0; d < 3; d++)
+    for (int i = 0; i < 3; i++) STRIP[d][i] = scherm->color565(SK[d][i][0], SK[d][i][1], SK[d][i][2]);
+  scherm->setBrightness8(inst.helderMelding);  // opstartscherm goed leesbaar
+  scherm->fillScreen(ZWART);
+  if (inst.zelftestAan) zelftest();
+  if (inst.opstartAnim) opstartAnimatie();
+
+  speler.begin(ZOEMER_PIN);
+  speler.volume(inst.volume);
+  strcpy(bericht.kleur, "#ffc800");
+
+  WiFi.persistent(false);  // wifi-gegevens alleen in onze eigen opslag bewaren
+  WiFi.setHostname("lichtkrant");
+  WiFi.setSleep(false);  // wifi niet laten dutten: de app laadt dan veel sneller (hij hangt toch aan de stroom)
+  bool verbonden = false;
+  if (wifiSsid.length()) {
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(wifiSsid.c_str(), wifiPw.c_str());
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) {
+      tekenVerbinden(wifiSsid.c_str(), millis() - t0, 20000);
+      delay(100);
+    }
+    verbonden = WiFi.status() == WL_CONNECTED;
+  } else {
+    Serial.println("Nog geen wifi ingesteld.");
+  }
+  configTzTime(TIJDZONE, NTP_SERVER);
+  if (verbonden) {
+    netwerkKlaar();
+    toonInfo(I_VERBONDEN, 12000);
+  } else {
+    if (wifiSsid.length()) Serial.println("Wifi lukt niet: instelmodus.");
+    startInstelmodus();
+  }
+
+  const char *kopjes[] = {"If-None-Match"};
+  server.collectHeaders(kopjes, 1);
+  server.on("/", HTTP_GET, paginaHoofd);
+  server.on("/api/status", HTTP_GET, apiStatus);
+  server.on("/api/meldingen", HTTP_GET, apiMeldingen);
+  server.on("/api/inst", HTTP_POST, apiInstellingen);
+  server.on("/api/bericht", HTTP_POST, apiBericht);
+  server.on("/api/bericht/stop", HTTP_POST, apiBerichtStop);
+  server.on("/api/speel", HTTP_POST, apiSpeel);
+  server.on("/api/eigen", HTTP_POST, apiEigen);
+  server.on("/api/eigen", HTTP_GET, apiEigenLijst);
+  server.on("/api/fav", HTTP_GET, apiFavLijst);
+  server.on("/api/fav", HTTP_POST, apiFav);
+  server.on("/api/plan", HTTP_GET, apiPlanLijst);
+  server.on("/api/plan", HTTP_POST, apiPlan);
+  server.on("/api/plan/wis", HTTP_POST, apiPlanWis);
+  server.on("/api/test", HTTP_POST, apiTest);
+  server.on("/api/herstart", HTTP_POST, apiHerstart);
+  server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
+  server.on("/api/wifi", HTTP_POST, apiWifi);
+  server.on("/api/wifi/status", HTTP_GET, apiWifiStatus);
+  server.on("/api/dag", HTTP_GET, apiDag);
+  server.on("/api/overzicht", HTTP_POST, apiOverzichtNu);
+  server.on("/api/herhaal", HTTP_POST, apiHerhaal);
+  server.on("/api/snel", HTTP_ANY, apiSnel);
+  server.on("/api/push/test", HTTP_POST, apiPushTest);
+  server.on("/api/telefoon", HTTP_POST, apiTelefoon);
+  server.on("/api/tv/zoek", HTTP_POST, apiTvZoek);
+  server.on("/api/jarig/test", HTTP_POST, apiJarigTest);
+  server.on("/api/vuurwerk/test", HTTP_POST, apiVuurwerkTest);
+  server.on("/api/weer/test", HTTP_POST, apiWeerTest);
+  server.on("/api/feest", HTTP_POST, apiFeest);
+  server.on("/api/otapw", HTTP_POST, apiOtaWachtwoord);
+  server.on("/api/update", HTTP_POST, updateKlaar, updateDeel);
+  server.on("/api/update/zoek", HTTP_POST, apiUpdateZoek);
+  server.onNotFound(nietGevonden);
+  server.begin();
+
+  // Waakhonden (13 dec). De loop-waakhond gaat uit: op esp32-core 4.0 herstartte die de lichtkrant als een
+  // telefoon de app laadde (loop() wacht dan even op het netwerk). Vastlopers vangt bewaak() op.
+  // disableCore0WDT() lukt op core 4.0 niet: de waakhond van CPU 0 blijft daar aan (hooguit een foutregel).
+  // Dat is geen probleem, want de feed-taak laat CPU 0 nu steeds even vrij (zie haalOp). Op oudere cores zet
+  // hij die waakhond wel uit; de feed-taak heeft dan zijn eigen bewaking (feedHartslag in bewaak()).
+  disableCore0WDT();
+  disableLoopWDT();
+  // Regels "esp_task_wdt_reset: task not found" (13 dec, duizenden) komen via de ROM-printf; esp_log_level_set
+  // houdt ze niet tegen. romPutc (hierboven) vangt ze af en telt ze; de "Meting:"-regel laat elke 10 s zien
+  // hoeveel en van welke taak. Andere ROM-tekst gaat via een buffer gewoon naar de seriële monitor.
+  esp_log_level_set("task_wdt", ESP_LOG_NONE);
+  esp_rom_install_channel_putc(1, romPutc);
+  xTaskCreatePinnedToCore(feedTaak, "feed", 12288, nullptr, 1, nullptr, 0);
+}
+
+// Bewaking: opnieuw starten als de feed-taak vastzit, de wifi lang weg is of het geheugen opraakt.
+void bewaak() {
+  uint32_t nu = millis();
+  if (nu - feedHartslag > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); delay(100); ESP.restart(); }
+  // in de instelmodus of tijdens het wisselen van wifi niet opnieuw starten
+  if (WiFi.status() != WL_CONNECTED && !apModus && wifiPoging != WP_BEZIG) {
+    if (!wifiWegSinds) wifiWegSinds = nu;
+    if (nu - wifiWegSinds > WIFI_WEG_MS) { Serial.println("Wifi al 10 minuten weg: herstart"); delay(100); ESP.restart(); }
+  } else wifiWegSinds = 0;
+  if (ESP.getFreeHeap() < 15000) { Serial.println("Geheugen bijna op: herstart"); delay(100); ESP.restart(); }
+}
+
+// ===================================================================== hoofdlus
+
+uint32_t vorigeFrame = 0;
+int vorigeMinuut = -1;
+bool vorigeGeenVerbinding = false;
+Inhoud vorigeInhoud = S_RUST;
+WifiPoging vorigePoging = WP_GEEN;
+
+// Meting (13 dec): hoe vaak loopt loop() rond en hoe lang duurt het langst?
+// Elke 10 s één regel in de seriële monitor, zodat we zien waarom de app traag is.
+// Per onderdeel de langste tijd: 0 ota, 1 app, 2 geluid, 3 wifi, 4 tekenen, 5 wachten op slot
+static uint32_t metRondes = 0, metMaxRonde = 0, metStart = 0, metVorige = 0, metDeel[6] = {0};
+inline void meetDeel(int i, uint32_t ms) { if (ms > metDeel[i]) metDeel[i] = ms; }
+void meetLoop() {
+  uint32_t nu = millis();
+  if (metVorige) { uint32_t r = nu - metVorige; if (r > metMaxRonde) metMaxRonde = r; }
+  metVorige = nu;
+  metRondes++;
+  if (nu - metStart >= 10000) {
+    Serial.printf("Meting: %lu rondes/s, langste ronde %lu ms (ota %lu, app %lu, geluid %lu, wifi %lu, tekenen %lu, slot %lu), "
+                  "wdt-regels %lu (taak %s, kern %d), vrij %u\n",
+                  (unsigned long)(metRondes * 1000UL / (nu - metStart)), (unsigned long)metMaxRonde,
+                  (unsigned long)metDeel[0], (unsigned long)metDeel[1], (unsigned long)metDeel[2],
+                  (unsigned long)metDeel[3], (unsigned long)metDeel[4], (unsigned long)metDeel[5],
+                  (unsigned long)wdtRegels, wdtTaakH ? pcTaskGetName(wdtTaakH) : "-", wdtKern, ESP.getFreeHeap());
+    metStart = nu; metRondes = 0; metMaxRonde = 0; wdtRegels = 0;
+    for (int i = 0; i < 6; i++) metDeel[i] = 0;
+  }
+}
+
+void loop() {
+  uint32_t m0 = millis();
+  ArduinoOTA.handle();
+  if (otaBezig) return;
+  uint32_t m1 = millis(); meetDeel(0, m1 - m0);
+  server.handleClient();
+  uint32_t m2 = millis(); meetDeel(1, m2 - m1);
+  speelPiep();  // geluid dat de feed-taak heeft aangevraagd
+  speler.stap();
+  uint32_t m3 = millis(); meetDeel(2, m3 - m2);
+  wifiStap();
+  uint32_t m4 = millis(); meetDeel(3, m4 - m3);
+  meetLoop();
+  romNaarSerial();
+  struct TekenMeter { uint32_t b; ~TekenMeter() { meetDeel(4, millis() - b); } } tekenMeter{m4};
+
+  uint32_t nu = millis();
+  if (nu - vorigeFrame < 40) return;
+  bewaak();
+  proefperiode();  // ongeveer 25 keer per seconde tekenen
+  vorigeFrame = nu;
+
+  if (info != I_GEEN && (int32_t)(nu - infoTot) >= 0) { info = I_GEEN; schermOpnieuw = true; }
+  if (bericht.actief && bericht.duurMs && nu - bericht.start >= bericht.duurMs) { bericht.actief = false; schermOpnieuw = true; }
+  if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
+
+  uint32_t w0 = millis();
+  xSemaphoreTake(slot, portMAX_DELAY);
+  meetDeel(5, millis() - w0);
+  // binnen het slot (13 dec, codecontrole): deze passen de dagtellingen aan, en dat doet de feed-taak ook
+  controleerPlanning();
+  controleerExtra();
+  controleerDuur();
+  // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > melding > instelmodus > eigen bericht > klok
+  Inhoud inhoud = info != I_GEEN ? S_INFO : heeftHuidig ? S_MELDING : apModus ? S_INSTELMODUS : feestTot ? S_FEEST
+                : bericht.actief ? S_BERICHT : S_RUST;
+  bool alles = schermOpnieuw || inhoud != vorigeInhoud;
+  schermOpnieuw = false;
+  vorigeInhoud = inhoud;
+  felScherm = inhoud != S_RUST;
+  switch (inhoud) {
+    case S_INFO:
+      if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
+      break;
+    case S_MELDING:
+      tekenMelding(nu, alles);
+      break;
+    case S_INSTELMODUS:
+      if (alles || wifiPoging != vorigePoging) tekenInstelmodus();
+      break;
+    case S_BERICHT:
+      tekenBericht(nu, alles);
+      break;
+    case S_FEEST:
+      if (showAan) tekenShow(nu, alles);
+      else tekenVuurwerk(nu, alles);
+      break;
+    case S_RUST: {
+      // rust: alleen opnieuw tekenen als de minuut, de teller of de verbinding verandert
+      int minuut = -1;
+      if (tijdGeldig()) {
+        time_t t = time(nullptr);
+        struct tm tt;
+        localtime_r(&t, &tt);
+        minuut = tt.tm_hour * 60 + tt.tm_min;
+      }
+      bool gv = geenVerbinding();
+      static uint32_t vorigeWissel = 0;
+      static uint16_t vorigeWeer = 0;
+      static bool vorigeRood = false;
+      uint32_t wissel = millis() / RUST_WISSEL_MS;  // onderste regel wisselt om de 6 seconden
+      bool rood = nachtRoodNu();
+      // achtergrond (versie 5.2): weer, seizoen of niets
+      static uint8_t vorigeAnim = 255, vorigeSterkte = 0;
+      uint8_t sterkte;
+      bool nacht;
+      uint8_t soort = animSoortNu(sterkte, nacht);
+      if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || wissel != vorigeWissel || weerVersie != vorigeWeer ||
+          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte) {
+        controleerTellerDag();
+        anim.kies(soort, sterkte, nacht);
+        tekenRust();
+        anim.stap(scherm, rustVrij, nu, true);
+        vorigeMinuut = minuut;
+        vorigeGeenVerbinding = gv;
+        vorigeWissel = wissel;
+        vorigeWeer = weerVersie;
+        vorigeRood = rood;
+        vorigeAnim = soort;
+        vorigeSterkte = sterkte;
+      } else anim.stap(scherm, rustVrij, nu, false);
+      break;
+    }
+  }
+  vorigePoging = wifiPoging;
+  xSemaphoreGive(slot);
+  regelHelderheid();
+}

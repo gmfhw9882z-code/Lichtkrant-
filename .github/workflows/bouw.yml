@@ -1,0 +1,60 @@
+# Bouwt de lichtkrant bij elke wijziging in 03_Lichtkrant en zet de nieuwe versie als release neer.
+# De lichtkrant kijkt elke nacht (03:00-04:00) naar releases/latest/download/bouw.txt en haalt
+# lichtkrant.bin op als het nummer hoger is dan zijn eigen BOUW.
+name: Bouwen
+
+on:
+  push:
+    branches: [main]
+    paths: ['03_Lichtkrant/**', '.github/workflows/bouw.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bouwen
+  cancel-in-progress: false
+
+jobs:
+  bouw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32-boardpakket en bibliotheken
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@4.0.0
+          arduino-cli lib update-index
+          arduino-cli lib install "ESP32 HUB75 LED MATRIX PANEL DMA Display@3.1.3" "Adafruit GFX Library@1.12.6"
+
+      - name: Bouwnummer invullen
+        run: echo "#define BOUW ${{ github.run_number }}" > 03_Lichtkrant/Bouw.h
+
+      - name: Compileren (ESP32 Dev Module, Minimal SPIFFS)
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+            --warnings default --output-dir uit 03_Lichtkrant
+          ls -l uit
+
+      - name: Controleren
+        run: |
+          cp uit/03_Lichtkrant.ino.bin lichtkrant.bin
+          # een ESP32-programma begint altijd met byte 0xE9; en het moet in de app-ruimte (1,9 MB) passen
+          test "$(head -c1 lichtkrant.bin | xxd -p)" = "e9"
+          test $(stat -c%s lichtkrant.bin) -lt 1966080
+          echo "${{ github.run_number }}" > bouw.txt
+
+      - name: Release neerzetten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BERICHT: ${{ github.event.head_commit.message || 'handmatig gestart' }}
+        run: |
+          gh release create "b${{ github.run_number }}" lichtkrant.bin bouw.txt \
+            --title "Bouw ${{ github.run_number }}" --latest \
+            --notes "Automatisch gebouwd uit ${GITHUB_SHA::7}: ${BERICHT%%$'\n'*}"
