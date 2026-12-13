@@ -75,7 +75,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.9 (13 dec)"
+#define VERSIE "5.10 (13 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3649,7 +3649,9 @@ void updZet(const char *t) {
 // door naar .../releases/download/... en dan naar een downloadserver op een ander adres; dat liep met de ingebouwde
 // omleiding niet goed ("kon niet bij GitHub"). Geeft de statuscode van het laatste adres (200 = goed), of een negatief
 // getal bij een verbindingsfout. eind = het laatste adres; body = de tekst (alleen bij 200, mag nullptr zijn).
+char updDiag[40] = "";  // bij een fout: welke stap, TLS-fout en grootste vrije geheugenblok
 int haalGithub(String url, String &eind, String *body) {
+  int mislukt = 0;
   for (int stap = 0; stap < 5; stap++) {
     WiFiClientSecure veilig;
     veilig.setInsecure();  // net als de feed en het weer; het bestand zelf wordt door de ESP32 gecontroleerd
@@ -3663,6 +3665,15 @@ int haalGithub(String url, String &eind, String *body) {
     if (!http.begin(veilig, url)) return -100;
     int code = http.GET();
     feedHartslag = millis();
+    if (code < 0) {  // verbinding mislukt: dossier bewaren en één keer opnieuw proberen
+      char tl[24] = "";
+      int te = veilig.lastError(tl, sizeof(tl));
+      snprintf(updDiag, sizeof(updDiag), "s%d tls%d b%dk", stap + 1, te, (int)(ESP.getMaxAllocHeap() / 1024));
+      Serial.printf("Update: %s %d (%s)\n", updDiag, code, tl);
+      http.end();
+      if (++mislukt < 2) { vTaskDelay(pdMS_TO_TICKS(1500)); stap--; continue; }
+      return code;
+    }
     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
       String l = http.header("Location");
       http.end();
@@ -3709,8 +3720,8 @@ void autoBijwerken() {
   updVraag = false;
   int nr = haalBouwnummer();
   if (nr < 0) {
-    char f[56];
-    snprintf(f, sizeof(f), "kon niet bij GitHub (fout %d)", updCode);
+    char f[60];
+    snprintf(f, sizeof(f), "GitHub fout %d %s", updCode, updDiag);
     updZet(f);
     if (!vraag) updDag = -1;
     updBezig = false;
@@ -4307,7 +4318,7 @@ void loop() {
         tekenRust();
         rolBandAan = false;
         anim.stap(scherm, rustVrij, nu, false);
-      } else anim.stap(scherm, rustVrij, nu, false);
+      } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); }
       break;
     }
   }
