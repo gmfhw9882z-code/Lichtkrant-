@@ -77,7 +77,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.18 (14 dec)"
+#define VERSIE "5.19 (14 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -173,6 +173,9 @@ struct Instellingen {
   bool seizoen = true;          // seizoensklok: groet met kerst en oud en nieuw, sneeuw in december (alleen zonder weer op de achtergrond)
   bool weerAan = true;          // weer onder de klok
   bool jaarAan = true;          // jaarteller en record onder de klok
+  bool cyclus = true;           // elke minuut: 20 s klok, 20 s laatste meldingen, 20 s klok (5.19)
+  bool radar = true;            // Lifeliner: radar met richting vanaf huis
+  bool stilDienst[5] = {false, false, false, false, false};  // geen zoemer voor deze dienst (AMBU, BRW, POL, MMT, MELD)
   bool nachtRood = false;       // 's nachts een gedimde rode klok (los van "stil 's nachts")
   bool overzicht = true;        // dagoverzicht om 22:00 op het scherm
   bool zonVolgen = true;        // helderheid volgt zonsopkomst en -ondergang
@@ -429,6 +432,9 @@ void laadInstellingen() {
   inst.weerAan = prefs.getBool("wa", true);
   inst.jaarAan = prefs.getBool("ja", true);
   inst.nachtRood = prefs.getBool("nr", false);
+  inst.cyclus = prefs.getBool("cy", true);
+  inst.radar = prefs.getBool("ra", true);
+  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; inst.stilDienst[i] = prefs.getBool(k, false); }
   inst.overzicht = prefs.getBool("ov", true);
   inst.zonVolgen = prefs.getBool("zv", true);
   inst.opstartAnim = prefs.getBool("oa", true);
@@ -520,6 +526,9 @@ void bewaarInstellingen() {
   prefs.putBool("wa", inst.weerAan);
   prefs.putBool("ja", inst.jaarAan);
   prefs.putBool("nr", inst.nachtRood);
+  prefs.putBool("cy", inst.cyclus);
+  prefs.putBool("ra", inst.radar);
+  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; prefs.putBool(k, inst.stilDienst[i]); }
   prefs.putBool("ov", inst.overzicht);
   prefs.putBool("zv", inst.zonVolgen);
   prefs.putBool("oa", inst.opstartAnim);
@@ -569,7 +578,10 @@ void controleerTellerDag() {
 
 // ===================================================================== wachtrij en voorrang
 
+bool testBezig = false;  // testmelding: telt nergens mee, geen pushbericht
+uint32_t laatsteMeldingMs = 0;  // wanneer kwam de laatste echte melding (voor het groene "rustig"-bolletje)
 void start(const Melding &m) {
+  if (!testBezig) laatsteMeldingMs = millis();
   huidig = m;
   heeftHuidig = true;
   huidigStart = millis();
@@ -615,16 +627,18 @@ volatile int8_t piepSoort = -1;
 volatile uint8_t piepVolume = 0;
 void piep(const Melding &m) {
   if (!inst.geluid || isNacht()) return;  // 's nachts nooit geluid (ook niet bij A0/MMT)
+  if (m.dienst < 5 && inst.stilDienst[m.dienst]) return;  // 5.19: deze dienst alleen tonen, geen zoemer
   if (niemandThuis()) return;             // slimme stilte: je telefoon is al 20 minuten niet thuis
   piepVolume = tvAan && inst.tvZachter && inst.tvVolume < inst.volume ? inst.tvVolume : inst.volume;
-  piepSoort = soortVan(m.rang);
+  piepSoort = (m.update && m.grip) ? 4 : soortVan(m.rang);  // 4 = opschaling (eigen geluid)
 }
 void speelPiep() {
   int8_t s = piepSoort;
   if (s < 0) return;
   piepSoort = -1;
   speler.volume(piepVolume);
-  speler.speel(inst.geluidSoort[s]);
+  if (s == 4) speler.speel("opschaling:d=16,o=6,b=180:c,e,g,c7,p,c,e,g,c7,p,g,c7,e7,g7");
+  else speler.speel(inst.geluidSoort[s]);
 }
 
 // ---------- zelfde incident samenvoegen (versie 5.1)
@@ -1336,7 +1350,6 @@ void jarigBericht() {
 // Vandaag: totaal, per dienst, A0 en A1. De laatste 7 dagen staan in het geheugen (voor de app).
 DagTelling vandaagT = {0, 0, {0, 0, 0, 0, 0}, 0, 0};
 JaarTelling jaarT = {0, 0, 0, 0, 0, 0, 0};
-bool testBezig = false;  // testmelding: telt nergens mee, geen pushbericht
 Melding laatsteMelding;  // voor "laatste melding herhalen"
 bool heeftLaatste = false;
 
@@ -1394,6 +1407,9 @@ void controleerTellingDag() {
     if (prefs.getBytesLength("h") == sizeof(hist)) prefs.getBytes("h", hist, sizeof(hist));
     memmove(&hist[1], &hist[0], sizeof(DagTelling) * 6);
     hist[0] = vandaagT;
+    if (statMaand != t.maand) { statMaand = t.maand; statMaandMax = 0; }  // nieuwe maand: opnieuw tellen
+    else if (vandaagT.tot > statMaandMax) statMaandMax = vandaagT.tot;
+    bewaarStat();
     prefs.putBytes("h", hist, sizeof(hist));
     prefs.end();
   }
@@ -1409,6 +1425,10 @@ void telMelding(const Melding &m) {
   controleerTellingDag();
   if (!vandaagT.datum) return;  // tijd nog onbekend
   vandaagT.tot++;
+  {
+    TijdNu tn = tijdNu();
+    if (tn.ok) { if (statUur[tn.uur] < 65000) statUur[tn.uur]++; if (statWdag[tn.wdag] < 65000) statWdag[tn.wdag]++; bewaarStat(); }
+  }
   if (m.dienst < 5) vandaagT.dienst[m.dienst]++;
   if (m.crit || !strcmp(m.prio, "A0")) vandaagT.a0++;
   bool a1 = m.dienst == D_AMBU && !strcmp(m.prio, "A1");
@@ -1440,6 +1460,87 @@ void maakOverzicht(char *b, size_t n) {
   }
 }
 
+// ---------- afstand en richting vanaf huis (versie 5.19)
+// De feed geeft alleen een plaatsnaam. Voor een ruwe afstand ("7 KM ZO") staan hier de plaatsen in de buurt met hun
+// coördinaten (lengte-/breedtegraad, op ongeveer een kilometer nauwkeurig). Onbekende plaats: geen afstand.
+extern const char *WEER_LAT;
+extern const char *WEER_LON;
+struct PlaatsPos { const char *naam; float lat, lon; };
+const PlaatsPos PLAATSEN[] = {
+    {"DEN BOSCH", 51.699f, 5.304f}, {"HERTOGENBOSCH", 51.699f, 5.304f}, {"ROSMALEN", 51.717f, 5.367f}, {"VUGHT", 51.655f, 5.287f},
+    {"HEESWIJK", 51.647f, 5.400f}, {"DINTHER", 51.630f, 5.470f}, {"SCHIJNDEL", 51.617f, 5.433f}, {"GESTEL", 51.640f, 5.352f},
+    {"BERLICUM", 51.693f, 5.475f}, {"DEN DUNGEN", 51.683f, 5.433f}, {"ENGELEN", 51.714f, 5.276f}, {"BOKHOVEN", 51.725f, 5.233f},
+    {"OIRSCHOT", 51.503f, 5.317f}, {"BOXTEL", 51.590f, 5.325f}, {"ESCH", 51.630f, 5.250f}, {"HAAREN", 51.605f, 5.220f},
+    {"UDEN", 51.660f, 5.617f}, {"VEGHEL", 51.617f, 5.542f}, {"OSS", 51.767f, 5.517f}, {"HEUSDEN", 51.733f, 5.133f},
+    {"DRUNEN", 51.683f, 5.133f}, {"WAALWIJK", 51.683f, 5.067f}, {"TILBURG", 51.561f, 5.092f}, {"EINDHOVEN", 51.442f, 5.470f},
+    {"OEDENRODE", 51.567f, 5.467f}, {"HELMOND", 51.479f, 5.657f}, {"EMPEL", 51.733f, 5.317f}, {"MEERWIJK", 51.717f, 5.317f},
+    {"HEESCH", 51.733f, 5.533f}, {"NISTELRODE", 51.700f, 5.567f}, {"LOON OP ZAND", 51.628f, 5.077f}, {"BREDA", 51.572f, 4.768f},
+    {"NIJMEGEN", 51.843f, 5.853f}, {"UTRECHT", 52.091f, 5.121f}, {"GELDROP", 51.419f, 5.559f}, {"VELDHOVEN", 51.418f, 5.405f}};
+const char *RICHTING8[8] = {"N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"};
+// km en kompashoek (graden, 0 = noord) van huis naar de plaats; false als de plaats niet in de lijst staat
+bool plaatsAfstand(const char *plaats, float &km, float &graden) {
+  char p[40];
+  size_t j = 0;
+  for (size_t i = 0; plaats[i] && j + 1 < sizeof(p); i++) {
+    char c = plaats[i];
+    if (c == '\'' || c == '-' || c == '.') { if (c == '-') p[j++] = ' '; continue; }
+    p[j++] = (c >= 'a' && c <= 'z') ? c - 32 : c;
+  }
+  p[j] = 0;
+  for (unsigned i = 0; i < sizeof(PLAATSEN) / sizeof(PLAATSEN[0]); i++) {
+    if (!strstr(p, PLAATSEN[i].naam)) continue;
+    float la0 = atof(WEER_LAT), lo0 = atof(WEER_LON);
+    float dy = (PLAATSEN[i].lat - la0) * 111.2f, dx = (PLAATSEN[i].lon - lo0) * 111.2f * cosf(la0 * 0.0174533f);
+    km = sqrtf(dx * dx + dy * dy);
+    graden = atan2f(dx, dy) * 57.2958f;
+    if (graden < 0) graden += 360;
+    return true;
+  }
+  return false;
+}
+// Aantal eenheden in de eenhedentekst: woorden met een cijfer en een streepje ("21-121", "TS 21-2432")
+int telEenheden(const char *e) {
+  int n = 0;
+  bool streep = false, cijfer = false, woord = false;
+  for (const char *c = e;; c++) {
+    if (*c == ' ' || !*c) {
+      if (woord && streep && cijfer) n++;
+      woord = streep = cijfer = false;
+      if (!*c) break;
+    } else {
+      woord = true;
+      if (*c == '-') streep = true;
+      if (*c >= '0' && *c <= '9') cijfer = true;
+    }
+  }
+  return n;
+}
+
+// ---------- statistiek per uur en per weekdag (5.19), bewaard in het geheugen "stat"
+uint16_t statUur[24], statWdag[7];
+int statMaand = -1;
+uint16_t statMaandMax = 0;  // drukste eerdere dag van deze maand
+void laadStat() {
+  Preferences sp;
+  sp.begin("stat", true);
+  if (sp.getBytesLength("u") == sizeof(statUur)) sp.getBytes("u", statUur, sizeof(statUur));
+  if (sp.getBytesLength("w") == sizeof(statWdag)) sp.getBytes("w", statWdag, sizeof(statWdag));
+  statMaand = sp.getInt("m", -1);
+  statMaandMax = sp.getUShort("mm", 0);
+  sp.end();
+}
+void bewaarStat() {
+  Preferences sp;
+  sp.begin("stat", false);
+  sp.putBytes("u", statUur, sizeof(statUur));
+  sp.putBytes("w", statWdag, sizeof(statWdag));
+  sp.putInt("m", statMaand);
+  sp.putUShort("mm", statMaandMax);
+  sp.end();
+}
+// "Vandaag de drukste dag van de maand" (minstens 8 meldingen)
+bool recordVandaag() { return vandaagT.tot >= 8 && vandaagT.tot > statMaandMax; }
+
 // Elke minuut: verjaardag (08:00, 12:00, 18:00), dagoverzicht (22:00), vuurwerk (1 januari 00:00).
 uint32_t feestTot = 0;
 int laatsteExtraMinuut = -1;
@@ -1466,7 +1567,7 @@ void controleerExtra() {
 // Plek: Den Bosch. Woon je ergens anders, pas dan deze twee getallen aan.
 const char *WEER_LAT = "51.69";
 const char *WEER_LON = "5.30";
-struct Weer { bool geldig; float temp; int code; int kans; uint32_t wanneer; } weer = {false, 0, 0, 0, 0};
+struct Weer { bool geldig; float temp; int code; int kans; uint32_t wanneer; int bft; int windGr; } weer = {false, 0, 0, 0, 0, -1, 0};
 volatile uint16_t weerVersie = 0;
 int weerFout = 0;  // 0 = ok, anders http-code of -1
 
@@ -1489,7 +1590,7 @@ bool haalWeer() {
   veilig.setInsecure();
   char url[260];
   snprintf(url, sizeof(url),
-           "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code"
+           "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
            "&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%%2FAmsterdam",
            WEER_LAT, WEER_LON);
   // Eerst gewoon http (geen TLS: kost veel geheugen, en dat ontbrak waarschijnlijk), dan pas https.
@@ -1530,6 +1631,11 @@ bool haalWeer() {
       }
     }
   }
+  float ws, wd;  // wind (5.19): m/s -> Beaufort, richting waar de wind VANDAAN komt
+  if (jsonGetal(c, "wind_speed_10m", ws) && jsonGetal(c, "wind_direction_10m", wd)) {
+    weer.bft = (int)lroundf(powf(ws / 0.836f, 2.0f / 3.0f));
+    weer.windGr = (int)wd;
+  } else weer.bft = -1;
   weer.temp = t;
   weer.code = (int)w;
   weer.kans = kans;
@@ -2201,9 +2307,40 @@ int16_t tekenOmschrijving(const char *s, uint32_t nu, bool alleenSchuivend, int1
   return -1;
 }
 
+// Radar (5.19, Lifeliner): draaiende lijn, de stip is de richting vanaf huis
+void tekenRadar(int16_t cx, int16_t cy, int16_t r, float graden, uint16_t k, uint32_t nu) {
+  scherm->fillRect(cx - r - 1, cy - r - 1, 2 * r + 3, 2 * r + 3, ZWART);
+  uint16_t dim = scherm->color565(0, 70, 0);
+  scherm->drawCircle(cx, cy, r, dim);
+  scherm->drawCircle(cx, cy, r / 2, dim);
+  scherm->drawFastHLine(cx - r, cy, 2 * r + 1, dim);
+  scherm->drawFastVLine(cx, cy - r, 2 * r + 1, dim);
+  float hoek = (nu % 2400) / 2400.0f * 6.2832f;
+  scherm->drawLine(cx, cy, cx + (int)lroundf(sinf(hoek) * r), cy - (int)lroundf(cosf(hoek) * r), scherm->color565(0, 230, 0));
+  float bl = graden * 0.0174533f;
+  int16_t bx = cx + (int)lroundf(sinf(bl) * r * 0.7f), by = cy - (int)lroundf(cosf(bl) * r * 0.7f);
+  float verschil = fabsf(fmodf(hoek - bl + 9.4248f, 6.2832f) - 3.1416f);  // dicht bij de lijn: stip fel
+  scherm->fillRect(bx - 1, by - 1, 3, 3, verschil > 2.4f ? k : scherm->color565(150, 60, 0));
+}
+
 void tekenMelding(uint32_t nu, bool alles) {
   const Melding &m = huidig;
   uint16_t k = KLEUR[m.dienst];
+  // Kleine extra's (5.19): wachtrij, minuten geleden, aantal eenheden, afstand en richting vanaf huis
+  char rechts[14] = "";
+  {
+    uint32_t sinds = (millis() - (m.binnen ? m.binnen : huidigStart)) / 60000;
+    char leeftijd[8] = "";
+    if (sinds >= 1) snprintf(leeftijd, sizeof(leeftijd), sinds >= 60 ? "%luU" : "%luM", (unsigned long)(sinds >= 60 ? sinds / 60 : sinds));
+    snprintf(rechts, sizeof(rechts), "%s%s%s", nWacht ? "+" : "", nWacht ? String(nWacht).c_str() : "", leeftijd[0] ? (nWacht ? " " : "") : "");
+    strlcat(rechts, leeftijd, sizeof(rechts));
+    static char vorigeRechts[14] = "";
+    if (strcmp(rechts, vorigeRechts)) { kopie(vorigeRechts, rechts, sizeof(vorigeRechts)); if (!alles) schermOpnieuw = true; }
+  }
+  int eh = telEenheden(m.eenheden);
+  float afstKm = 0, afstGr = 0;
+  bool metAfstand = plaatsAfstand(m.plaats, afstKm, afstGr);
+  bool groot = m.grip > 0 || eh >= 4;
   // Lifeliner: eerst vliegt de helikopter over het scherm, daarna de melding
   if (inst.heli && m.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) {
     if (alles) heliVorigeX = -999;
@@ -2221,6 +2358,8 @@ void tekenMelding(uint32_t nu, bool alles) {
     snprintf(pr, sizeof(pr), "%s%s%s", m.vws ? "VWS" : "", m.vws && m.prio[0] ? " " : "", m.prio);
     int16_t xPrio = 126 - tekstBreedte(pr, 1);
     if (pr[0]) tekst(pr, xPrio, 2, 1, k);
+    int16_t xRechts = xPrio;
+    if (rechts[0]) { xRechts = xPrio - 4 - tekstBreedte(rechts, 1); tekst(rechts, xRechts, 2, 1, GRIJS); }
     scherm->drawFastHLine(2, 11, 124, k);
     scherm->drawFastHLine(2, 41, 124, k);
     // Striping (10 dec): alleen in de bovenbalk, altijd op dezelfde plek en even breed,
@@ -2228,17 +2367,32 @@ void tekenMelding(uint32_t nu, bool alles) {
     // dan begint de striping op dezelfde plek maar stopt hij 3 punten voor "VWS".
     if (inst.striping) {
       int16_t w = STRIP_W;
-      if (pr[0] && STRIP_X + w > xPrio - 3) w = xPrio - 3 - STRIP_X;
+      if (pr[0] && STRIP_X + w > xRechts - 3) w = xRechts - 3 - STRIP_X;
+      if (w < 0) w = 0;
       tekenStriping(m.dienst, STRIP_X, 2, w, 7);
     }
   }
-  const char *eh = m.eenheden[0] ? m.eenheden : "EENHEID ONBEKEND";
-  schuif(eh, 2, 124, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
+  static char ehTekst[150];
+  if (m.eenheden[0]) {
+    char extra[28] = "";
+    if (eh >= 2) snprintf(extra, sizeof(extra), "  %d EH", eh);
+    if (metAfstand) { char a[16]; snprintf(a, sizeof(a), "  %d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]); strlcat(extra, a, sizeof(extra)); }
+    snprintf(ehTekst, sizeof(ehTekst), "%s%s", m.eenheden, extra);
+  } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
+  schuif(ehTekst, 2, 124, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
   schuif(m.plaats, 2, 124, 24, 2, WIT, nu, !alles);  // plaats altijd grootte 2
   int16_t eind2;
   // UPDATE (zelfde incident, hogere prio of opgeschaald) staat vooraan in de omschrijving
   static char oms[180];
   snprintf(oms, sizeof(oms), "%s%s", m.update ? "UPDATE: " : "", m.omschrijving);
+  // buitenbrand: de wind erbij (5.19)
+  if (m.dienst == D_BRW && weer.geldig && weer.bft >= 0 && millis() - weer.wanneer < 3UL * 3600 * 1000 &&
+      (strstr(m.omschrijving, "BUITEN") || strstr(m.omschrijving, "NATUUR") || strstr(m.omschrijving, "BERM") || strstr(m.omschrijving, "HEIDE") ||
+       strstr(m.omschrijving, "BOS") || strstr(m.omschrijving, "GRAS"))) {
+    char w[40];
+    snprintf(w, sizeof(w), "  WIND UIT %s %d BFT", RICHTING8[((weer.windGr + 22) / 45) % 8], weer.bft);
+    strlcat(oms, w, sizeof(oms));
+  }
   int16_t vrij = tekenOmschrijving(oms, nu, !alles, &eind2);
   // Ruimte rechtsonder (naast/onder de omschrijving, minstens 30 punten): voertuig van de dienst, elke beurt
   // opnieuw. Ambulance (instelling "am"), brandweer en politie ("vt"), Lifeliner-helikopter ("hk").
@@ -2248,7 +2402,17 @@ void tekenMelding(uint32_t nu, bool alles) {
   bool zwaai = m.crit || !strcmp(m.prio, "A0") || !strcmp(m.prio, "A1") || !strcmp(m.prio, "P1") || m.dienst == D_MMT ||
               m.dienst == D_POL || m.grip;  // politie: altijd zwaailichten (de feed geeft bij politie bijna nooit een prioriteit)
   if (m.vws) zwaai = false;  // voorwaardenscheppend: geen spoed naar een patiënt
-  if (ambu) tekenVoertuig(m.dienst, vrij + 3, zwaai, nu);
+  if (ambu && m.dienst == D_MMT && inst.radar && metAfstand && 126 - (vrij + 3) >= 26) tekenRadar(112, 52, 10, afstGr, k, nu);
+  else if (ambu) tekenVoertuig(m.dienst, vrij + 3, zwaai, nu);
+  // grote melding (GRIP of 4 eenheden of meer): rood/blauw knipperende rand, de eerste 30 seconden (5.19)
+  if (groot && !m.crit && millis() - huidigStart < 30000) {
+    uint16_t c = ((nu / 300) % 2 == 0) ? ROOD : scherm->color565(0, 60, 255);
+    scherm->drawRect(0, 0, 128, 64, c);
+    scherm->drawRect(1, 1, 126, 62, c);
+  } else if (groot && !m.crit && millis() - huidigStart < 30100) {
+    scherm->drawRect(0, 0, 128, 64, ZWART);
+    scherm->drawRect(1, 1, 126, 62, ZWART);
+  }
   // A0/reanimatie: knipperende rode rand
   if (m.crit) {
     uint16_t c = ((nu / 350) % 2 == 0) ? ROOD : ZWART;
@@ -2292,6 +2456,18 @@ int rustRegels(char regels[][24], bool *regenboog) {
   }
   snprintf(regels[n], 24, tellerVandaag == 1 ? "%d MELDING VANDAAG" : "%d MELDINGEN VANDAAG", tellerVandaag);
   regenboog[n++] = false;
+  if (recordVandaag()) { kopie(regels[n], "RECORDDAG DEZE MAAND", 24); regenboog[n++] = true; }  // 5.19
+  {  // aftelklok (5.19): dagen tot je verjaardag en tot kerst
+    TijdNu t = tijdNu();
+    if (t.ok && inst.vjAan && strlen(inst.vjDatum) == 5) {
+      struct tm a = {}; a.tm_year = t.jaar - 1900; a.tm_mon = t.maand - 1; a.tm_mday = t.dag; a.tm_hour = 12;
+      struct tm b = a; b.tm_mon = atoi(inst.vjDatum + 3) - 1; b.tm_mday = atoi(inst.vjDatum);
+      long dgn = (long)lroundf((mktime(&b) - mktime(&a)) / 86400.0f);
+      if (dgn < 0) { b.tm_year++; dgn = (long)lroundf((mktime(&b) - mktime(&a)) / 86400.0f); }
+      if (dgn > 0 && dgn <= 60) { snprintf(regels[n], 24, "NOG %ld %s JARIG", dgn, dgn == 1 ? "DAG TOT" : "DAGEN TOT"); if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "JARIG OVER %ldD", dgn); regenboog[n++] = false; }
+    }
+    if (t.ok && inst.seizoen && t.maand == 12 && t.dag < 24) { snprintf(regels[n], 24, "NOG %d DAGEN TOT KERST", 25 - t.dag); regenboog[n++] = false; }
+  }
   if (inst.jaarAan && jaarT.jaar) {
     snprintf(regels[n], 24, "%d: %u MMT %u A1", jaarT.jaar, jaarT.mmt, jaarT.a1);
     if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "%u MMT %u A1", jaarT.mmt, jaarT.a1);
@@ -2561,7 +2737,32 @@ void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
   }
 }
 
+// Elke minuut: 20 s klok, 20 s de laatste 5 meldingen, 20 s klok (5.19). 1 = nu het overzicht.
+int rustFase() {
+  if (!inst.cyclus || logN == 0 || geenVerbinding()) return 0;
+  TijdNu t = tijdNu();
+  return (t.ok && t.sec >= 20 && t.sec < 40) ? 1 : 0;
+}
+void tekenLaatste() {
+  scherm->fillScreen(ZWART);
+  bool rood = nachtRoodNu();
+  uint16_t kop = rood ? rgb(110, 0, 0) : rgb(255, 170, 60);
+  inMidden("LAATSTE MELDINGEN", 1, 1, kop);
+  scherm->drawFastHLine(2, 10, 124, kop);
+  int getoond = 0;
+  for (int i = 1; i <= logN && getoond < 5; i++) {
+    const LogRegel &lr = logboek[(logPos - i + MAX_LOG) % MAX_LOG];
+    if (!strncmp(lr.omschrijving, "UPDATE", 6)) continue;  // een update van hetzelfde incident telt niet apart
+    char b[28];
+    snprintf(b, sizeof(b), "%s %s %s", lr.tijd, DIENST_KORT[lr.dienst < 5 ? lr.dienst : 4], lr.plaats);
+    b[21] = 0;
+    tekst(b, 2, 14 + getoond * 10, 1, rood ? rgb(160, 0, 0) : KLEUR[lr.dienst < 5 ? lr.dienst : 4]);
+    getoond++;
+  }
+}
+
 void tekenRust() {
+  if (rustFase() == 1) { rolActief = false; rolBY0 = 64; rolBY1 = -1; tekenLaatste(); scherm->geefBuf(); return; }
   bool strook = rolBandAan && rolBY1 >= rolBY0;
   int16_t bandY0 = rolBY0, bandY1 = rolBY1;
   rolBY0 = 64;
@@ -2615,10 +2816,14 @@ void tekenRust() {
     rolRegel(rolDatum, buf, yDatum, kDatum, false);
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
   if (metWeer) tekenWeerRegel(g ? 42 : 39, rood);
+  // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
+  if (!rood && !geenVerbinding() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
+    scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
+  }
   if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
-    char regels[6][24];
-    bool rb[6];
+    char regels[12][24];
+    bool rb[12];
     int n = rustRegels(regels, rb);
     int i = (millis() / RUST_WISSEL_MS) % n;
     rolRegel(rolOnder, regels[i], yOnder, kDatum, rb[i] && !rood);
@@ -2842,6 +3047,7 @@ bool felScherm = false;  // melding, bericht of opstart/wifi-scherm: helderheid 
 
 void regelHelderheid() {
   uint8_t doel = felScherm ? inst.helderMelding : inst.helderRust;
+  if (felScherm && isNacht() && doel > 40) doel = 40;  // 's nachts zachtere meldingen (5.19)
   if (inst.lichtsensor) {
     int ruw = analogRead(LICHT_PIN);  // 0 = donker, 4095 = heel licht
     lichtGemiddeld = lichtGemiddeld < 0 ? ruw : lichtGemiddeld * 0.95f + ruw * 0.05f;
@@ -2956,6 +3162,12 @@ String bouwStatus() {
   jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
   jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
   jsGetal(o, "stroom", (long)(stroomFactor * 100 + 0.5f), true);  // 100 = niet begrensd
+  o += ",\"uren\":[";
+  for (int i = 0; i < 24; i++) { if (i) o += ','; o += String(statUur[i]); }
+  o += "],\"wdagen\":[";
+  for (int i = 0; i < 7; i++) { if (i) o += ','; o += String(statWdag[i]); }
+  o += ']';
+  jsGetal(o, "record", recordVandaag() ? 1 : 0, true);
   jsGetal(o, "terug", Update.canRollBack() ? 1 : 0, true);
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
@@ -3022,6 +3234,9 @@ String bouwStatus() {
   jsGetal(o, "wa", inst.weerAan, true);
   jsGetal(o, "ja", inst.jaarAan, true);
   jsGetal(o, "nr", inst.nachtRood, true);
+  jsGetal(o, "cy", inst.cyclus, true);
+  jsGetal(o, "ra", inst.radar, true);
+  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; jsGetal(o, k, inst.stilDienst[i], true); }
   jsGetal(o, "ov", inst.overzicht, true);
   jsGetal(o, "zv", inst.zonVolgen, true);
   jsGetal(o, "oa", inst.opstartAnim, true);
@@ -3143,6 +3358,9 @@ void apiInstellingen() {
   inst.weerAan = argGetal("wa", 0, 1, inst.weerAan);
   inst.jaarAan = argGetal("ja", 0, 1, inst.jaarAan);
   inst.nachtRood = argGetal("nr", 0, 1, inst.nachtRood);
+  inst.cyclus = argGetal("cy", 0, 1, inst.cyclus);
+  inst.radar = argGetal("ra", 0, 1, inst.radar);
+  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; inst.stilDienst[i] = argGetal(k, 0, 1, inst.stilDienst[i]); }
   inst.overzicht = argGetal("ov", 0, 1, inst.overzicht);
   inst.zonVolgen = argGetal("zv", 0, 1, inst.zonVolgen);
   inst.opstartAnim = argGetal("oa", 0, 1, inst.opstartAnim);
@@ -4268,6 +4486,7 @@ void setup() {
   laadPlanning();
   laadTellingen();
   laadLogboek();
+  laadStat();
   updLeesStatus();
   if (!inst.pushTopic[0]) {  // eigen, moeilijk te raden onderwerp voor pushberichten
     snprintf(inst.pushTopic, sizeof(inst.pushTopic), "lichtkrant-%08lx%04lx", (unsigned long)esp_random(), (unsigned long)(esp_random() & 0xffff));
@@ -4549,6 +4768,8 @@ void loop() {
       static uint32_t vorigeWissel = 0;
       static uint16_t vorigeWeer = 0;
       static bool vorigeRood = false;
+      static int vorigeFase = 0;
+      int fase = rustFase();
       uint32_t wissel = millis() / RUST_WISSEL_MS;  // onderste regel wisselt om de 6 seconden
       bool rood = nachtRoodNu();
       // achtergrond (versie 5.2): weer, seizoen of niets
@@ -4557,9 +4778,11 @@ void loop() {
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
       if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || wissel != vorigeWissel || weerVersie != vorigeWeer ||
-          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte) {
+          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase) {
         controleerTellerDag();
-        anim.kies(soort, sterkte, nacht);
+        if (fase != vorigeFase) rolReset = true;  // klok en overzicht wisselen: de letters rollen dan niet
+        anim.kies(fase ? WA_GEEN : soort, fase ? 0 : sterkte, nacht);
+        vorigeFase = fase;
         tekenRust();
         anim.stap(scherm, rustVrij, nu, true);
         vorigeMinuut = minuut;
