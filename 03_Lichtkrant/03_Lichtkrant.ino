@@ -3265,48 +3265,6 @@ void tekenNood(uint32_t nu, bool alles) {
   vorigePag = pag;
 }
 
-// Noodmelding uitproberen of zelf sturen (bijv. een Burgernet-melding doorsturen via een iPhone-opdracht of Seinpost)
-void apiNoodTest() {
-  String soort = server.arg("soort");
-  NoodMelding m;
-  memset(&m, 0, sizeof(m));
-  m.test = true;
-  strcpy(m.id, "TEST");
-  if (soort == "vermist") { m.soort = N_VERMIST; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch, Orthenstraat. Blauwe jas, rode rugzak. Kind is verdwenen vanaf het schoolplein. Hij loopt mogelijk richting het station. Zie je hem? Bel 112."); }
-  else if (soort == "nl") { m.soort = N_NLALERT; strcpy(m.tekst, "NL-Alert test. Dit is een proefbericht van de lichtkrant. Je hoeft niets te doen. Brand met veel rook in jouw buurt: sluit ramen en deuren, zet ventilatie uit."); }
-  else if (soort == "burgernet") { m.soort = N_EXTRA; strcpy(m.titel, "Burgernet"); strcpy(m.tekst, "Dit is een test. Zoekactie naar een vermiste man. Let op een grijze jas en blauwe tas in de omgeving Rosmalen. Bel 112 bij een zichtbare melding."); }
-  else { m.soort = N_AMBER; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch. Blauwe jas, rode rugzak. Vervoermiddel: witte bestelauto, kenteken 12-AB-34."); }
-  xSemaphoreTake(slot, portMAX_DELAY);
-  noodStart(m, true);
-  xSemaphoreGive(slot);
-  stuurOk();
-}
-void apiNood() {  // eigen noodbericht, bijv. doorgestuurd Burgernet-bericht: titel (kort) en tekst
-  String t = server.arg("tekst"), k = server.arg("titel");
-  t.trim(); k.trim();
-  if (!t.length()) { stuurFout("leeg bericht"); return; }
-  NoodMelding m;
-  memset(&m, 0, sizeof(m));
-  m.soort = N_EXTRA;
-  strcpy(m.id, "HAND");
-  strncpy(m.titel, k.c_str(), sizeof(m.titel) - 1);
-  strncpy(m.tekst, t.c_str(), sizeof(m.tekst) - 1);
-  xSemaphoreTake(slot, portMAX_DELAY);
-  noodStart(m, true);
-  xSemaphoreGive(slot);
-  stuurOk();
-}
-void apiNoodStop() {
-  xSemaphoreTake(slot, portMAX_DELAY);
-  if (noodToon >= 0) nood[noodToon].aan = false;
-  noodToon = -1;
-  noodMetGeluid = false;
-  speler.stop();
-  schermOpnieuw = true;
-  xSemaphoreGive(slot);
-  stuurOk();
-}
-
 uint16_t kleurVanHex(const char *h) {
   if (!isHex(h)) return scherm->color565(255, 255, 255);
   long v = strtol(h + 1, nullptr, 16);
@@ -3783,6 +3741,48 @@ void apiBerichtStop() {
   bericht.actief = false;
   speler.stop();
   schermOpnieuw = true;
+  stuurOk();
+}
+
+// Noodmelding uitproberen of zelf sturen (bijv. een Burgernet-melding doorsturen via een iPhone-opdracht of Seinpost)
+void apiNoodTest() {
+  String soort = server.arg("soort");
+  NoodMelding m;
+  memset(&m, 0, sizeof(m));
+  m.test = true;
+  strcpy(m.id, "TEST");
+  if (soort == "vermist") { m.soort = N_VERMIST; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch, Orthenstraat. Blauwe jas, rode rugzak. Kind is verdwenen vanaf het schoolplein. Hij loopt mogelijk richting het station. Zie je hem? Bel 112."); }
+  else if (soort == "nl") { m.soort = N_NLALERT; strcpy(m.tekst, "NL-Alert test. Dit is een proefbericht van de lichtkrant. Je hoeft niets te doen. Brand met veel rook in jouw buurt: sluit ramen en deuren, zet ventilatie uit."); }
+  else if (soort == "burgernet") { m.soort = N_EXTRA; strcpy(m.titel, "Burgernet"); strcpy(m.tekst, "Dit is een test. Zoekactie naar een vermiste man. Let op een grijze jas en blauwe tas in de omgeving Rosmalen. Bel 112 bij een zichtbare melding."); }
+  else { m.soort = N_AMBER; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch. Blauwe jas, rode rugzak. Vervoermiddel: witte bestelauto, kenteken 12-AB-34."); }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  noodStart(m, true);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiNood() {  // eigen noodbericht, bijv. doorgestuurd Burgernet-bericht: titel (kort) en tekst
+  String t = server.arg("tekst"), k = server.arg("titel");
+  t.trim(); k.trim();
+  if (!t.length()) { stuurFout("leeg bericht"); return; }
+  NoodMelding m;
+  memset(&m, 0, sizeof(m));
+  m.soort = N_EXTRA;
+  strcpy(m.id, "HAND");
+  strncpy(m.titel, k.c_str(), sizeof(m.titel) - 1);
+  strncpy(m.tekst, t.c_str(), sizeof(m.tekst) - 1);
+  xSemaphoreTake(slot, portMAX_DELAY);
+  noodStart(m, true);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiNoodStop() {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (noodToon >= 0) nood[noodToon].aan = false;
+  noodToon = -1;
+  noodMetGeluid = false;
+  speler.stop();
+  schermOpnieuw = true;
+  xSemaphoreGive(slot);
   stuurOk();
 }
 
