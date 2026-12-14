@@ -276,6 +276,18 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
   </div>
 
   <div class="kaart">
+    <h2>Noodmeldingen</h2>
+    <div class="instel" style="border-top:0"><div class="t">AMBER Alert<small>Vermist kind in levensgevaar (Burgernet/politie, heel Nederland). Hele scherm knippert, sirene en pushbericht. Staat daarna in de wisselregel tot het sluitbericht</small></div><label class="knop"><input type="checkbox" id="na" aria-label="AMBER Alert"><span></span></label></div>
+    <label class="veld" for="nv">Vermist Kind Alert (Burgernet, regionaal)</label>
+    <select id="nv" aria-label="Vermist Kind Alert"><option value="0">Uit</option><option value="1">Alleen in mijn omgeving</option><option value="2">Heel Nederland</option></select>
+    <label class="veld" for="nn">NL-Alert</label>
+    <select id="nn" aria-label="NL-Alert"><option value="0">Uit</option><option value="1">Alleen in mijn omgeving (tot 10 km)</option><option value="2">Heel Nederland</option></select>
+    <div class="instel"><div class="t">Ook 's nachts geluid<small>Anders blijft de sirene tussen de stille uren uit; het scherm knippert wel altijd</small></div><label class="knop"><input type="checkbox" id="nz" aria-label="Ook 's nachts geluid bij noodmeldingen"><span></span></label></div>
+    <div class="rij" style="margin-top:8px;gap:8px"><button class="klein" id="noodTest">Test AMBER Alert</button><button class="klein" id="noodTestNl">Test NL-Alert</button><button class="klein rood" id="noodStop">Stop</button></div>
+    <p class="mut" style="margin-top:8px">Omgeving = rond het adres van het weer (Den Bosch). Gewone Burgernet-acties van je buurt hebben geen openbare bron; stuur die door met Seinpost of een iPhone-opdracht (zie Seinpost &gt; Lichtkrant &gt; Noodmeldingen).</p>
+  </div>
+
+  <div class="kaart">
     <h2>Verjaardag</h2>
     <div class="instel" style="border-top:0"><div class="t">Verjaardag vieren<small>Om 8:00, 12:00 en 18:00 HIEP HIEP HOERA in regenboogkleuren met Happy Birthday, en de hele dag onder de klok</small></div><label class="knop"><input type="checkbox" id="va" aria-label="Verjaardag vieren"><span></span></label></div>
     <div class="rij" style="margin-top:8px;gap:8px;align-items:center"><label class="veld" style="margin:0" for="vjDag">Datum</label>
@@ -498,7 +510,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0
@@ -1273,9 +1285,13 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("tw",x=>x);
+for(const id of ["nv","nn"])$(id).onchange=()=>zet(id,+$(id).value);
+$("noodTest").onclick=()=>api("/api/nood/test",{soort:"amber"}).then(()=>toast("Test AMBER Alert gestuurd"),()=>toast("Geen verbinding"));
+$("noodTestNl").onclick=()=>api("/api/nood/test",{soort:"nl"}).then(()=>toast("Test NL-Alert gestuurd"),()=>toast("Geen verbinding"));
+$("noodStop").onclick=()=>api("/api/nood/stop",{}).then(()=>toast("Gestopt"),()=>toast("Geen verbinding"));
 for(let d=1;d<=31;d++)$("vjDag").append(el("option",{value:String(d).padStart(2,"0"),textContent:d}));
 ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"].forEach((m,i)=>$("vjMaand").append(el("option",{value:String(i+1).padStart(2,"0"),textContent:m})));
 const zetVj=()=>zet("vj",$("vjDag").value+"-"+$("vjMaand").value);
@@ -1283,6 +1299,7 @@ $("vjDag").onchange=zetVj;$("vjMaand").onchange=zetVj;
 function vulExtra(i){
   for(const k of EXTRA_AAN)$(k).checked=!!i[k];
   $("tw").zetWaarde(i.tw||3);
+  $("nv").value=String(i.nv===undefined?1:i.nv);$("nn").value=String(i.nn===undefined?1:i.nn);
   const vj=/^(\d\d)-(\d\d)$/.exec(i.vj||"");if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
   $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
   laadJaar();
@@ -1399,7 +1416,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
