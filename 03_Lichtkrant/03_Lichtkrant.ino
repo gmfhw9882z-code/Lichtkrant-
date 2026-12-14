@@ -74,10 +74,11 @@
 #include "Pagina.h"
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
+#include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.20 (14 dec)"
+#define VERSIE "5.21 (14 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -192,6 +193,10 @@ struct Instellingen {
   uint8_t tvVolume = 3;
   char otaPw[33] = "";          // wachtwoord voor updaten (Arduino IDE en app)
   bool autoUpdate = true;       // elke nacht zelf bijwerken vanaf GitHub (versie 5.3)
+  bool noodAmber = true;        // AMBER Alert (versie 5.20)
+  uint8_t noodVermist = 1;      // Vermist Kind Alert van Burgernet: 0 uit, 1 in mijn omgeving, 2 heel Nederland
+  uint8_t noodNl = 1;           // NL-Alert: 0 uit, 1 in mijn omgeving (binnen 10 km), 2 heel Nederland
+  bool noodNacht = false;       // noodmeldingen laten 's nachts ook geluid horen
 } inst;
 
 // Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
@@ -230,7 +235,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -409,6 +414,10 @@ void laadInstellingen() {
   inst.klokStijl = prefs.getUChar("ks", 0);
   inst.weerAnim = prefs.getBool("wn", true);
   inst.autoUpdate = prefs.getBool("au", true);
+  inst.noodAmber = prefs.getBool("na", true);
+  inst.noodVermist = prefs.getUChar("nv", 1);
+  inst.noodNl = prefs.getUChar("nn", 1);
+  inst.noodNacht = prefs.getBool("nz", false);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
@@ -503,6 +512,10 @@ void bewaarInstellingen() {
   prefs.putUChar("ks", inst.klokStijl);
   prefs.putBool("wn", inst.weerAnim);
   prefs.putBool("au", inst.autoUpdate);
+  prefs.putBool("na", inst.noodAmber);
+  prefs.putUChar("nv", inst.noodVermist);
+  prefs.putUChar("nn", inst.noodNl);
+  prefs.putBool("nz", inst.noodNacht);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     prefs.putString(k, inst.eigenThema[i]);
@@ -941,6 +954,239 @@ void controleerStoring(bool ok) {
   }
 }
 
+// ---------- Noodmeldingen (versie 5.20): AMBER Alert, Vermist Kind Alert (Burgernet) en NL-Alert
+// Bronnen en regels staan in Nood.h. De feed-taak haalt elke minuut de Burgernet-feed (AMBER en Vermist Kind) en elke twee minuten
+// NL-Alert op en zet nieuwe meldingen in nood[]. loop() toont ze op het hele scherm (voor gewone meldingen), met knipperende balk,
+// sirene (niet 's nachts, tenzij je dat aanzet) en een pushbericht. AMBER en Vermist Kind blijven actief tot het sluitbericht en komen
+// elke 10 minuten even terug, en staan in de wisselregel onder de klok.
+extern const char *WEER_LAT, *WEER_LON;  // staan verderop bij het weer
+const char *NOOD_AMBER_URL = "https://services.burgernet.nl/landactiehost/api/v1/alerts";
+const char *NOOD_NL_URL = "https://api.public-warning.app/api/v1/providers/nl-alert/alerts?filter=last-24h";
+const char *NOOD_GELUID = "Nood:d=8,o=7,b=225:e,a,e,a,e,a,e,a,e,a,e,a";
+#define NOOD_MAX 3  // plek NOOD_MAX zelf is voor tijdelijke berichten (test, sluitbericht, eigen bericht, NL-testbericht)
+struct NoodActief {
+  bool aan;
+  uint8_t soort;
+  uint32_t idHash;
+  char titel[40];
+  char tekst[420];
+  uint32_t stopTijd;      // unix-tijd waarop hij vervalt (0 = onbekend)
+  uint32_t sinds;         // millis bij binnenkomst
+  uint32_t volgendeKeer;  // millis waarop hij opnieuw even getoond wordt (alleen AMBER en Vermist Kind)
+  uint8_t leeg;           // aantal keer achter elkaar dat hij niet meer in de feed stond
+};
+NoodActief nood[NOOD_MAX + 1];
+int noodToon = -1;
+uint32_t noodToonStart = 0, noodToonTot = 0, noodSireneVolgende = 0;
+bool noodMetGeluid = false, noodTestGeluid = false;
+char noodReg[40][22];
+int noodNReg = 0;
+uint32_t noodGezien[24];
+int noodGezienPos = 0;
+int noodFoutAmber = 0, noodFoutNl = 0;  // 0 = goed, anders http-code of -1
+uint32_t noodLaatsteAmber = 0, noodLaatsteNl = 0;
+
+uint32_t noodHash(const char *t) {
+  uint32_t h = 2166136261u;
+  for (; *t; t++) h = (h ^ (uint8_t)*t) * 16777619u;
+  return h ? h : 1;
+}
+int noodAantal() {
+  int n = 0;
+  for (int i = 0; i < NOOD_MAX; i++) if (nood[i].aan) n++;
+  return n;
+}
+bool noodAlGezien(uint32_t k) {
+  for (int i = 0; i < 24; i++) if (noodGezien[i] == k) return true;
+  return false;
+}
+void noodOnthoud(uint32_t k) { noodGezien[noodGezienPos] = k; noodGezienPos = (noodGezienPos + 1) % 24; }
+
+void noodLayout() {  // tekst in regels van 21 tekens
+  noodNReg = noodToon >= 0 ? noodRegels(nood[noodToon].tekst, noodReg, 40, 21) : 0;
+}
+
+// Een melding laten zien (binnen het slot). Geeft de plek in nood[] terug.
+int noodStart(const NoodMelding &m, bool metGeluid) {
+  uint32_t h = noodHash(m.id);
+  int s = -1;
+  uint32_t duur = 120000;
+  if (m.intrek) {  // sluitbericht: alleen als we de melding kenden
+    bool kende = false;
+    for (int i = 0; i < NOOD_MAX; i++) if (nood[i].aan && nood[i].idHash == h) { nood[i].aan = false; kende = true; }
+    if (!kende) return -1;
+    s = NOOD_MAX;
+    duur = 20000;
+  } else if (m.test) {
+    s = NOOD_MAX;
+    duur = 25000;
+  } else if (m.soort == N_EXTRA) {
+    s = NOOD_MAX;
+    duur = 90000;
+  } else {
+    for (int i = 0; i < NOOD_MAX; i++) if (nood[i].aan && nood[i].idHash == h) s = i;
+    for (int i = 0; i < NOOD_MAX && s < 0; i++) if (!nood[i].aan) s = i;
+    if (s < 0) {  // vol: de oudste vervangen
+      s = 0;
+      for (int i = 1; i < NOOD_MAX; i++) if ((int32_t)(nood[i].sinds - nood[s].sinds) < 0) s = i;
+    }
+    if (m.soort == N_NLALERT) duur = 90000;
+  }
+  NoodActief &n = nood[s];
+  memset(&n, 0, sizeof(n));
+  n.aan = !m.intrek && !m.test && m.soort != N_EXTRA;
+  n.soort = m.soort;
+  n.idHash = h;
+  n.stopTijd = m.stop;
+  n.sinds = millis();
+  n.volgendeKeer = millis() + 600000UL;
+  if (m.intrek) {
+    n.titel[0] = 0;
+    kopie(n.tekst, m.soort == N_VERMIST ? "Het Vermist Kind Alert is beeindigd." : "Het AMBER Alert is beeindigd.", sizeof(n.tekst));
+  } else {
+    utf8NaarIntern(m.titel, strlen(m.titel), n.titel, sizeof(n.titel));
+    utf8NaarIntern(m.tekst, strlen(m.tekst), n.tekst, sizeof(n.tekst));
+  }
+  noodToon = s;
+  noodToonStart = millis();
+  noodToonTot = millis() + duur;
+  noodMetGeluid = metGeluid && !m.intrek;
+  noodSireneVolgende = millis();
+  noodLayout();
+  schermOpnieuw = true;
+  Serial.printf("Noodmelding: soort %d, %s %s\n", m.soort, m.titel, m.tekst);
+  if (!m.test && !m.intrek && m.soort != N_EXTRA && inst.pushAan && inst.pushTopic[0] && nPush < 4) {  // pushbericht (alleen als push aan staat)
+    Push &p = pushRij[nPush++];
+    kopie(p.titel, m.soort == N_AMBER ? "AMBER Alert" : m.soort == N_VERMIST ? "Vermist Kind Alert" : "NL-Alert", sizeof(p.titel));
+    if (m.titel[0]) snprintf(p.tekst, sizeof(p.tekst), "%s: %s", m.titel, m.tekst);
+    else kopie(p.tekst, m.tekst, sizeof(p.tekst));
+    p.prio = 5;
+    kopie(p.tags, "rotating_light", sizeof(p.tags));
+  }
+  return s;
+}
+
+// Draait in loop(), binnen het slot.
+void controleerNood(uint32_t nu) {
+  if (noodToon >= 0) {
+    if ((int32_t)(nu - noodToonTot) >= 0) {
+      noodToon = -1;
+      schermOpnieuw = true;
+    } else if (noodMetGeluid && inst.geluid && (!isNacht() || inst.noodNacht) && nu - noodToonStart < 70000 &&
+               (int32_t)(nu - noodSireneVolgende) >= 0) {
+      speler.volume(inst.volume);
+      speler.speel(NOOD_GELUID);
+      noodSireneVolgende = nu + 10000;
+    }
+  }
+  bool tijd = tijdGeldig();
+  time_t nuT = tijd ? time(nullptr) : 0;
+  for (int i = 0; i < NOOD_MAX; i++) {
+    if (!nood[i].aan) continue;
+    bool weg = (tijd && nood[i].stopTijd && (uint32_t)nuT > nood[i].stopTijd) || (nood[i].soort <= N_VERMIST && nu - nood[i].sinds > 86400000UL);
+    if (weg) {
+      nood[i].aan = false;
+      if (noodToon == i) { noodToon = -1; schermOpnieuw = true; }
+    }
+  }
+  if (noodToon < 0)  // AMBER en Vermist Kind: elke 10 minuten opnieuw 30 seconden, zonder geluid
+    for (int i = 0; i < NOOD_MAX; i++)
+      if (nood[i].aan && nood[i].soort <= N_VERMIST && (int32_t)(nu - nood[i].volgendeKeer) >= 0) {
+        nood[i].volgendeKeer = nu + 600000UL;
+        noodToon = i;
+        noodToonStart = nu;
+        noodToonTot = nu + 30000;
+        noodMetGeluid = false;
+        noodLayout();
+        schermOpnieuw = true;
+        break;
+      }
+}
+
+// HTTPS-GET naar een kleine JSON; leest hooguit cap-1 tekens. Geeft de lengte terug of -1 (code in fout).
+int noodHaal(const char *url, char *buf, size_t cap, int &fout) {
+  WiFiClientSecure veilig;
+  veilig.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.useHTTP10(true);  // geen chunked: dan is de stream gewoon de tekst
+  http.setUserAgent("Lichtkrant");
+  if (!http.begin(veilig, url)) { fout = -1; return -1; }
+  http.addHeader("Accept", "application/json");
+  int code = http.GET();
+  if (code != 200) { fout = code ? code : -1; http.end(); return -1; }
+  WiFiClient *st = http.getStreamPtr();
+  size_t len = 0;
+  uint32_t t0 = millis();
+  while (len < cap - 1 && millis() - t0 < 10000 && (http.connected() || st->available())) {
+    int a = st->available();
+    if (a <= 0) { delay(10); continue; }
+    if ((size_t)a > cap - 1 - len) a = cap - 1 - len;
+    len += st->readBytes(buf + len, a);
+  }
+  buf[len] = 0;
+  http.end();
+  fout = 0;
+  return (int)len;
+}
+
+void noodVerwerk(NoodMelding *l, int n, bool amber) {  // nieuwste staat bovenaan: oudste eerst tonen, dan blijft de nieuwste staan
+  xSemaphoreTake(slot, portMAX_DELAY);
+  for (int i = n - 1; i >= 0; i--) {
+    NoodMelding &m = l[i];
+    if (m.soort == N_AMBER && !inst.noodAmber) continue;
+    if (m.soort == N_VERMIST && !inst.noodVermist) continue;
+    if (m.soort == N_NLALERT && !inst.noodNl) continue;
+    char sl[32];
+    snprintf(sl, sizeof(sl), "%s/%lu/%d", m.id, (unsigned long)m.sent, m.intrek);
+    uint32_t k = noodHash(sl);
+    if (noodAlGezien(k)) continue;
+    noodOnthoud(k);
+    if (m.test && m.soort == N_NLALERT) { noodStart(m, false); continue; }  // het echte testbericht van NL-Alert: laten zien, zonder sirene
+    noodStart(m, true);
+  }
+  if (amber) {  // actieve AMBER/Vermist Kind die niet meer in de feed staan: na 3 keer weg
+    for (int i = 0; i < NOOD_MAX; i++) {
+      if (!nood[i].aan || nood[i].soort > N_VERMIST) continue;
+      bool erin = false;
+      for (int j = 0; j < n; j++) if (!l[j].intrek && noodHash(l[j].id) == nood[i].idHash) erin = true;
+      if (erin) nood[i].leeg = 0;
+      else if (++nood[i].leeg >= 3) { nood[i].aan = false; if (noodToon == i) { noodToon = -1; schermOpnieuw = true; } }
+    }
+  }
+  xSemaphoreGive(slot);
+}
+
+void haalNood() {
+  static uint32_t volgende = 0;
+  static uint8_t ronde = 0;
+  if ((int32_t)(millis() - volgende) < 0) return;
+  if (volgende == 0 && millis() < 20000) return;  // eerst de rest rustig opstarten
+  volgende = millis() + 60000UL;
+  if (WiFi.status() != WL_CONNECTED) return;
+  if (!inst.noodAmber && !inst.noodVermist && !inst.noodNl) return;
+  float lat = atof(WEER_LAT), lon = atof(WEER_LON);
+  char *buf = (char *)malloc(12000);
+  NoodMelding *l = (NoodMelding *)malloc(sizeof(NoodMelding) * 6);
+  if (!buf || !l) { free(buf); free(l); return; }
+  if (inst.noodAmber || inst.noodVermist) {
+    int len = noodHaal(NOOD_AMBER_URL, buf, 6000, noodFoutAmber);
+    if (len >= 0) {
+      noodLaatsteAmber = millis() ? millis() : 1;
+      noodVerwerk(l, noodLeesAmber(buf, l, 6, lat, lon, inst.noodVermist), true);
+    }
+  }
+  if (inst.noodNl && (ronde++ & 1) == 0 && tijdGeldig()) {  // NL-Alert om de twee minuten
+    int len = noodHaal(NOOD_NL_URL, buf, 12000, noodFoutNl);
+    if (len >= 0) {
+      noodLaatsteNl = millis() ? millis() : 1;
+      noodVerwerk(l, noodLeesNl(buf, l, 6, lat, lon, inst.noodNl, 10.0f, (uint32_t)time(nullptr), 12), false);
+    }
+  }
+  free(buf);
+  free(l);
+}
+
 void feedTaak(void *) {
   for (;;) {
     uint32_t begin = millis();
@@ -982,6 +1228,7 @@ void feedTaak(void *) {
         }
         xSemaphoreGive(slot);
       }
+      haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
       // pushberichten versturen (buiten het slot: dat duurt even)
       xSemaphoreTake(slot, portMAX_DELAY);
       int np = nPush;
@@ -1835,7 +2082,7 @@ String ntfyJsonTekst(const String &r, const char *sleutel) {
 // Wat Seinpost op afstand mag doen: precies de paden uit de telefoon-app, maar niet wifi, herstart, wachtwoord of de .bin-update.
 const char *const AFSTAND_PADEN[] = {"/api/bericht", "/api/bericht/stop", "/api/test", "/api/herhaal", "/api/overzicht", "/api/feest", "/api/inst", "/api/speel",
                                      "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/weer/test",
-                                     "/api/push/test"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
+                                     "/api/push/test", "/api/nood", "/api/nood/test", "/api/nood/stop"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
 bool afstandPadMag(const String &p) {
   for (unsigned i = 0; i < sizeof(AFSTAND_PADEN) / sizeof(AFSTAND_PADEN[0]); i++)
     if (p == AFSTAND_PADEN[i]) return true;
@@ -2497,6 +2744,12 @@ int rustRegels(char regels[][24], bool *regenboog) {
     else if (t.ok && t.maand == 12 && t.dag == 31) f = "FIJNE JAARWISSELING";
     if (f) { kopie(regels[n], f, 24); regenboog[n++] = true; }
   }
+  for (int i = 0; i < NOOD_MAX; i++)  // een lopende noodmelding blijft in de wisselregel staan (5.20)
+    if (nood[i].aan) {
+      kopie(regels[n], nood[i].soort == N_AMBER ? "AMBER ALERT ACTIEF" : nood[i].soort == N_VERMIST ? "VERMIST KIND ACTIEF" : "NL-ALERT ACTIEF", 24);
+      regenboog[n++] = true;
+      break;  // één regel is genoeg
+    }
   if (isJarig()) {
     snprintf(regels[n], 24, "%s IS JARIG!", inst.vjNaam[0] ? inst.vjNaam : "IEMAND");
     if (tekstBreedte(regels[n], 1) > 124) kopie(regels[n], "HIEP HIEP HOERA!", 24);
@@ -2877,8 +3130,8 @@ void tekenRust() {
   }
   if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
-    char regels[12][24];
-    bool rb[12];
+    char regels[14][24];
+    bool rb[14];
     int n = rustRegels(regels, rb);
     int i = (millis() / RUST_WISSEL_MS) % n;
     rolRegel(rolOnder, regels[i], yOnder, kDatum, rb[i] && !rood);
@@ -3026,6 +3279,45 @@ void tekenBericht(uint32_t nu, bool alles) {
     tekstBericht(opm.r[i], (128 - w) / 2, y0 + i * 8 * sz, sz, idx, nu);
     idx += strlen(opm.r[i]);
   }
+}
+
+// ---------- Noodmelding op het scherm (versie 5.20)
+void tekenNood(uint32_t nu, bool alles) {
+  if (noodToon < 0) return;
+  NoodActief &n = nood[noodToon];
+  bool fl = (nu / 450) % 2;
+  const char *kop = n.soort == N_AMBER ? "! AMBER ALERT !" : n.soort == N_VERMIST ? "! VERMIST KIND !" : n.soort == N_NLALERT ? "NL-ALERT" : "BURGERNET";
+  uint8_t sz = tekstBreedte(kop, 2) <= 124 ? 2 : 1;
+  int16_t balk = sz == 2 ? 16 : 14, y0 = balk + 2;
+  int rijen = (64 - y0) / 8 - (n.titel[0] ? 1 : 0);
+  if (rijen < 1) rijen = 1;
+  int paginas = (noodNReg + rijen - 1) / rijen;
+  if (paginas < 1) paginas = 1;
+  int pag = ((nu - noodToonStart) / 6000) % paginas;
+  static bool vorigeFl = false;
+  static int vorigePag = -1;
+  if (!alles && fl == vorigeFl && pag == vorigePag) return;
+  uint16_t c1 = n.soort == N_AMBER ? rgb(230, 0, 0) : n.soort == N_VERMIST ? rgb(230, 0, 0) : n.soort == N_NLALERT ? rgb(255, 110, 0) : rgb(0, 70, 200);
+  uint16_t c2 = n.soort == N_VERMIST ? rgb(255, 200, 0) : WIT;
+  uint16_t bg = fl ? c1 : c2, fg = fl ? c2 : c1;
+  if (n.soort == N_VERMIST) fg = fl ? WIT : ZWART;
+  scherm->fillRect(0, 0, 128, balk, bg);
+  tekst(kop, (128 - tekstBreedte(kop, sz)) / 2, (balk - 7 * sz) / 2, sz, fg);
+  if (alles || pag != vorigePag) scherm->fillRect(0, balk, 128, 64 - balk, ZWART);
+  if (alles || pag != vorigePag) {
+    int16_t y = y0;
+    if (n.titel[0]) { char t[22]; kopie(t, n.titel, sizeof(t)); tekst(t, 0, y, 1, GEEL); y += 8; }
+    for (int i = 0; i < rijen; i++) {
+      int r = pag * rijen + i;
+      if (r >= noodNReg) break;
+      tekst(noodReg[r], 0, y + i * 8, 1, WIT);
+    }
+    if (paginas > 1) {  // paginapuntjes rechtsonder
+      for (int i = 0; i < paginas && i < 12; i++) scherm->fillRect(127 - (paginas > 12 ? 12 : paginas) * 4 + i * 4, 62, 2, 2, i == pag ? WIT : GRIJS);
+    }
+  }
+  vorigeFl = fl;
+  vorigePag = pag;
 }
 
 uint16_t kleurVanHex(const char *h) {
@@ -3266,6 +3558,10 @@ String bouwStatus() {
   jsGetal(o, "ks", inst.klokStijl, true);
   jsGetal(o, "wn", inst.weerAnim, true);
   jsGetal(o, "au", inst.autoUpdate, true);
+  jsGetal(o, "na", inst.noodAmber, true);
+  jsGetal(o, "nv", inst.noodVermist, true);
+  jsGetal(o, "nn", inst.noodNl, true);
+  jsGetal(o, "nz", inst.noodNacht, true);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     jsVeld(o, k, inst.eigenThema[i], true);
@@ -3324,6 +3620,13 @@ String bouwStatus() {
   }
   jsVeld(o, "kleur", bericht.kleur, true);
   jsGetal(o, "rest", berichtRestSeconden(), true);
+  o += "},\"nood\":{";
+  jsGetal(o, "toon", noodToon >= 0, false);
+  jsGetal(o, "lopend", noodAantal(), true);
+  jsGetal(o, "fa", noodFoutAmber, true);
+  jsGetal(o, "fn", noodFoutNl, true);
+  jsGetal(o, "sa", noodLaatsteAmber ? (long)((millis() - noodLaatsteAmber) / 1000) : -1, true);
+  jsGetal(o, "sn", noodLaatsteNl ? (long)((millis() - noodLaatsteNl) / 1000) : -1, false);
   o += "}}";
   return o;
 }
@@ -3373,6 +3676,10 @@ void apiInstellingen() {
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
   inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
   inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
+  inst.noodAmber = argGetal("na", 0, 1, inst.noodAmber);
+  inst.noodVermist = argGetal("nv", 0, 2, inst.noodVermist);
+  inst.noodNl = argGetal("nn", 0, 2, inst.noodNl);
+  inst.noodNacht = argGetal("nz", 0, 1, inst.noodNacht);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     if (!server.hasArg(k)) continue;
@@ -3489,6 +3796,48 @@ void apiBerichtStop() {
   bericht.actief = false;
   speler.stop();
   schermOpnieuw = true;
+  stuurOk();
+}
+
+// Noodmelding uitproberen of zelf sturen (bijv. een Burgernet-melding doorsturen via een iPhone-opdracht of Seinpost)
+void apiNoodTest() {
+  String soort = server.arg("soort");
+  NoodMelding m;
+  memset(&m, 0, sizeof(m));
+  m.test = true;
+  strcpy(m.id, "TEST");
+  if (soort == "vermist") { m.soort = N_VERMIST; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch, Orthenstraat. Blauwe jas, rode rugzak. Kind is verdwenen vanaf het schoolplein. Hij loopt mogelijk richting het station. Zie je hem? Bel 112."); }
+  else if (soort == "nl") { m.soort = N_NLALERT; strcpy(m.tekst, "NL-Alert test. Dit is een proefbericht van de lichtkrant. Je hoeft niets te doen. Brand met veel rook in jouw buurt: sluit ramen en deuren, zet ventilatie uit."); }
+  else if (soort == "burgernet") { m.soort = N_EXTRA; strcpy(m.titel, "Burgernet"); strcpy(m.tekst, "Dit is een test. Zoekactie naar een vermiste man. Let op een grijze jas en blauwe tas in de omgeving Rosmalen. Bel 112 bij een zichtbare melding."); }
+  else { m.soort = N_AMBER; strcpy(m.titel, "Sam (7)"); strcpy(m.tekst, "Dit is een test van de lichtkrant. Laatst gezien in Den Bosch. Blauwe jas, rode rugzak. Vervoermiddel: witte bestelauto, kenteken 12-AB-34."); }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  noodStart(m, true);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiNood() {  // eigen noodbericht, bijv. doorgestuurd Burgernet-bericht: titel (kort) en tekst
+  String t = server.arg("tekst"), k = server.arg("titel");
+  t.trim(); k.trim();
+  if (!t.length()) { stuurFout("leeg bericht"); return; }
+  NoodMelding m;
+  memset(&m, 0, sizeof(m));
+  m.soort = N_EXTRA;
+  strcpy(m.id, "HAND");
+  strncpy(m.titel, k.c_str(), sizeof(m.titel) - 1);
+  strncpy(m.tekst, t.c_str(), sizeof(m.tekst) - 1);
+  xSemaphoreTake(slot, portMAX_DELAY);
+  noodStart(m, true);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiNoodStop() {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (noodToon >= 0) nood[noodToon].aan = false;
+  noodToon = -1;
+  noodMetGeluid = false;
+  speler.stop();
+  schermOpnieuw = true;
+  xSemaphoreGive(slot);
   stuurOk();
 }
 
@@ -4638,6 +4987,9 @@ void setup() {
   server.on("/api/plan", HTTP_POST, apiPlan);
   server.on("/api/plan/wis", HTTP_POST, apiPlanWis);
   server.on("/api/test", HTTP_POST, apiTest);
+  server.on("/api/nood", HTTP_POST, apiNood);
+  server.on("/api/nood/test", HTTP_POST, apiNoodTest);
+  server.on("/api/nood/stop", HTTP_POST, apiNoodStop);
   server.on("/api/herstart", HTTP_POST, apiHerstart);
   server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
   server.on("/api/wifi", HTTP_POST, apiWifi);
@@ -4791,9 +5143,10 @@ void loop() {
   // binnen het slot (13 dec, codecontrole): deze passen de dagtellingen aan, en dat doet de feed-taak ook
   controleerPlanning();
   controleerExtra();
+  controleerNood(nu);
   controleerDuur();
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > melding > instelmodus > eigen bericht > klok
-  Inhoud inhoud = info != I_GEEN ? S_INFO : heeftHuidig ? S_MELDING : apModus ? S_INSTELMODUS : feestTot ? S_FEEST
+  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : apModus ? S_INSTELMODUS : feestTot ? S_FEEST
                 : bericht.actief ? S_BERICHT : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
@@ -4803,6 +5156,9 @@ void loop() {
   switch (inhoud) {
     case S_INFO:
       if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
+      break;
+    case S_NOOD:
+      tekenNood(nu, alles);
       break;
     case S_MELDING:
       tekenMelding(nu, alles);
