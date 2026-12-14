@@ -1394,6 +1394,31 @@ void laadLogboek() {
   prefs.end();
 }
 // Nieuwe dag (of nieuw jaar)? Dan de oude dag in de geschiedenis (7 dagen) en opnieuw beginnen.
+// ---------- statistiek per uur en per weekdag (5.19), bewaard in het geheugen "stat"
+uint16_t statUur[24], statWdag[7];
+int statMaand = -1;
+uint16_t statMaandMax = 0;  // drukste eerdere dag van deze maand
+void laadStat() {
+  Preferences sp;
+  sp.begin("stat", true);
+  if (sp.getBytesLength("u") == sizeof(statUur)) sp.getBytes("u", statUur, sizeof(statUur));
+  if (sp.getBytesLength("w") == sizeof(statWdag)) sp.getBytes("w", statWdag, sizeof(statWdag));
+  statMaand = sp.getInt("m", -1);
+  statMaandMax = sp.getUShort("mm", 0);
+  sp.end();
+}
+void bewaarStat() {
+  Preferences sp;
+  sp.begin("stat", false);
+  sp.putBytes("u", statUur, sizeof(statUur));
+  sp.putBytes("w", statWdag, sizeof(statWdag));
+  sp.putInt("m", statMaand);
+  sp.putUShort("mm", statMaandMax);
+  sp.end();
+}
+// "Vandaag de drukste dag van de maand" (minstens 8 meldingen)
+bool recordVandaag() { return vandaagT.tot >= 8 && vandaagT.tot > statMaandMax; }
+
 void controleerTellingDag() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   TijdNu t = tijdNu();
@@ -1515,31 +1540,6 @@ int telEenheden(const char *e) {
   }
   return n;
 }
-
-// ---------- statistiek per uur en per weekdag (5.19), bewaard in het geheugen "stat"
-uint16_t statUur[24], statWdag[7];
-int statMaand = -1;
-uint16_t statMaandMax = 0;  // drukste eerdere dag van deze maand
-void laadStat() {
-  Preferences sp;
-  sp.begin("stat", true);
-  if (sp.getBytesLength("u") == sizeof(statUur)) sp.getBytes("u", statUur, sizeof(statUur));
-  if (sp.getBytesLength("w") == sizeof(statWdag)) sp.getBytes("w", statWdag, sizeof(statWdag));
-  statMaand = sp.getInt("m", -1);
-  statMaandMax = sp.getUShort("mm", 0);
-  sp.end();
-}
-void bewaarStat() {
-  Preferences sp;
-  sp.begin("stat", false);
-  sp.putBytes("u", statUur, sizeof(statUur));
-  sp.putBytes("w", statWdag, sizeof(statWdag));
-  sp.putInt("m", statMaand);
-  sp.putUShort("mm", statMaandMax);
-  sp.end();
-}
-// "Vandaag de drukste dag van de maand" (minstens 8 meldingen)
-bool recordVandaag() { return vandaagT.tot >= 8 && vandaagT.tot > statMaandMax; }
 
 // Elke minuut: verjaardag (08:00, 12:00, 18:00), dagoverzicht (22:00), vuurwerk (1 januari 00:00).
 uint32_t feestTot = 0;
