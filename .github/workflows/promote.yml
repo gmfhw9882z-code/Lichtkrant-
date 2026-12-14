@@ -1,0 +1,40 @@
+# Geeft een proefversie vrij: de nieuwste prerelease die oud genoeg is wordt 'latest', en dan pakt de lichtkrant hem
+# 's nachts vanzelf. Zo is er tijd om een nieuwe versie zelf te testen (via de app: "eigen .bin") voordat hij naar
+# de lichtkrant gaat. Handmatig starten met min_uren 0 geeft meteen vrij. Vind je een fout? Verwijder de prerelease.
+name: Vrijgeven
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      min_uren:
+        description: 'Minimale leeftijd van de proefversie in uren'
+        default: '6'
+
+permissions:
+  contents: write
+
+jobs:
+  vrijgeven:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nieuwste oude-genoeg proefversie vrijgeven
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIN_UREN: ${{ github.event.inputs.min_uren || '6' }}
+        run: |
+          set -e
+          repo="${{ github.repository }}"
+          latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name | tr -d b)
+          drempel=$(date -u -d "$MIN_UREN hours ago" +%s)
+          gh api "repos/$repo/releases?per_page=30" --jq '.[] | select(.prerelease and (.draft|not)) | "\(.tag_name) \(.created_at)"' | while read tag datum; do
+            nr=${tag#b}
+            echo "$nr $(date -u -d "$datum" +%s)"
+          done | sort -rn | while read nr t; do
+            if [ "$nr" -gt "$latest" ] && [ "$t" -le "$drempel" ]; then
+              echo "Vrijgeven: b$nr"
+              gh release edit "b$nr" --repo "$repo" --prerelease=false --latest
+              break
+            fi
+          done

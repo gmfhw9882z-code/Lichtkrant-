@@ -77,7 +77,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.17 (14 dec)"
+#define VERSIE "5.18 (14 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -2834,6 +2834,8 @@ void toonInfo(Info i, uint32_t ms) {
 
 // ===================================================================== helderheid
 
+#define STROOM_BUDGET 50.0f  // "volledig wit scherm x helderheid"; ~3,3 A voor de panelen van de 4A-adapter (schatting, niet gemeten)
+float stroomFactor = 1.0f;  // 1 = niet begrensd
 uint8_t gezetteHelderheid = 255;
 float lichtGemiddeld = -1;
 bool felScherm = false;  // melding, bericht of opstart/wifi-scherm: helderheid "melding"
@@ -2850,6 +2852,17 @@ void regelHelderheid() {
   if (!felScherm && nachtRoodNu()) doel = doel / 2;  // rode nachtklok: ook gedimd
   if (doel < 2) doel = 2;
   if (doel > MAX_HELDER) doel = MAX_HELDER;  // nooit boven 96 met één 4A-adapter
+  // Stroombegrenzing (5.18): veel wit op het scherm = veel stroom. Volle witte vlakken x helderheid mogen samen niet boven
+  // STROOM_BUDGET komen; daarboven gaat de helderheid vanzelf omlaag (snel omlaag, rustig weer omhoog).
+  {
+    float vul = scherm->vulling(), tel = vul * doel;
+    float doelFactor = tel > STROOM_BUDGET ? STROOM_BUDGET / tel : 1.0f;
+    stroomFactor = doelFactor < stroomFactor ? doelFactor : stroomFactor + 0.02f * (doelFactor - stroomFactor) + 0.002f;
+    if (stroomFactor > 1.0f) stroomFactor = 1.0f;
+    if (stroomFactor < 0.15f) stroomFactor = 0.15f;
+    doel = (uint8_t)(doel * stroomFactor + 0.5f);
+    if (doel < 2) doel = 2;
+  }
   if (doel != gezetteHelderheid) {
     scherm->setBrightness8(doel);
     gezetteHelderheid = doel;
@@ -2942,6 +2955,8 @@ String bouwStatus() {
   jsGetal(o, "heap", ESP.getFreeHeap(), true);
   jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
   jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
+  jsGetal(o, "stroom", (long)(stroomFactor * 100 + 0.5f), true);  // 100 = niet begrensd
+  jsGetal(o, "terug", Update.canRollBack() ? 1 : 0, true);
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)((millis() - laatsteSucces) / 1000) : -1, true);
@@ -3859,7 +3874,7 @@ void updVoortgang(int nu, int totaal) {
 // Onthouden over herstarten heen (versie 5.17), tegen een update-lus: welke dag er al gekeken is (updDag), welke bouw
 // we gingen proberen (pog) en welke bouw door de proeftijd is gevallen (slecht). Een bouw die slecht is, probeert hij
 // 's nachts niet nog eens; dat kan alleen met de knop in de app.
-int updPog = 0, updSlecht = 0;
+int updPog = 0, updSlecht = 0, updGezien = 0;  // updGezien: hoogste bouwnummer dat op GitHub gezien is
 void updLeesStatus() {
   Preferences up;
   up.begin("upd", false);
@@ -3902,6 +3917,7 @@ void autoBijwerken() {
     return;
   }
   char t[48];
+  if (nr > updGezien) updGezien = nr;
   if (nr <= BOUW) {
     snprintf(t, sizeof(t), "al de nieuwste (bouw %d)", BOUW);
     updZet(t);
@@ -3954,6 +3970,18 @@ void autoBijwerken() {
   updBezig = false;
   otaBezig = false;
   schermOpnieuw = true;
+}
+
+// Noodknop (5.18): terug naar de vorige versie, die nog in de andere helft van het geheugen staat.
+// Daarna haalt hij de versie die je net verliet 's nachts niet meer vanzelf op.
+void apiTerug() {
+  if (!Update.canRollBack()) { stuurFout("geen vorige versie beschikbaar"); return; }
+  stuurOk();
+  delay(300);
+  updBewaar("slecht", max(BOUW, updGezien));
+  updBewaar("pog", 0);
+  if (Update.rollBack()) herstartMet("terug naar vorige versie");
+  herstartMet("terug mislukt");
 }
 
 void apiUpdateZoek() {
@@ -4347,6 +4375,7 @@ void setup() {
   server.on("/api/otapw", HTTP_POST, apiOtaWachtwoord);
   server.on("/api/update", HTTP_POST, updateKlaar, updateDeel);
   server.on("/api/update/zoek", HTTP_POST, apiUpdateZoek);
+  server.on("/api/update/terug", HTTP_POST, apiTerug);
   server.onNotFound(nietGevonden);
   server.begin();
 
@@ -4397,7 +4426,7 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   String l = hp.getString("laatste", "");
   String log = hp.getString("log", "");
   char ingang[100];
-  snprintf(ingang, sizeof(ingang), "%s%s%s", resetNaam(), l.length() ? ": " : "", l.c_str());
+  snprintf(ingang, sizeof(ingang), "b%d %s%s%s", (int)BOUW, resetNaam(), l.length() ? ": " : "", l.c_str());
   kopie(herstartLaatste, ingang, sizeof(herstartLaatste));
   String nieuw = String(ingang) + (log.length() ? " | " : "") + log;
   if (nieuw.length() > 150) nieuw = nieuw.substring(0, 150);

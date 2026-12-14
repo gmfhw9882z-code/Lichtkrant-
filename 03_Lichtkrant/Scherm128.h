@@ -63,6 +63,7 @@ class Scherm128 : public Adafruit_GFX {
   }
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
+    som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
     int16_t kolom = x / 64, rij = y / 32;
     int16_t px = x % 64, py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
@@ -75,8 +76,10 @@ class Scherm128 : public Adafruit_GFX {
     dma_->drawPixel(ketting * 64 + px, py, kleur);
   }
 
-  void fillScreen(uint16_t kleur) override { dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); }
-  void clearScreen() { dma_->clearScreen(); }
+  void fillScreen(uint16_t kleur) override { telFrame(); dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31)); }
+  void clearScreen() { telFrame(); dma_->clearScreen(); }
+  // Hoe vol het laatste getekende beeld was: 0 = zwart, 1 = alles wit. Alleen een schatting (overtekenen telt dubbel).
+  float vulling() const { return laatste_ / 761856.0f; }
   uint16_t color565(uint8_t r, uint8_t g, uint8_t b) { return dma_->color565(r, g, b); }
   void setBrightness8(uint8_t h) { dma_->setBrightness8(h); }
 
@@ -89,6 +92,8 @@ class Scherm128 : public Adafruit_GFX {
   void geenRolKlem() { rx0_ = 0; ry0_ = 0; rx1_ = 127; ry1_ = 63; }
 
  private:
+  void telFrame() { if (som_ > 2000) { laatste_ = som_; } som_ = 0; }
+  uint32_t som_ = 0, laatste_ = 0;
   MatrixPanel_I2S_DMA *dma_;
   bool omgekeerd_;
   bool onderGedraaid_;

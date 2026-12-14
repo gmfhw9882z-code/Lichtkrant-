@@ -1,5 +1,6 @@
 # Bouwt de lichtkrant bij elke wijziging in 03_Lichtkrant en zet de nieuwe versie als release neer.
-# Bij een pull request wordt alleen gecompileerd (controle), er komt geen release.
+# Een nieuwe release is eerst een proefversie (prerelease): de lichtkrant pakt alleen de 'latest'. Het werkstroom 'Vrijgeven'
+# (promote.yml) maakt hem na enkele uren 'latest'. Bij een pull request wordt alleen gecompileerd (controle), er komt geen release.
 # De lichtkrant kijkt elke nacht (03:00-04:00) naar releases/latest/download/bouw.txt en haalt
 # lichtkrant.bin op als het nummer hoger is dan zijn eigen BOUW.
 name: Bouwen
@@ -68,5 +69,5 @@ jobs:
           BERICHT: ${{ github.event.head_commit.message || 'handmatig gestart' }}
         run: |
           gh release create "b${{ github.run_number }}" lichtkrant.bin lichtkrant-compleet.bin bouw.txt \
-            --title "Bouw ${{ github.run_number }}" --latest \
+            --title "Bouw ${{ github.run_number }}" --prerelease \
             --notes "Automatisch gebouwd uit ${GITHUB_SHA::7}: ${BERICHT%%$'\n'*}"

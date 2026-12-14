@@ -359,6 +359,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <div class="instel"><div class="t">Automatisch bijwerken<small>Elke nacht tussen 03:00 en 04:00 kijkt de lichtkrant of er een nieuwe versie is en zet die er zelf op. Lukt het niet, dan blijft de oude versie staan</small></div><label class="knop"><input type="checkbox" id="au" aria-label="Automatisch bijwerken"><span></span></label></div>
     <p class="mut" id="updInfo"></p>
     <button class="klein" id="updZoek">Nu op update controleren</button>
+    <button class="klein" id="updTerug" hidden>Terug naar vorige versie</button>
     <details style="margin-top:10px"><summary>Zelf een .bin-bestand kiezen</summary>
     <p class="mut">In de Arduino IDE: <b>Schets &gt; Gecompileerd binair bestand exporteren</b>. Kies hier het <code>.bin</code>-bestand (niet het bestand met <i>bootloader</i> of <i>merged</i> in de naam).</p>
     <p class="mut" id="otaWaarschuwing" hidden style="color:var(--waarschuwing,#e0a030)">Je gebruikt nog het standaardwachtwoord. Kies hieronder een eigen wachtwoord.</p>
@@ -876,6 +877,7 @@ function toonStatus(s){
   if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
   r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"+(s.heapMin?" \u00b7 laagste "+Math.round(s.heapMin/1024)+" kB \u00b7 groot blok "+Math.round(s.heapBlok/1024)+" kB":"")]);
+  if(s.stroom<100)r.push(["Stroom","helderheid tijdelijk lager ("+s.stroom+"%): veel wit op het scherm"]);
   if(s.start)r.push(["Laatste start",s.start]);
   if(s.herstarts&&s.herstarts.indexOf("|")>=0)r.push(["Eerdere starts",s.herstarts.split(" | ").slice(1,5).join("<br>")]);
   r.push(["Versie",esc(s.v)+(s.bouw?" (bouw "+s.bouw+")":"")+' <span class="mut">\u00b7 '+(s.inst&&s.inst.au?"werkt zichzelf elke nacht bij":"bijwerken: Instellingen, Software bijwerken")+'</span>']);
@@ -1361,7 +1363,14 @@ $("updZoek").onclick=async()=>{
   try{await api("/api/update/zoek",{});$("updInfo").textContent="Bezig met kijken...";$("updZoek").disabled=true;updWacht=Date.now();toast("Even geduld. Is er een nieuwe versie, dan start de lichtkrant straks opnieuw op")}
   catch(e){toast("Niet gelukt: "+e.message)}
 };
+$("updTerug").onclick=async()=>{
+  if(DEMO){toast("Voorbeeld: er is niets teruggezet");return}
+  if(!confirm("Terug naar de vorige versie? De lichtkrant start opnieuw op en zet de nieuwste versie niet meer vanzelf terug."))return;
+  try{await api("/api/update/terug",{});toast("Even geduld: de lichtkrant start opnieuw op")}
+  catch(e){toast("Niet gelukt: "+e.message)}
+};
 function toonUpdate(s){
+  $("updTerug").hidden=!s.terug;
   if(s.upd===undefined)return;
   const b=s.bouw?("Bouw "+s.bouw):"Zelf gebouwd (nog geen bouwnummer)";
   $("updInfo").textContent=b+" \u00b7 laatste keer: "+s.upd;
