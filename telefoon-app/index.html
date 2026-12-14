@@ -269,6 +269,14 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
     <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
     <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
+    <div class="instel"><div class="t">Laatste meldingen elke minuut<small>Elke minuut: 20 seconden de klok, 20 seconden de laatste 5 meldingen, 20 seconden de klok</small></div><label class="knop"><input type="checkbox" id="cy" aria-label="Laatste meldingen elke minuut"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner-radar<small>Bij een Lifeliner-melding een draaiende radar met de richting vanaf huis (alleen voor bekende plaatsen)</small></div><label class="knop"><input type="checkbox" id="ra" aria-label="Lifeliner-radar"><span></span></label></div>
+    <div class="instel"><div class="t">Geen zoemer voor&hellip;<small>Alleen tonen, geen geluid, voor de diensten die je hieronder aanzet</small></div></div>
+    <div class="instel"><div class="t">Ambulance</div><label class="knop"><input type="checkbox" id="x0" aria-label="Geen zoemer voor ambulance"><span></span></label></div>
+    <div class="instel"><div class="t">Brandweer</div><label class="knop"><input type="checkbox" id="x1" aria-label="Geen zoemer voor brandweer"><span></span></label></div>
+    <div class="instel"><div class="t">Politie</div><label class="knop"><input type="checkbox" id="x2" aria-label="Geen zoemer voor politie"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner</div><label class="knop"><input type="checkbox" id="x3" aria-label="Geen zoemer voor Lifeliner"><span></span></label></div>
+    <div class="instel"><div class="t">Overig</div><label class="knop"><input type="checkbox" id="x4" aria-label="Geen zoemer voor overig"><span></span></label></div>
     <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
     <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
     <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
@@ -510,7 +518,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0
@@ -889,6 +897,8 @@ function toonStatus(s){
   if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
   r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"+(s.heapMin?" \u00b7 laagste "+Math.round(s.heapMin/1024)+" kB \u00b7 groot blok "+Math.round(s.heapBlok/1024)+" kB":"")]);
+  if(s.uren){const u=s.uren,w=s.wdagen,tot=u.reduce((a,b)=>a+b,0);if(tot>0){const mu=u.indexOf(Math.max(...u)),mw=w.indexOf(Math.max(...w)),nm=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];r.push(["Drukste uur",mu+":00\u2013"+(mu+1)+":00 ("+u[mu]+" van "+tot+" meldingen)"]);r.push(["Drukste dag",nm[mw]+" ("+w[mw]+" meldingen)"])}}
+  if(s.record)r.push(["Vandaag","drukste dag van deze maand"]);
   if(s.stroom<100)r.push(["Stroom","helderheid tijdelijk lager ("+s.stroom+"%): veel wit op het scherm"]);
   if(s.start)r.push(["Laatste start",s.start]);
   if(s.herstarts&&s.herstarts.indexOf("|")>=0)r.push(["Eerdere starts",s.herstarts.split(" | ").slice(1,5).join("<br>")]);
@@ -1285,7 +1295,7 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt","cy","ra","x0","x1","x2","x3","x4"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("tw",x=>x);
 for(const id of ["nv","nn"])$(id).onchange=()=>zet(id,+$(id).value);
@@ -1416,7 +1426,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
