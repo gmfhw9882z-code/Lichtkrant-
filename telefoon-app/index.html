@@ -161,7 +161,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
   <div class="seg" id="wanneer"><button class="aan" data-w="nu">Nu</button><button data-w="later">Later</button></div>
   <div id="later" hidden>
     <div class="rij" style="margin-top:8px"><input type="date" id="pDatum" style="flex:1.3"><input type="time" id="pTijd" style="flex:1"></div>
-    <select id="pModus" aria-label="Herhalen" style="margin-top:8px"><option value="1">E&eacute;n keer</option><option value="2">Elke dag</option><option value="3">Elk jaar (verjaardag)</option></select>
+    <select id="pModus" aria-label="Herhalen" style="margin-top:8px"><option value="1">E&eacute;n keer</option><option value="2">Elke dag</option><option value="3">Elk jaar (verjaardag)</option><option value="4">Elke week (zelfde weekdag als de datum)</option></select>
   </div>
 
   <button class="hoofd" id="verstuur">Op de lichtkrant zetten</button>
@@ -787,7 +787,7 @@ async function laadPlan(){
   $("planKaart").hidden=!PLAN.length;const l=$("planLijst");l.innerHTML="";
   for(const p of PLAN){
     const r=el("div",{className:"fav"});
-    const wanneerTxt=p.modus==2?"elke dag "+p.tijd:p.modus==3?"elk jaar "+datumNL(p.datum).replace(/ \d{4}$/,"")+" "+p.tijd:datumNL(p.datum)+" "+p.tijd;
+    const wanneerTxt=p.modus==2?"elke dag "+p.tijd:p.modus==4?"elke "+["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"][new Date(p.datum+"T12:00").getDay()]+" "+p.tijd:p.modus==3?"elk jaar "+datumNL(p.datum).replace(/ \d{4}$/,"")+" "+p.tijd:datumNL(p.datum)+" "+p.tijd;
     const dot=el("i");dot.style.background=p.kleur==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":p.kleur;
     r.append(dot,el("div",{className:"naam"},hart(p.tekst),el("div",{className:"mut",style:"font-size:13px",textContent:wanneerTxt})));
     const x=el("button",{className:"klein rood",innerHTML:ICO.kruis,ariaLabel:"Wissen"});
