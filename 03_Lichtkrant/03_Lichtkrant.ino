@@ -78,7 +78,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.20 (14 dec)"
+#define VERSIE "5.21 (14 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -211,7 +211,7 @@ const char *STANDAARD_GELUID[4] = {
 #define MAX_EIGEN 8
 #define MAX_FAV 8
 #define MAX_PLAN 6
-enum PlanModus : uint8_t { P_UIT = 0, P_EENMALIG = 1, P_ELKE_DAG = 2, P_ELK_JAAR = 3 };
+enum PlanModus : uint8_t { P_UIT = 0, P_EENMALIG = 1, P_ELKE_DAG = 2, P_ELK_JAAR = 3, P_ELKE_WEEK = 4 };  // 4: elke week op de weekdag van de gekozen datum (5.20)
 struct Plan { uint8_t modus; uint16_t jaar; uint8_t maand, dag, uur, minuut; };
 Plan plan[MAX_PLAN];
 int laatstePlanMinuut = -1;
@@ -1770,6 +1770,44 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
   }
   return false;
 }
+// Teller per soort eenheid (5.20): "3 TS, 2 HV". Het woord voor een nummer ("TS 21-2432") is de soort; zonder woord de dienst.
+void maakTeller(const Melding &m, char *uit, size_t n) {
+  char soort[4][6];
+  int aantal[4] = {0, 0, 0, 0}, ns = 0;
+  char laatsteWoord[6] = "";
+  const char *c = m.eenheden;
+  while (*c) {
+    while (*c == ' ') c++;
+    const char *b = c;
+    while (*c && *c != ' ') c++;
+    int len = c - b;
+    if (!len) break;
+    bool streep = false, cijfer = false, letters = true;
+    for (int i = 0; i < len; i++) {
+      if (b[i] == '-') streep = true;
+      if (b[i] >= '0' && b[i] <= '9') cijfer = true;
+      if (!((b[i] >= 'A' && b[i] <= 'Z') || b[i] == '/')) letters = false;
+    }
+    if (streep && cijfer) {
+      const char *w = laatsteWoord[0] ? laatsteWoord : DIENST_KORT[m.dienst < 5 ? m.dienst : 4];
+      int k = 0;
+      while (k < ns && strcmp(soort[k], w)) k++;
+      if (k == ns && ns < 4) { kopie(soort[ns], w, 6); k = ns++; }
+      if (k < ns) aantal[k]++;
+      laatsteWoord[0] = 0;
+    } else if (letters && len <= 4) {
+      kopie(laatsteWoord, "", 6);
+      for (int i = 0; i < len && i < 5; i++) { laatsteWoord[i] = b[i]; laatsteWoord[i + 1] = 0; }
+    }
+  }
+  uit[0] = 0;
+  for (int k = 0; k < ns; k++) {
+    char t[16];
+    snprintf(t, sizeof(t), "%s%d %s", k ? ", " : "", aantal[k], soort[k]);
+    strlcat(uit, t, n);
+  }
+}
+
 // Aantal eenheden in de eenhedentekst: woorden met een cijfer en een streepje ("21-121", "TS 21-2432")
 int telEenheden(const char *e) {
   int n = 0;
@@ -2595,6 +2633,23 @@ void tekenMelding(uint32_t nu, bool alles) {
     return;
   }
   if (heliVorigeX != -999) { heliVorigeX = -999; alles = true; }
+  // Opschaling (5.20): een update met een hogere GRIP-stand krijgt 6 seconden een eigen scherm
+  {
+    static bool vorigeOpsch = false;
+    bool opsch = m.update && m.grip > 0 && millis() - huidigStart < 6000;
+    if (opsch != vorigeOpsch) { vorigeOpsch = opsch; alles = true; }
+    if (opsch) {
+      scherm->fillScreen(((nu / 400) % 2 == 0) ? ROOD : ZWART);
+      inMidden("OPSCHALING", 6, 2, WIT);
+      char g[16];
+      if (m.grip >= 5) kopie(g, "GRIP", sizeof(g)); else snprintf(g, sizeof(g), "GRIP %d", m.grip);
+      inMidden(g, 24, 3, WIT);
+      char pl[22];
+      kopie(pl, m.plaats, sizeof(pl));
+      inMidden(pl, 52, 1, WIT);
+      return;
+    }
+  }
   if (alles) {
     scherm->fillScreen(ZWART);
     char kop[24];
@@ -2621,8 +2676,8 @@ void tekenMelding(uint32_t nu, bool alles) {
   }
   static char ehTekst[150];
   if (m.eenheden[0]) {
-    char extra[28] = "";
-    if (eh >= 2) snprintf(extra, sizeof(extra), "  %d EH", eh);
+    char extra[48] = "";
+    if (eh >= 2) { char tl[24]; maakTeller(m, tl, sizeof(tl)); snprintf(extra, sizeof(extra), "  %s", tl[0] ? tl : "EH"); }
     if (metAfstand) { char a[16]; snprintf(a, sizeof(a), "  %d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]); strlcat(extra, a, sizeof(extra)); }
     snprintf(ehTekst, sizeof(ehTekst), "%s%s", m.eenheden, extra);
   } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
@@ -3963,7 +4018,7 @@ void apiPlan() {
   int m = server.arg("modus").toInt(), j = 0, ma = 0, d = 0, u = 0, mi = 0;
   String tekst = server.arg("tekst");
   tekst.trim();
-  if (m < P_EENMALIG || m > P_ELK_JAAR || !tekst.length() ||
+  if (m < P_EENMALIG || m > P_ELKE_WEEK || !tekst.length() ||
       sscanf(server.arg("datum").c_str(), "%d-%d-%d", &j, &ma, &d) != 3 ||
       sscanf(server.arg("tijd").c_str(), "%d:%d", &u, &mi) != 2 || ma < 1 || ma > 12 || d < 1 || d > 31 || u > 23 || mi > 59) {
     stuurFout("klopt niet");
@@ -4009,7 +4064,14 @@ void controleerPlanning() {
   for (int i = 0; i < MAX_PLAN; i++) {
     const Plan &p = plan[i];
     if (p.modus == P_UIT || p.uur != t.tm_hour || p.minuut != t.tm_min) continue;
-    bool nuDoen = p.modus == P_ELKE_DAG ||
+    bool weekdag = false;
+    if (p.modus == P_ELKE_WEEK) {
+      struct tm g = {};
+      g.tm_year = p.jaar - 1900; g.tm_mon = p.maand - 1; g.tm_mday = p.dag; g.tm_hour = 12;
+      mktime(&g);  // vult de weekdag in
+      weekdag = g.tm_wday == t.tm_wday;
+    }
+    bool nuDoen = p.modus == P_ELKE_DAG || weekdag ||
                   (p.modus == P_ELK_JAAR && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday) ||
                   (p.modus == P_EENMALIG && p.jaar == t.tm_year + 1900 && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday);
     if (!nuDoen) continue;
