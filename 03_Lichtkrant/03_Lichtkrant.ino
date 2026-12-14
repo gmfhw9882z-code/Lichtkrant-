@@ -3075,8 +3075,8 @@ void tekenRust() {
   }
   if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
-    char regels[12][24];
-    bool rb[12];
+    char regels[14][24];
+    bool rb[14];
     int n = rustRegels(regels, rb);
     int i = (millis() / RUST_WISSEL_MS) % n;
     rolRegel(rolOnder, regels[i], yOnder, kDatum, rb[i] && !rood);
