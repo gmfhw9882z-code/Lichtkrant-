@@ -59,6 +59,7 @@
 #include <ESPmDNS.h>
 #include <ArduinoOTA.h>
 #include <Preferences.h>
+#include <esp_system.h>
 #include <Update.h>
 #include <HTTPUpdate.h>
 #include <esp_ota_ops.h>
@@ -321,6 +322,8 @@ const uint32_t WIFI_WEG_MS = 10UL * 60 * 1000;   // 10 minuten geen wifi = opnie
 uint32_t wifiWegSinds = 0;
 volatile bool otaBezig = false;
 // automatisch bijwerken (versie 5.3)
+char herstartLaatste[100] = "";  // reden van de herstart hiervoor (door de firmware zelf gezet)
+char herstartLog[160] = "";      // laatste herstarten, nieuwste voorop
 char updInfo[72] = "nog niet gekeken";
 volatile bool updVraag = false;   // knop in de app
 volatile bool updBezig = false;
@@ -1721,6 +1724,7 @@ void pollAfstand() {
   if (!inst.pushAan || strlen(inst.pushTopic) < 16 || strlen(inst.pushTopic) > 40 || WiFi.status() != WL_CONNECTED) return;
   if ((int32_t)(millis() - afstandVolgende) < 0) return;
   afstandVolgende = millis() + 15000;
+  if (ESP.getMaxAllocHeap() < 45000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
   String body;
   {
     WiFiClientSecure veilig;
@@ -2936,6 +2940,10 @@ String bouwStatus() {
   jsGetal(o, "melding", heeftHuidig ? 1 : 0, true);
   jsGetal(o, "uptime", millis() / 1000, true);
   jsGetal(o, "heap", ESP.getFreeHeap(), true);
+  jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
+  jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
+  jsVeld(o, "start", herstartLaatste, true);
+  jsVeld(o, "herstarts", herstartLog, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)((millis() - laatsteSucces) / 1000) : -1, true);
   jsGetal(o, "laatsteMelding", logN ? (long)logboek[(logPos - 1 + MAX_LOG) % MAX_LOG].wanneer : 0, true);
   jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
@@ -3769,7 +3777,7 @@ void updateKlaar() {
   updateScherm("KLAAR, HERSTART", 100);
   stuurOk();
   delay(500);
-  ESP.restart();
+  herstartMet("update uit app");
 }
 // ---------- automatisch bijwerken vanaf GitHub (versie 5.3)
 // GitHub zet bij elke nieuwe versie twee bestanden neer: bouw.txt (alleen het bouwnummer) en lichtkrant.bin.
@@ -3906,7 +3914,7 @@ void autoBijwerken() {
     updZet(t);
     updateScherm("KLAAR, HERSTART", 100);
     vTaskDelay(pdMS_TO_TICKS(800));
-    ESP.restart();
+    herstartMet("update");
   }
   snprintf(t, sizeof(t), "mislukt (%d), oude versie blijft", httpUpdate.getLastError());
   updZet(t);
@@ -3953,7 +3961,7 @@ void apiOtaWachtwoord() {
 void apiHerstart() {
   stuurOk();
   delay(300);
-  ESP.restart();
+  herstartMet("app");
 }
 
 // ---------- wifi via de telefoon
@@ -4047,7 +4055,7 @@ void netwerkKlaar() {
     inMidden("UPDATE...", 28, 1, DATUM);
   });
   ArduinoOTA.onEnd([]() { inMidden("KLAAR", 40, 1, DATUM); });
-  ArduinoOTA.onError([](ota_error_t) { ESP.restart(); });
+  ArduinoOTA.onError([](ota_error_t) { herstartMet("ota-fout"); });
   ArduinoOTA.begin();  // start ook de naam lichtkrant.local
   MDNS.addService("http", "tcp", 80);
   Serial.print("Telefoon-app: http://lichtkrant.local of http://");
@@ -4193,6 +4201,8 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   Serial.println("\nP2000-lichtkrant start, versie " VERSIE);
+  leesHerstart();
+  Serial.printf("Start: %s\n", herstartLaatste);
   slot = xSemaphoreCreateMutex();
   laadInstellingen();
   laadPlanning();
@@ -4322,16 +4332,58 @@ void setup() {
   xTaskCreatePinnedToCore(feedTaak, "feed", 12288, nullptr, 1, nullptr, 0);
 }
 
+// ---------- herstartreden bewaren (versie 5.15): na een herstart staat in de app waarom
+const char *resetNaam() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "stroom aan";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: return "waakhond int";
+    case ESP_RST_TASK_WDT: return "waakhond taak";
+    case ESP_RST_WDT: return "waakhond";
+    case ESP_RST_BROWNOUT: return "spanning te laag";
+    case ESP_RST_DEEPSLEEP: return "slaap";
+    case ESP_RST_EXT: return "reset-knop";
+    default: return "onbekend";
+  }
+}
+void herstartMet(const char *reden) {
+  char r[64];
+  snprintf(r, sizeof(r), "%s hp%uk min%uk bl%uk up%um", reden, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMinFreeHeap() / 1024),
+           (unsigned)(ESP.getMaxAllocHeap() / 1024), (unsigned)(millis() / 60000));
+  Preferences hp;
+  hp.begin("herstart", false);
+  hp.putString("laatste", r);
+  hp.end();
+  delay(100);
+  ESP.restart();
+}
+void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in het logboek
+  Preferences hp;
+  hp.begin("herstart", false);
+  String l = hp.getString("laatste", "");
+  String log = hp.getString("log", "");
+  char ingang[100];
+  snprintf(ingang, sizeof(ingang), "%s%s%s", resetNaam(), l.length() ? ": " : "", l.c_str());
+  kopie(herstartLaatste, ingang, sizeof(herstartLaatste));
+  String nieuw = String(ingang) + (log.length() ? " | " : "") + log;
+  if (nieuw.length() > 150) nieuw = nieuw.substring(0, 150);
+  hp.putString("log", nieuw);
+  hp.remove("laatste");
+  hp.end();
+  kopie(herstartLog, nieuw.c_str(), sizeof(herstartLog));
+}
+
 // Bewaking: opnieuw starten als de feed-taak vastzit, de wifi lang weg is of het geheugen opraakt.
 void bewaak() {
   uint32_t nu = millis();
-  if (nu - feedHartslag > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); delay(100); ESP.restart(); }
+  if (nu - feedHartslag > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); herstartMet("feed-taak vast"); }
   // in de instelmodus of tijdens het wisselen van wifi niet opnieuw starten
   if (WiFi.status() != WL_CONNECTED && !apModus && wifiPoging != WP_BEZIG) {
     if (!wifiWegSinds) wifiWegSinds = nu;
-    if (nu - wifiWegSinds > WIFI_WEG_MS) { Serial.println("Wifi al 10 minuten weg: herstart"); delay(100); ESP.restart(); }
+    if (nu - wifiWegSinds > WIFI_WEG_MS) { Serial.println("Wifi al 10 minuten weg: herstart"); herstartMet("wifi 10 min weg"); }
   } else wifiWegSinds = 0;
-  if (ESP.getFreeHeap() < 15000) { Serial.println("Geheugen bijna op: herstart"); delay(100); ESP.restart(); }
+  if (ESP.getFreeHeap() < 15000) { Serial.println("Geheugen bijna op: herstart"); herstartMet("geheugen op"); }
 }
 
 // ===================================================================== hoofdlus

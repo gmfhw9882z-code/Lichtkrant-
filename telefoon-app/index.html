@@ -875,7 +875,9 @@ function toonStatus(s){
   if(s.inst.wa)r.push(["Weer",s.weerOk?s.temp+" \u00b0C"+(s.regen>=20?" \u00b7 regen "+s.regen+"%":""):"nog niet opgehaald"+(s.weerFout?" (fout "+s.weerFout+")":"")]);
   if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
-  r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"]);
+  r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"+(s.heapMin?" \u00b7 laagste "+Math.round(s.heapMin/1024)+" kB \u00b7 groot blok "+Math.round(s.heapBlok/1024)+" kB":"")]);
+  if(s.start)r.push(["Laatste start",s.start]);
+  if(s.herstarts&&s.herstarts.indexOf("|")>=0)r.push(["Eerdere starts",s.herstarts.split(" | ").slice(1,5).join("<br>")]);
   r.push(["Versie",esc(s.v)+(s.bouw?" (bouw "+s.bouw+")":"")+' <span class="mut">\u00b7 '+(s.inst&&s.inst.au?"werkt zichzelf elke nacht bij":"bijwerken: Instellingen, Software bijwerken")+'</span>']);
   $("status").innerHTML=r.map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join("");
 }
