@@ -59,7 +59,7 @@ jobs:
           echo "${{ github.run_number }}" > bouw.txt
           # volledig bestand (opstartprogramma + indeling + programma) om via USB op adres 0 te flashen, bij een lichtkrant die niet meer start
           cp uit/03_Lichtkrant.ino.merged.bin lichtkrant-compleet.bin
-          test "$(head -c1 lichtkrant-compleet.bin | xxd -p)" = "e9"
+          test "$(dd if=lichtkrant-compleet.bin bs=1 skip=4096 count=1 2>/dev/null | xxd -p)" = "e9"  # opstartprogramma staat op 0x1000
 
       - name: Release neerzetten (alleen na een wijziging op main, niet bij een pull request)
         if: github.event_name != 'pull_request'
