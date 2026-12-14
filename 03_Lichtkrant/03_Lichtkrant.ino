@@ -77,7 +77,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.16 (14 dec)"
+#define VERSIE "5.17 (14 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1691,7 +1691,7 @@ String ntfyJsonTekst(const String &r, const char *sleutel) {
 // Wat Seinpost op afstand mag doen: precies de paden uit de telefoon-app, maar niet wifi, herstart, wachtwoord of de .bin-update.
 const char *const AFSTAND_PADEN[] = {"/api/bericht", "/api/bericht/stop", "/api/test", "/api/herhaal", "/api/overzicht", "/api/feest", "/api/inst", "/api/speel",
                                      "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/weer/test",
-                                     "/api/update/zoek", "/api/push/test"};
+                                     "/api/push/test"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
 bool afstandPadMag(const String &p) {
   for (unsigned i = 0; i < sizeof(AFSTAND_PADEN) / sizeof(AFSTAND_PADEN[0]); i++)
     if (p == AFSTAND_PADEN[i]) return true;
@@ -3856,6 +3856,31 @@ void updVoortgang(int nu, int totaal) {
   if (pr != vorig) { updateScherm("NIEUWE VERSIE...", pr); vorig = pr; }
 }
 
+// Onthouden over herstarten heen (versie 5.17), tegen een update-lus: welke dag er al gekeken is (updDag), welke bouw
+// we gingen proberen (pog) en welke bouw door de proeftijd is gevallen (slecht). Een bouw die slecht is, probeert hij
+// 's nachts niet nog eens; dat kan alleen met de knop in de app.
+int updPog = 0, updSlecht = 0;
+void updLeesStatus() {
+  Preferences up;
+  up.begin("upd", false);
+  updDag = up.getInt("dag", -1);
+  updPog = up.getInt("pog", 0);
+  updSlecht = up.getInt("slecht", 0);
+  if (updPog > 0 && BOUW < updPog) {  // we draaien nog de oude versie: de nieuwe is teruggedraaid (of nooit gestart)
+    updSlecht = updPog;
+    updPog = 0;
+    up.putInt("slecht", updSlecht);
+    up.putInt("pog", 0);
+  }
+  up.end();
+}
+void updBewaar(const char *sleutel, int w) {
+  Preferences up;
+  up.begin("upd", false);
+  up.putInt(sleutel, w);
+  up.end();
+}
+
 void autoBijwerken() {
   bool vraag = updVraag;
   if (!vraag) {
@@ -3864,6 +3889,7 @@ void autoBijwerken() {
     if (!t.ok || t.uur != 3 || t.ydag == updDag) return;  // alleen tussen 03:00 en 04:00, één keer
     if (heeftHuidig) return;                               // er staat een melding: straks opnieuw
     updDag = t.ydag;
+    updBewaar("dag", updDag);  // ook na een herstart: vannacht niet nog eens
   }
   updBezig = true;
   updVraag = false;
@@ -3872,13 +3898,18 @@ void autoBijwerken() {
     char f[60];
     snprintf(f, sizeof(f), "GitHub fout %d %s", updCode, updDiag);
     updZet(f);
-    if (!vraag) updDag = -1;
     updBezig = false;
     return;
   }
   char t[48];
   if (nr <= BOUW) {
     snprintf(t, sizeof(t), "al de nieuwste (bouw %d)", BOUW);
+    updZet(t);
+    updBezig = false;
+    return;
+  }
+  if (!vraag && nr <= updSlecht) {  // deze bouw is eerder teruggedraaid: niet nog eens 's nachts
+    snprintf(t, sizeof(t), "bouw %d overgeslagen (eerder mislukt)", nr);
     updZet(t);
     updBezig = false;
     return;
@@ -3891,7 +3922,6 @@ void autoBijwerken() {
   if (bc != 200) {
     snprintf(t, sizeof(t), "download niet gevonden (fout %d)", bc);
     updZet(t);
-    if (!vraag) updDag = -1;
     updBezig = false;
     return;
   }
@@ -3904,6 +3934,7 @@ void autoBijwerken() {
   WiFiClientSecure veilig;
   veilig.setInsecure();
   veilig.setTimeout(20);
+  updBewaar("pog", nr);  // voor de herstart bewaren welke bouw we proberen
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
@@ -3916,10 +3947,10 @@ void autoBijwerken() {
     vTaskDelay(pdMS_TO_TICKS(800));
     herstartMet("update");
   }
+  updBewaar("pog", 0);
   snprintf(t, sizeof(t), "mislukt (%d), oude versie blijft", httpUpdate.getLastError());
   updZet(t);
   Serial.println(httpUpdate.getLastErrorString());
-  if (!vraag) updDag = -1;  // 's nachts: binnen het uur nog een keer proberen
   updBezig = false;
   otaBezig = false;
   schermOpnieuw = true;
@@ -3940,6 +3971,7 @@ void proefperiode() {
   if (klaar) return;
   if (millis() < 3UL * 60 * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
   klaar = true;
+  if (updPog > 0 && BOUW >= updPog) { updPog = 0; updBewaar("pog", 0); }  // proeftijd gehaald
   const esp_partition_t *p = esp_ota_get_running_partition();
   esp_ota_img_states_t st;
   if (p && esp_ota_get_state_partition(p, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
@@ -4208,6 +4240,7 @@ void setup() {
   laadPlanning();
   laadTellingen();
   laadLogboek();
+  updLeesStatus();
   if (!inst.pushTopic[0]) {  // eigen, moeilijk te raden onderwerp voor pushberichten
     snprintf(inst.pushTopic, sizeof(inst.pushTopic), "lichtkrant-%08lx%04lx", (unsigned long)esp_random(), (unsigned long)(esp_random() & 0xffff));
     bewaarInstellingen();
