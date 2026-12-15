@@ -74,11 +74,12 @@
 #include "Pagina.h"
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
+#include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.21 (14 dec)"
+#define VERSIE "5.22 (15 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3052,21 +3053,14 @@ int rustFase() {
   return (t.ok && t.sec >= 20 && t.sec < 40) ? 1 : 0;
 }
 void tekenLaatste() {
-  scherm->fillScreen(ZWART);
-  bool rood = nachtRoodNu();
-  uint16_t kop = rood ? rgb(110, 0, 0) : rgb(255, 170, 60);
-  inMidden("LAATSTE MELDINGEN", 1, 1, kop);
-  scherm->drawFastHLine(2, 10, 124, kop);
-  int getoond = 0;
-  for (int i = 1; i <= logN && getoond < 5; i++) {
+  OvRij rij[5];
+  int n = 0;
+  for (int i = 1; i <= logN && n < 5; i++) {
     const LogRegel &lr = logboek[(logPos - i + MAX_LOG) % MAX_LOG];
     if (!strncmp(lr.omschrijving, "UPDATE", 6)) continue;  // een update van hetzelfde incident telt niet apart
-    char b[28];
-    snprintf(b, sizeof(b), "%s %s %s", lr.tijd, DIENST_KORT[lr.dienst < 5 ? lr.dienst : 4], lr.plaats);
-    b[21] = 0;
-    tekst(b, 2, 14 + getoond * 10, 1, rood ? rgb(160, 0, 0) : KLEUR[lr.dienst < 5 ? lr.dienst : 4]);
-    getoond++;
+    rij[n++] = {lr.dienst, lr.prio, lr.tijd, lr.plaats};  // wijst naar het logboek zelf: niets kopiëren
   }
+  tekenOverzicht(scherm, rij, n, nachtRoodNu());
 }
 
 void tekenRust() {
@@ -5195,7 +5189,8 @@ void loop() {
       uint8_t sterkte;
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
-      if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || wissel != vorigeWissel || weerVersie != vorigeWeer ||
+      // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
+      if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
           rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase) {
         controleerTellerDag();
         if (fase != vorigeFase) rolReset = true;  // klok en overzicht wisselen: de letters rollen dan niet
