@@ -75,12 +75,13 @@
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
+#include "Rijtijden.h"  // versie 5.27: vooraf uitgerekende rijtijden per plaats
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.26 (16 dec)"
+#define VERSIE "5.27 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1785,24 +1786,34 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
   }
   return false;
 }
-// Geschatte aanrijtijd (5.26) van de dichtstbijzijnde post naar het midden van de plaats: uitruktijd + vliegafstand x 1,35 bij 70 km/u
-// (met spoed). Dezelfde aanpak als Seinpost, maar zonder routedienst, dus grover. echt = gemiddelde van de regio Brabant-Noord (uitruk + rijden):
-// ambulance A1 8,3 min (RIVM/AZN, 2016), brandweer 9,4 min (CBS, 2019). Alleen ambulance en brandweer; false als de plaats onbekend is.
+// Geschatte aanrijtijd (5.27): uitruktijd + rijtijd met spoed. De rijtijd komt uit Rijtijden.h: vooraf uitgerekend met een echte routedienst
+// (OSRM, wegen en snelheden van OpenStreetMap) van de snelste van de 6 dichtstbijzijnde posten naar het midden van de plaats, x 0,75 voor spoed.
+// Staat een plaats niet in de tabel, dan valt hij terug op vliegafstand x 1,35 bij 70 km/u (alleen als er een post binnen 8 km is).
+// Op de ESP zelf is geen routedienst of adres: een straat uit de melding geeft dus geen nauwkeuriger tijd, de plaats blijft het midden.
+// echt = gemiddelde van de regio Brabant-Noord (uitruk + rijden): ambulance A1 8,3 min (RIVM/AZN, 2016), brandweer 9,4 min (CBS, 2019).
+#define UITRUK_AMBU_MIN 1.0f
+#define UITRUK_BRW_MIN 5.0f
+#define SPOED_FACTOR 0.75f
 bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt) {
   if (dienst != D_AMBU && dienst != D_BRW) return false;
   int pi = plaatsIndex(plaats);
   if (pi < 0) return false;
-  const PostPos *lijst = dienst == D_AMBU ? POSTEN_AMBU : POSTEN_BRW;
-  unsigned n = dienst == D_AMBU ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
-  float best = 1e9f, cs = cosf(PLAATSEN[pi].lat * 0.0174533f);
-  for (unsigned i = 0; i < n; i++) {
-    float dy = (lijst[i].lat - PLAATSEN[pi].lat) * 111.2f, dx = (lijst[i].lon - PLAATSEN[pi].lon) * 111.2f * cs;
-    float d = sqrtf(dx * dx + dy * dy);
-    if (d < best) best = d;
+  float uitruk = dienst == D_AMBU ? UITRUK_AMBU_MIN : UITRUK_BRW_MIN, rij = 0;
+  uint16_t sec = dienst == D_AMBU ? RIJTIJD_AMBU[pi] : RIJTIJD_BRW[pi];
+  if (sec > 0) rij = sec * SPOED_FACTOR / 60.0f;
+  else {
+    const PostPos *lijst = dienst == D_AMBU ? POSTEN_AMBU : POSTEN_BRW;
+    unsigned n = dienst == D_AMBU ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
+    float best = 1e9f, cs = cosf(PLAATSEN[pi].lat * 0.0174533f);
+    for (unsigned i = 0; i < n; i++) {
+      float dy = (lijst[i].lat - PLAATSEN[pi].lat) * 111.2f, dx = (lijst[i].lon - PLAATSEN[pi].lon) * 111.2f * cs;
+      float d = sqrtf(dx * dx + dy * dy);
+      if (d < best) best = d;
+    }
+    if (best > 8) return false;
+    rij = best * 1.35f * 60.0f / 70.0f;
   }
-  if (best > 100) return false;
-  float rij = best * 1.35f * 60.0f / 70.0f;
-  schat = (int)lroundf((dienst == D_AMBU ? 1.0f : 5.0f) + (rij < 1 ? 1 : rij));
+  schat = (int)lroundf(uitruk + (rij < 1 ? 1 : rij));
   echt = dienst == D_AMBU ? 8 : 9;
   return true;
 }
