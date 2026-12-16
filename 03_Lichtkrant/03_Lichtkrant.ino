@@ -75,13 +75,13 @@
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
-#include "Rijtijden.h"  // versie 5.27: vooraf uitgerekende rijtijden per plaats
+#include "Rijtijden.h"  // versie 5.28: vooraf uitgerekende rijtijden per plaats
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.27 (16 dec)"
+#define VERSIE "5.28 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1786,7 +1786,7 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
   }
   return false;
 }
-// Geschatte aanrijtijd (5.27): uitruktijd + rijtijd met spoed. De rijtijd komt uit Rijtijden.h: vooraf uitgerekend met een echte routedienst
+// Geschatte aanrijtijd (5.28): uitruktijd + rijtijd met spoed. De rijtijd komt uit Rijtijden.h: vooraf uitgerekend met een echte routedienst
 // (OSRM, wegen en snelheden van OpenStreetMap) van de snelste van de 6 dichtstbijzijnde posten naar het midden van de plaats, x 0,75 voor spoed.
 // Staat een plaats niet in de tabel, dan valt hij terug op vliegafstand x 1,35 bij 70 km/u (alleen als er een post binnen 8 km is).
 // Op de ESP zelf is geen routedienst of adres: een straat uit de melding geeft dus geen nauwkeuriger tijd, de plaats blijft het midden.
@@ -3539,7 +3539,17 @@ void regelHelderheid() {
 
 // ===================================================================== telefoon-app (webserver)
 
-WebServer server(80);
+// Versie 5.27: de WebServer van de core bedient één verbinding tegelijk en wacht tot 5 s op een verbinding die niets
+// stuurt. Safari/iPhone opent zulke lege "voorverbindingen" bijna altijd; tijdens die 5 s kreeg de app geen antwoord
+// en meldde "de lichtkrant reageert niet". Een verbinding die na 1 s nog niets heeft gestuurd, laten we dus los.
+class LichtServer : public WebServer {
+ public:
+  LichtServer(int poort) : WebServer(poort) {}
+  void laatLegeLos() {
+    if (_currentStatus == HC_WAIT_READ && millis() - _statusChange > 1000 && !_currentClient.available()) _currentClient.stop();
+  }
+};
+LichtServer server(80);
 
 // JSON-tekst met aanhalingstekens en escapes
 void js(String &o, const char *s) {
@@ -5258,6 +5268,7 @@ void loop() {
   ArduinoOTA.handle();
   if (otaBezig) return;
   uint32_t m1 = millis(); meetDeel(0, m1 - m0);
+  server.laatLegeLos();
   server.handleClient();
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
