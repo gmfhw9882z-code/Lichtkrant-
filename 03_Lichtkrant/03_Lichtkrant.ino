@@ -81,7 +81,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.30 (16 dec)"
+#define VERSIE "5.31 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -327,6 +327,13 @@ LogRegel logboek[MAX_LOG];
 int logN = 0, logPos = 0;
 
 // ---------- Bewaking (watchdog) ----------
+// Spoor voor crashes (5.31): in het RTC-geheugen (overleeft een crash-herstart) staat waar lus en feed-taak waren,
+// hoe lang de lichtkrant aan stond en hoe weinig stapelruimte er nog was. Bij het opstarten komt dat in "herstarts".
+#define RTC_MAGIE 0x5eed5eedUL
+RTC_NOINIT_ATTR uint32_t rtcMagie;
+RTC_NOINIT_ATTR volatile uint8_t rtcLus, rtcFeed;
+RTC_NOINIT_ATTR volatile uint32_t rtcMinuten, rtcStapelLus, rtcStapelFeed;
+TaskHandle_t feedHandle = nullptr;
 volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
 const uint32_t FEED_VAST_MS = 5UL * 60 * 1000;   // 5 minuten geen ronde = vastgelopen
 const uint32_t WIFI_WEG_MS = 10UL * 60 * 1000;   // 10 minuten geen wifi = opnieuw starten
@@ -1208,6 +1215,7 @@ void feedTaak(void *) {
         nu = 0;
         opReserveSinds = millis();
       }
+      rtcFeed = 1;
       bool ok = haalOp(nu);
       if (!ok && nu == 0) {
         foutenHoofd++;
@@ -1227,6 +1235,7 @@ void feedTaak(void *) {
         }
         laatsteSucces = millis();
         ooitSucces = true;
+        rtcFeed = 2;
         xSemaphoreTake(slot, portMAX_DELAY);
         // oudste eerst verwerken (de feed staat nieuwste bovenaan)
         for (int i = verz.n - 1; i >= 0; i--) {
@@ -1238,6 +1247,7 @@ void feedTaak(void *) {
         }
         xSemaphoreGive(slot);
       }
+      rtcFeed = 3;
       haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
       // pushberichten versturen (buiten het slot: dat duurt even)
       xSemaphoreTake(slot, portMAX_DELAY);
@@ -1246,13 +1256,18 @@ void feedTaak(void *) {
       memcpy(p, pushRij, sizeof(Push) * np);
       nPush = 0;
       xSemaphoreGive(slot);
+      rtcFeed = 4;
       for (int i = 0; i < np; i++) stuurPush(p[i].titel, p[i].tekst, p[i].prio, p[i].tags);
+      rtcFeed = 5;
       pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
+      rtcFeed = 6;
       controleerStoring(ok);
+      rtcFeed = 7;
       autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
       static uint32_t weerVolgende = 0;
       if ((inst.weerAan || inst.weerAnim) && (int32_t)(millis() - weerVolgende) >= 0) {  // ook voor de achtergrond (5.2)
+        rtcFeed = 8;
         bool wOk = haalWeer();
         Serial.printf("Weer: %s\n", wOk ? "ok" : "mislukt");
         weerVolgende = millis() + (wOk ? 15UL * 60 * 1000 : 30UL * 1000);
@@ -1262,8 +1277,10 @@ void feedTaak(void *) {
       static uint32_t aanwezigVolgende = 0;
       if ((int32_t)(millis() - aanwezigVolgende) >= 0) {
         aanwezigVolgende = millis() + 60000;
+        rtcFeed = 9;
         controleerAanwezig();
       }
+      rtcFeed = 10;
     }
     else controleerStoring(false);  // geen wifi
     uint32_t bezig = millis() - begin;
@@ -3656,6 +3673,8 @@ String bouwStatus() {
   jsGetal(o, "heap", ESP.getFreeHeap(), true);
   jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
   jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
+  jsGetal(o, "stkLus", rtcStapelLus, true);   // kleinste stapelruimte (bytes) sinds de start; onder ~600 = gevaar
+  jsGetal(o, "stkFeed", rtcStapelFeed, true);
   jsGetal(o, "stroom", (long)(stroomFactor * 100 + 0.5f), true);  // 100 = niet begrensd
   o += ",\"uren\":[";
   for (int i = 0; i < 24; i++) { if (i) o += ','; o += String(statUur[i]); }
@@ -5199,7 +5218,7 @@ void setup() {
   // hoeveel en van welke taak. Andere ROM-tekst gaat via een buffer gewoon naar de seriële monitor.
   esp_log_level_set("task_wdt", ESP_LOG_NONE);
   esp_rom_install_channel_putc(1, romPutc);
-  xTaskCreatePinnedToCore(feedTaak, "feed", 12288, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(feedTaak, "feed", 12288, nullptr, 1, &feedHandle, 0);
 }
 
 // ---------- herstartreden bewaren (versie 5.15): na een herstart staat in de app waarom
@@ -5235,6 +5254,16 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   String log = hp.getString("log", "");
   char ingang[100];
   snprintf(ingang, sizeof(ingang), "b%d %s%s%s", (int)BOUW, resetNaam(), l.length() ? ": " : "", l.c_str());
+  {  // na een crash of waakhond: waar waren lus en feed-taak, hoe lang aan, hoeveel stapel over (RTC-spoor)
+    esp_reset_reason_t rr = esp_reset_reason();
+    if (rtcMagie == RTC_MAGIE && (rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT)) {
+      size_t n = strlen(ingang);
+      snprintf(ingang + n, sizeof(ingang) - n, " L%uF%u up%um stk%u/%u", (unsigned)rtcLus, (unsigned)rtcFeed, (unsigned)rtcMinuten,
+               (unsigned)rtcStapelLus, (unsigned)rtcStapelFeed);
+    }
+    rtcMagie = RTC_MAGIE;
+    rtcLus = rtcFeed = 0; rtcMinuten = 0; rtcStapelLus = rtcStapelFeed = 99999;
+  }
   kopie(herstartLaatste, ingang, sizeof(herstartLaatste));
   String nieuw = String(ingang) + (log.length() ? " | " : "") + log;
   if (nieuw.length() > 150) nieuw = nieuw.substring(0, 150);
@@ -5247,6 +5276,16 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
 // Bewaking: opnieuw starten als de feed-taak vastzit, de wifi lang weg is of het geheugen opraakt.
 void bewaak() {
   uint32_t nu = millis();
+  {  // spoor bijhouden (5.31): minuten aan en kleinste stapelruimte (in bytes) van lus en feed-taak
+    static uint32_t vorigeSpoor = 0;
+    if (nu - vorigeSpoor >= 10000) {
+      vorigeSpoor = nu;
+      rtcMinuten = nu / 60000;
+      uint32_t a = uxTaskGetStackHighWaterMark(nullptr), b = feedHandle ? uxTaskGetStackHighWaterMark(feedHandle) : 99999;
+      if (a < rtcStapelLus) rtcStapelLus = a;
+      if (b < rtcStapelFeed) rtcStapelFeed = b;
+    }
+  }
   if (nu - feedHartslag > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); herstartMet("feed-taak vast"); }
   // in de instelmodus of tijdens het wisselen van wifi niet opnieuw starten
   if (WiFi.status() != WL_CONNECTED && !apModus && wifiPoging != WP_BEZIG) {
@@ -5288,15 +5327,19 @@ void meetLoop() {
 
 void loop() {
   uint32_t m0 = millis();
+  rtcLus = 1;
   ArduinoOTA.handle();
   if (otaBezig) return;
   uint32_t m1 = millis(); meetDeel(0, m1 - m0);
+  rtcLus = 2;
   server.laatLegeLos();
   server.handleClient();
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
+  rtcLus = 3;
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
   speler.stap();
   uint32_t m3 = millis(); meetDeel(2, m3 - m2);
+  rtcLus = 4;
   wifiStap();
   uint32_t m4 = millis(); meetDeel(3, m4 - m3);
   meetLoop();
@@ -5314,6 +5357,7 @@ void loop() {
   if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
 
   uint32_t w0 = millis();
+  rtcLus = 5;
   xSemaphoreTake(slot, portMAX_DELAY);
   meetDeel(5, millis() - w0);
   // binnen het slot (13 dec, codecontrole): deze passen de dagtellingen aan, en dat doet de feed-taak ook
@@ -5329,6 +5373,7 @@ void loop() {
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST;
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood
   switch (inhoud) {
     case S_INFO:
       if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
@@ -5404,5 +5449,6 @@ void loop() {
   }
   vorigePoging = wifiPoging;
   xSemaphoreGive(slot);
+  rtcLus = 6;
   regelHelderheid();
 }
