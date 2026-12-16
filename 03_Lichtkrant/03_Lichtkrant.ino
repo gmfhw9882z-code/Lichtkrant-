@@ -80,7 +80,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.26 (16 dec)"
+#define VERSIE "5.27 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3528,7 +3528,17 @@ void regelHelderheid() {
 
 // ===================================================================== telefoon-app (webserver)
 
-WebServer server(80);
+// Versie 5.27: de WebServer van de core bedient één verbinding tegelijk en wacht tot 5 s op een verbinding die niets
+// stuurt. Safari/iPhone opent zulke lege "voorverbindingen" bijna altijd; tijdens die 5 s kreeg de app geen antwoord
+// en meldde "de lichtkrant reageert niet". Een verbinding die na 1 s nog niets heeft gestuurd, laten we dus los.
+class LichtServer : public WebServer {
+ public:
+  LichtServer(int poort) : WebServer(poort) {}
+  void laatLegeLos() {
+    if (_currentStatus == HC_WAIT_READ && millis() - _statusChange > 1000 && !_currentClient.available()) _currentClient.stop();
+  }
+};
+LichtServer server(80);
 
 // JSON-tekst met aanhalingstekens en escapes
 void js(String &o, const char *s) {
@@ -5247,6 +5257,7 @@ void loop() {
   ArduinoOTA.handle();
   if (otaBezig) return;
   uint32_t m1 = millis(); meetDeel(0, m1 - m0);
+  server.laatLegeLos();
   server.handleClient();
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
