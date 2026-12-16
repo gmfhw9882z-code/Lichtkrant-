@@ -915,7 +915,15 @@ function zet(k,v){wachtend[k]=v;if(S)S.inst[k]=v;clearTimeout(opslaanTimer);opsl
 // net opgeslagen keuzes even onthouden: een status die al onderweg was, mag ze niet terugzetten (13 dec)
 let netOpgeslagen={},netOpgeslagenTimer;
 async function slaOp(){const d=wachtend;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
-  try{await api("/api/inst",d);toast("Opgeslagen")}catch(e){toast("Opslaan mislukt");Object.assign(wachtend,d)}}
+  try{await api("/api/inst",d);opslaanPogingen=0;toast("Opgeslagen")}
+  catch(e){
+    // Terugzetten en opnieuw proberen: een keuze mag niet verloren gaan omdat de lichtkrant even niet antwoordde (16 dec)
+    for(const k in d)if(!(k in wachtend))wachtend[k]=d[k];
+    if(e&&e.http){toast(e.message||"Opslaan mislukt");return}  // de lichtkrant weigert het: opnieuw proberen helpt niet
+    if(++opslaanPogingen<=4){toast("Opslaan lukt nog niet, ik probeer het opnieuw…");clearTimeout(opslaanTimer);opslaanTimer=setTimeout(slaOp,3000)}
+    else{opslaanPogingen=0;toast("Opslaan mislukt: de lichtkrant antwoordt niet")}
+  }}
+let opslaanPogingen=0;
 function bindSchuif(id,fmt){
   const i=$(id),v=$("v-"+id);
   const upd=()=>{v.textContent=fmt(+i.value)};
