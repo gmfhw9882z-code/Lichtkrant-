@@ -79,7 +79,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.23 (16 dec)"
+#define VERSIE "5.24 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3094,11 +3094,9 @@ void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
   }
 }
 
-// Elke minuut: 20 s klok, 20 s de laatste 5 meldingen, 20 s klok (5.19). 1 = nu het overzicht.
+// (5.19-5.23) Elke minuut 20 s de laatste 5 meldingen; sinds 5.24 uit.
 int rustFase() {
-  if (!inst.cyclus || logN == 0 || geenVerbinding()) return 0;
-  TijdNu t = tijdNu();
-  return (t.ok && t.sec >= 20 && t.sec < 40) ? 1 : 0;
+  return 0;  // 5.24: het overzicht van de laatste meldingen is eruit op verzoek van Yent (de klok blijft staan)
 }
 void tekenLaatste() {
   OvRij rij[5];
