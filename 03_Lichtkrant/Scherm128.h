@@ -35,6 +35,10 @@ class Scherm128 : public Adafruit_GFX {
     if (x < 0 || y < 0 || x >= 128 || y >= 64) return;
     if (x < kx0_ || x > kx1_ || y < ky0_ || y > ky1_) return;  // buiten het venster (voor schuiftekst)
     if (x < rx0_ || x > rx1_ || y < ry0_ || y > ry1_) return;  // tweede venster (voor rollende letters)
+    if (dy_) {  // hele beeld schuift omhoog het scherm in (versie 5.23)
+      y += dy_;
+      if (y < 0 || y >= 64) return;
+    }
     if (naarBuf_) {  // rollende letters: eerst in het geheugen, pas klaar op het scherm (geen flits)
       if (y < by0_ || y > by1_) return;
       buf_[y * 128 + x] = kleur;
@@ -76,12 +80,22 @@ class Scherm128 : public Adafruit_GFX {
     dma_->drawPixel(ketting * 64 + px, py, kleur);
   }
 
-  void fillScreen(uint16_t kleur) override { telFrame(); dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31)); }
+  void fillScreen(uint16_t kleur) override {
+    if (naarBuf_) {  // tijdens het opbouwen in het geheugen: ook de achtergrond eerst in het geheugen
+      for (int32_t i = (int32_t)by0_ * 128; i < (int32_t)(by1_ + 1) * 128; i++) buf_[i] = kleur;
+      geenKlem();
+      geenRolKlem();
+      return;
+    }
+    telFrame(); dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31)); }
   void clearScreen() { telFrame(); dma_->clearScreen(); }
   // Hoe vol het laatste getekende beeld was: 0 = zwart, 1 = alles wit. Alleen een schatting (overtekenen telt dubbel).
   float vulling() const { return laatste_ / 761856.0f; }
   uint16_t color565(uint8_t r, uint8_t g, uint8_t b) { return dma_->color565(r, g, b); }
   void setBrightness8(uint8_t h) { dma_->setBrightness8(h); }
+
+  // Het hele beeld dy rijen omlaag schuiven (0 = normaal). Voor het inrollen van een melding of bericht.
+  void versprong(int16_t dy) { dy_ = dy; }
 
   // Alleen tekenen binnen dit venster (voor tekst die schuift). geenKlem() = weer overal.
   void klem(int16_t x0, int16_t y0, int16_t x1, int16_t y1) { kx0_ = x0; ky0_ = y0; kx1_ = x1; ky1_ = y1; }
@@ -101,5 +115,6 @@ class Scherm128 : public Adafruit_GFX {
   int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
   uint16_t *buf_ = nullptr;
   bool naarBuf_ = false;
+  int16_t dy_ = 0;
   int16_t by0_ = 0, by1_ = 63;
 };
