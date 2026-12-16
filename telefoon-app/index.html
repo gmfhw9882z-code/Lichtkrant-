@@ -540,9 +540,10 @@ async function api(pad,data){
     try{
       const r=await fetch(pad,oo);
       if(!r.ok){let m="HTTP "+r.status;try{const j=await r.json();if(j.fout)m=j.fout}catch(e){}const f=new Error(m);f.http=1;throw f}
-      return await r.json();
+      try{return await r.json()}catch(e2){throw new Error("antwoord onleesbaar (afgekapt?)")}
     }catch(e){
-      if(e&&e.name==="AbortError")throw new Error("De lichtkrant antwoordt niet");
+      if(e&&e.name==="AbortError")throw new Error("geen antwoord binnen "+Math.round(ms/1000)+" s");
+      if(e&&e.name==="TypeError")throw new Error("verbinding verbroken ("+(e.message||"netwerk")+")");
       throw e;
     }finally{if(tm)clearTimeout(tm)}
   };
@@ -1504,7 +1505,7 @@ async function ververs(){
   verversBezig=true;
   try{await verversNu()}finally{verversBezig=false}
 }
-let uitCache=false;  // het scherm is opgebouwd uit de laatst bekende stand omdat de lichtkrant niet antwoordde
+let uitCache=false,laatsteFout="";  // het scherm is opgebouwd uit de laatst bekende stand omdat de lichtkrant niet antwoordde
 function leesStand(){try{return JSON.parse(localStorage.getItem("lk_stand")||"null")}catch(e){return null}}
 function bewaarStand(s,a){try{const o=leesStand()||{};o.s=s;if(a){o.eigen=a.eigen;o.fav=a.fav;o.plan=a.plan}localStorage.setItem("lk_stand",JSON.stringify(o))}catch(e){}}
 async function verversNu(){
@@ -1517,6 +1518,7 @@ async function verversNu(){
       bewaarStand(s,a);
     }else{s=await api("/api/status");bewaarStand(s)}
   }catch(e){
+    laatsteFout=(e&&e.message)||String(e);
     if(eersteKeer&&!OP_LICHTKRANT){DEMO=true;$("demo").hidden=false;s=await api("/api/status")}
     else{
       mislukt++;
@@ -1570,7 +1572,7 @@ async function verversNu(){
 }
 function toonChips(s){
   const c=$("chips");
-  if(!s){c.innerHTML='<span class="chip fout">Geen verbinding met de lichtkrant</span>';return}
+  if(!s){c.innerHTML='<span class="chip fout">Geen verbinding met de lichtkrant</span>'+(laatsteFout?'<span class="chip">'+esc(laatsteFout)+'</span>':'');return}
   const l=[];
   if(s.modus==="ap")l.push(["warn","Wifi instellen"]);
   else l.push([s.feed?"ok":"fout",s.feed?'<i class="punt"></i>Meldingen binnen':'<i class="punt"></i>Geen verbinding met feed']);
