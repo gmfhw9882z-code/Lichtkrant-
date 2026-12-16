@@ -356,6 +356,9 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
     <p>Brandweer met beroepspersoneel is meestal ongeveer 1 minuut, vrijwilligers ongeveer 5.</p>
     <label class="veld" for="m-spoed">Sneller dan gewoon verkeer in procenten</label>
     <input type="number" id="m-spoed" min="0" max="50" step="5" inputmode="numeric">
+    <h3 style="margin:14px 0 4px;font-size:15px">Ijking</h3>
+    <div id="m-ijk"></div>
+    <button class="knop" id="m-ijkwis">Wis ijklog</button>
   </div>
   <div class="blok">
     <h2>Capcodes en eenheden</h2>
@@ -1562,6 +1565,26 @@ async function regioVan(p) {
   } catch (e) { /* landelijk */ }
   return (regioCache[k] = code);
 }
+// Ijklog (16 dec): elke berekende tijd naast het echte regio-gemiddelde, bewaard op dit apparaat (laatste 300). Bij Meer staat het gemiddelde verschil
+// en wat de uitruktijd zou moeten zijn om daar op uit te komen. Het regio-gemiddelde is een gemiddelde over alle adressen, geen meting per melding.
+function ijkLog(soort, regio, model, echt) {
+  const l = LS.get("ijk", []), t = Date.now(), laatste = l[l.length - 1];
+  if (laatste && laatste.s === soort && laatste.r === regio && laatste.m === Math.round(model * 10) / 10 && t - laatste.t < 60000) return;
+  l.push({ t, s: soort, r: regio, m: Math.round(model * 10) / 10, e: Math.round(echt * 10) / 10 });
+  LS.set("ijk", l.slice(-300));
+}
+function ijkTekst() {
+  const l = LS.get("ijk", []);
+  if (!l.length) return `<p>Nog geen metingen. Elke keer dat je bij een melding de snelste eenheid berekent (kaart), komt de berekende tijd naast het regio-gemiddelde in dit log.</p>`;
+  return ["ambu", "brw"].map((k) => {
+    const x = l.filter((r) => r.s === k);
+    if (!x.length) return "";
+    const gem = (f) => x.reduce((a, r) => a + f(r), 0) / x.length, dif = gem((r) => r.m - r.e), naam = k === "ambu" ? "Ambulance" : "Brandweer", u = uitrukMin(k);
+    const wens = Math.max(0, Math.min(15, Math.round((u - dif) * 2) / 2));
+    return `<p><b>${naam}</b>: ${x.length} berekeningen. Gemiddeld ${minKomma(gem((r) => r.m))} min berekend tegen ${minKomma(gem((r) => r.e))} min regio-gemiddelde (verschil ${dif > 0 ? "+" : ""}${minKomma(dif)} min). ${Math.abs(dif) < 0.75 || x.length < 10 ? (x.length < 10 ? "Nog te weinig metingen om iets bij te stellen." : "Dat zit dicht genoeg bij elkaar; niets bijstellen.") : `Zou je de uitruktijd op ${minKomma(wens)} min zetten, dan komt het gemiddelde op het regio-gemiddelde uit.`}</p>`;
+  }).join("") + `<p class="nepo" style="text-align:left">Let op: het regio-gemiddelde geldt voor alle adressen in de regio (ook het platteland, ver van een post), jouw berekeningen zijn alleen dichtbij posten. Een verschil van een minuut of twee is dus normaal en bewijst niet dat de aanname fout is. Echte tijden per melding zijn niet openbaar, dus echt valideren kan hier niet.</p>`;
+}
+const ijkToon = () => { const el = $("#m-ijk"); if (el) el.innerHTML = ijkTekst(); };
 // Echte cijfers ernaast (open data, stopgezet): ambulance per RAV-regio 2016 (RIVM/AZN), brandweer per veiligheidsregio 2019 (CBS/NIPV).
 // Het zijn gemiddelden over alle inzetten van een regio; een schatting voor één adres kan er dus gewoon boven of onder zitten.
 async function echtVergelijk(soort, p, b) {
@@ -1581,6 +1604,7 @@ async function echtVergelijk(soort, p, b) {
     rij = `<tr><td>Uitruktijd (in de auto komen)</td><td>${kom(b.uitrukMin)}</td><td>${kom(f[0])}</td></tr><tr><td>Rijden met spoed</td><td>${kom(b.spoedMin)}</td><td>${kom(f[1])}</td></tr><tr><th>Samen (kazerne tot adres)</th><th>${kom(ons)}</th><th>${kom(echt)}</th></tr>`;
     bron = `Brandweer, branden, veiligheidsregio ${esc(c.n)}, gemiddelde van 2019 (CBS). Met vrijwilligers die eerst naar de kazerne moeten is de uitruktijd langer dan bij een beroepsploeg. De hele responstijd (melding tot aankomst) was gemiddeld ${kom(f[2])} min.`;
   }
+  ijkLog(soort, code, ons, echt);
   const dif = ons - echt, woord = Math.abs(dif) < 0.5 ? "ongeveer gelijk aan" : dif > 0 ? `${kom(Math.abs(dif))} min langzamer dan` : `${kom(Math.abs(dif))} min sneller dan`;
   return `<div class="blok" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:15px">Vergelijking met echte cijfers</h3>
     <table class="tab"><tr><th></th><th>Schatting hier</th><th>Echt, regio-gemiddelde</th></tr>${rij}</table>
@@ -2423,10 +2447,11 @@ function koppel() {
   $("#m-ververs").onclick = async () => { $("#m-ververs").disabled = true; await ververs(); $("#m-ververs").disabled = false; meerBouw(); };
   $("#m-kaartambu").onchange = (e) => { inst.kaartAmbu = e.target.checked; bewaar(); };
   $("#m-koppel").onchange = (e) => { inst.koppel = e.target.checked; bewaar(); teken(); };
-  const uitruk = (k) => (e) => { const v = Math.max(0, Math.min(15, parseFloat(String(e.target.value).replace(",", ".")))); inst.uitruk = { ...inst.uitruk, [k]: Number.isFinite(v) ? v : UITRUK_STD[k] }; bewaar(); e.target.value = inst.uitruk[k]; };
+  const uitruk = (k) => (e) => { const v = Math.max(0, Math.min(15, parseFloat(String(e.target.value).replace(",", ".")))); inst.uitruk = { ...inst.uitruk, [k]: Number.isFinite(v) ? v : UITRUK_STD[k] }; bewaar(); e.target.value = inst.uitruk[k]; ijkToon(); };
   $("#m-u-ambu").onchange = uitruk("ambu"); $("#m-u-brw").onchange = uitruk("brw");
   $("#m-spoed").onchange = (e) => { const v = Math.max(0, Math.min(50, parseFloat(e.target.value))); inst.spoed = Number.isFinite(v) ? 1 - v / 100 : 0.75; bewaar(); e.target.value = Math.round((1 - inst.spoed) * 100); };
   $("#m-eenh").onclick = eenhedenSheet;
+  ijkToon(); $("#m-ijkwis").onclick = () => { LS.set("ijk", []); ijkToon(); };
   $("#kaartzoekform").onsubmit = (e) => { e.preventDefault(); kaartZoekPlaats($("#kaartzoek").value); };
   $("#kaartlagen").onclick = (e) => { const b = e.target.closest("[data-kl]"); if (!b) return; if (b.dataset.kl === "posten") { kaartPostenAan = !kaartPostenAan; b.setAttribute("aria-pressed", kaartPostenAan); kaartPostenLaden(); } else if (b.dataset.kl === "heli") { kaartHeliAan = !kaartHeliAan; LS.set("heli", kaartHeliAan); b.setAttribute("aria-pressed", kaartHeliAan); heliLaden(); } else if (b.dataset.kl === "filter") kaartFilterSheet(); else if (b.dataset.kl === "lucht") { kaartLucht = !kaartLucht; LS.set("lucht", kaartLucht); b.setAttribute("aria-pressed", kaartLucht); grootKaart.setBasis(kaartLucht ? "lucht" : "kaart"); } else if (b.dataset.kl === "radar") { radarZet(!kaartRadar).then(() => b.setAttribute("aria-pressed", kaartRadar)); } else kaartMijn(); };
   $("#m-geo").onchange = (e) => { inst.geo = e.target.checked; bewaar(); };
