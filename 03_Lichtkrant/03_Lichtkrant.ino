@@ -81,7 +81,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.29 (16 dec)"
+#define VERSIE "5.30 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -2705,6 +2705,16 @@ void tekenMelding(uint32_t nu, bool alles) {
       return;
     }
   }
+  // Aanrijtijd (5.30): vaste plek rechts op de eenhedenrij, zodat de eenheden niet meer hoeven te schuiven.
+  // De afstand (KM + richting) staat vast in de bovenbalk tussen de tijd en de wachtrij, als er plek is (niet bij striping).
+  char etaTxt[12] = "", afstTxt[12] = "";
+  {
+    int schat, echt;
+    if (aanrijSchatting(m.plaats, m.dienst, schat, echt)) snprintf(etaTxt, sizeof(etaTxt), "~%d MIN", schat);
+    if (metAfstand) snprintf(afstTxt, sizeof(afstTxt), "%d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]);
+  }
+  int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
+  int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
   if (alles) {
     scherm->fillScreen(ZWART);
     char kop[24];
@@ -2713,12 +2723,20 @@ void tekenMelding(uint32_t nu, bool alles) {
     // prio rechtsboven in de dienstkleur; bij VWS staat "VWS" ervoor (10 dec): "VWS A2"
     char pr[12];
     snprintf(pr, sizeof(pr), "%s%s%s", m.vws ? "VWS" : "", m.vws && m.prio[0] ? " " : "", m.prio);
-    int16_t xPrio = 126 - tekstBreedte(pr, 1);
-    if (pr[0]) tekst(pr, xPrio, 2, 1, k);
+    int16_t xPrio = 124 - tekstBreedte(pr, 1);
+    if (pr[0]) {  // 5.30: prio als gevuld plaatje in de dienstkleur met zwarte letters, valt meteen op
+      scherm->fillRect(xPrio - 2, 1, tekstBreedte(pr, 1) + 4, 9, k);
+      tekst(pr, xPrio, 2, 1, ZWART);
+    }
     int16_t xRechts = xPrio;
-    if (rechts[0]) { xRechts = xPrio - 4 - tekstBreedte(rechts, 1); tekst(rechts, xRechts, 2, 1, GRIJS); }
+    if (rechts[0]) { xRechts = xPrio - 6 - tekstBreedte(rechts, 1); tekst(rechts, xRechts, 2, 1, GRIJS); }
     scherm->drawFastHLine(2, 11, 124, k);
     scherm->drawFastHLine(2, 41, 124, k);
+    if (afstTxt[0] && !inst.striping) {
+      int16_t xa = xRechts - 5 - tekstBreedte(afstTxt, 1);
+      if (xa >= 2 + tekstBreedte(kop, 1) + 6) tekst(afstTxt, xa, 2, 1, GRIJS);
+    }
+    if (etaTxt[0]) tekst(etaTxt, 126 - etaW, 14, 1, k);
     // Striping (10 dec): alleen in de bovenbalk, altijd op dezelfde plek en even breed,
     // tussen "AMBU 14:35" (eindigt op x 60) en de prio (begint op x 115). Bij VWS is de prio breder:
     // dan begint de striping op dezelfde plek maar stopt hij 3 punten voor "VWS".
@@ -2731,16 +2749,14 @@ void tekenMelding(uint32_t nu, bool alles) {
   }
   static char ehTekst[150];
   if (m.eenheden[0]) {
-    char extra[48] = "";
-    if (eh >= 2) { char tl[24]; maakTeller(m, tl, sizeof(tl)); snprintf(extra, sizeof(extra), "  %s", tl[0] ? tl : "EH"); }
-    if (metAfstand) { char a[16]; snprintf(a, sizeof(a), "  %d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]); strlcat(extra, a, sizeof(extra)); }
-    {  // geschatte aanrijtijd en het echte regio-gemiddelde erbij (5.26)
-      int schat, echt;
-      if (aanrijSchatting(m.plaats, m.dienst, schat, echt)) { char a[28]; snprintf(a, sizeof(a), "  ~%d MIN (GEM %d)", schat, echt); strlcat(extra, a, sizeof(extra)); }
+    kopie(ehTekst, m.eenheden, sizeof(ehTekst));
+    if (eh >= 2 && tekstBreedte(ehTekst, 1) > ehBreed) {  // te lang: liever het overzicht "3 TS, 2 HV" dan schuiven
+      char tl[24];
+      maakTeller(m, tl, sizeof(tl));
+      if (tl[0] && tekstBreedte(tl, 1) <= ehBreed) kopie(ehTekst, tl, sizeof(ehTekst));
     }
-    snprintf(ehTekst, sizeof(ehTekst), "%s%s", m.eenheden, extra);
   } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
-  schuif(ehTekst, 2, 124, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
+  schuif(ehTekst, 2, ehBreed, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
   schuif(m.plaats, 2, 124, 24, 2, WIT, nu, !alles);  // plaats altijd grootte 2
   int16_t eind2;
   // UPDATE (zelfde incident, hogere prio of opgeschaald) staat vooraan in de omschrijving
