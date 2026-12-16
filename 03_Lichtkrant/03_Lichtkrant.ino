@@ -3590,6 +3590,13 @@ void jsGetal(String &o, const char *naam, long waarde, bool komma) {
 }
 
 void stuurJson(const String &s) {
+  // Is het geheugen te krap om het antwoord op te bouwen, dan blijft de tekst leeg of afgekapt: dat meteen duidelijk
+  // melden (5.30) in plaats van een kapot antwoord waar de app "geen verbinding" van maakt.
+  if (s.length() < 2 || (s[s.length() - 1] != '}' && s[s.length() - 1] != ']')) {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(503, "application/json", "{\"fout\":\"geheugen krap\"}");
+    return;
+  }
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", s);
 }
