@@ -75,11 +75,12 @@
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
+#include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.25 (16 dec)"
+#define VERSIE "5.26 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1758,7 +1759,7 @@ const PlaatsPos PLAATSEN[] = {
     {"NIJMEGEN", 51.843f, 5.853f}, {"UTRECHT", 52.091f, 5.121f}, {"GELDROP", 51.419f, 5.559f}, {"VELDHOVEN", 51.418f, 5.405f}};
 const char *RICHTING8[8] = {"N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"};
 // km en kompashoek (graden, 0 = noord) van huis naar de plaats; false als de plaats niet in de lijst staat
-bool plaatsAfstand(const char *plaats, float &km, float &graden) {
+int plaatsIndex(const char *plaats) {  // -1 = onbekend (geen struct als resultaat: de prototypegenerator van Arduino struikelt daarover)
   char p[40];
   size_t j = 0;
   for (size_t i = 0; plaats[i] && j + 1 < sizeof(p); i++) {
@@ -1768,15 +1769,42 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
   }
   p[j] = 0;
   for (unsigned i = 0; i < sizeof(PLAATSEN) / sizeof(PLAATSEN[0]); i++) {
-    if (!strstr(p, PLAATSEN[i].naam)) continue;
+    if (strstr(p, PLAATSEN[i].naam)) return (int)i;
+  }
+  return -1;
+}
+bool plaatsAfstand(const char *plaats, float &km, float &graden) {
+  int pi = plaatsIndex(plaats);
+  if (pi >= 0) {
     float la0 = atof(WEER_LAT), lo0 = atof(WEER_LON);
-    float dy = (PLAATSEN[i].lat - la0) * 111.2f, dx = (PLAATSEN[i].lon - lo0) * 111.2f * cosf(la0 * 0.0174533f);
+    float dy = (PLAATSEN[pi].lat - la0) * 111.2f, dx = (PLAATSEN[pi].lon - lo0) * 111.2f * cosf(la0 * 0.0174533f);
     km = sqrtf(dx * dx + dy * dy);
     graden = atan2f(dx, dy) * 57.2958f;
     if (graden < 0) graden += 360;
     return true;
   }
   return false;
+}
+// Geschatte aanrijtijd (5.26) van de dichtstbijzijnde post naar het midden van de plaats: uitruktijd + vliegafstand x 1,35 bij 70 km/u
+// (met spoed). Dezelfde aanpak als Seinpost, maar zonder routedienst, dus grover. echt = gemiddelde van de regio Brabant-Noord (uitruk + rijden):
+// ambulance A1 8,3 min (RIVM/AZN, 2016), brandweer 9,4 min (CBS, 2019). Alleen ambulance en brandweer; false als de plaats onbekend is.
+bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt) {
+  if (dienst != D_AMBU && dienst != D_BRW) return false;
+  int pi = plaatsIndex(plaats);
+  if (pi < 0) return false;
+  const PostPos *lijst = dienst == D_AMBU ? POSTEN_AMBU : POSTEN_BRW;
+  unsigned n = dienst == D_AMBU ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
+  float best = 1e9f, cs = cosf(PLAATSEN[pi].lat * 0.0174533f);
+  for (unsigned i = 0; i < n; i++) {
+    float dy = (lijst[i].lat - PLAATSEN[pi].lat) * 111.2f, dx = (lijst[i].lon - PLAATSEN[pi].lon) * 111.2f * cs;
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d < best) best = d;
+  }
+  if (best > 100) return false;
+  float rij = best * 1.35f * 60.0f / 70.0f;
+  schat = (int)lroundf((dienst == D_AMBU ? 1.0f : 5.0f) + (rij < 1 ? 1 : rij));
+  echt = dienst == D_AMBU ? 8 : 9;
+  return true;
 }
 // Teller per soort eenheid (5.20): "3 TS, 2 HV". Het woord voor een nummer ("TS 21-2432") is de soort; zonder woord de dienst.
 void maakTeller(const Melding &m, char *uit, size_t n) {
@@ -2695,6 +2723,10 @@ void tekenMelding(uint32_t nu, bool alles) {
     char extra[48] = "";
     if (eh >= 2) { char tl[24]; maakTeller(m, tl, sizeof(tl)); snprintf(extra, sizeof(extra), "  %s", tl[0] ? tl : "EH"); }
     if (metAfstand) { char a[16]; snprintf(a, sizeof(a), "  %d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]); strlcat(extra, a, sizeof(extra)); }
+    {  // geschatte aanrijtijd en het echte regio-gemiddelde erbij (5.26)
+      int schat, echt;
+      if (aanrijSchatting(m.plaats, m.dienst, schat, echt)) { char a[28]; snprintf(a, sizeof(a), "  ~%d MIN (GEM %d)", schat, echt); strlcat(extra, a, sizeof(extra)); }
+    }
     snprintf(ehTekst, sizeof(ehTekst), "%s%s", m.eenheden, extra);
   } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
   schuif(ehTekst, 2, 124, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
