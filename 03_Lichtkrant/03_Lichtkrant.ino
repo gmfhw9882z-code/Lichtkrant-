@@ -79,7 +79,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.22 (15 dec)"
+#define VERSIE "5.23 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -334,6 +334,12 @@ volatile bool otaBezig = false;
 char herstartLaatste[100] = "";  // reden van de herstart hiervoor (door de firmware zelf gezet)
 char herstartLog[160] = "";      // laatste herstarten, nieuwste voorop
 char updInfo[72] = "nog niet gekeken";
+// Uitslag van de laatste update (5.23): 0 = geen update gezien, 1 = nieuwe versie in proeftijd, 2 = goedgekeurd,
+// 3 = teruggedraaid naar de vorige versie. Bewaard in NVS, zodat de app en de lichtkrant het ook na een herstart tonen.
+uint8_t updSoort = 0;
+char updUitslag[64] = "";
+int updVan = 0;                // bouw waar we vandaan kwamen
+unsigned long updUitslagMs = 0;  // millis() op het moment dat de uitslag bekend werd
 volatile bool updVraag = false;   // knop in de app
 volatile bool updBezig = false;
 int updDag = -1;                  // dag van het jaar waarop 's nachts al gekeken is
@@ -365,6 +371,7 @@ struct Vonk { float x, y, vx, vy; uint8_t kleur; int16_t leven; };
 struct Vak { int16_t x, y, w, h; };
 struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; uint8_t deco; };  // klokthema (versie 5.2), deco = versiering (5.6)
 struct RolItem { char huidig[32]; char oud[32]; uint32_t start; };  // rollende letters (versie 5.4)
+struct WeerSnap { int code, temp, kans; };  // wat de weerregel toont (kans 0 = niet getoond), voor het rollen (5.23)
 Info info = I_GEEN;
 uint32_t infoTot = 0;
 
@@ -2164,16 +2171,23 @@ void gradenTeken(int16_t x, int16_t y, uint16_t k) {
   scherm->drawPixel(x + 1, y, k); scherm->drawPixel(x, y + 1, k); scherm->drawPixel(x + 2, y + 1, k); scherm->drawPixel(x + 1, y + 2, k);
 }
 // Weerregel in het midden op hoogte y: plaatje, temperatuur, en regenkans als die 20% of meer is
-void tekenWeerRegel(int16_t y, bool rood) {
+WeerSnap weerNu() { return {weer.code, (int)lroundf(weer.temp), weer.kans >= 20 ? weer.kans : 0}; }
+int16_t weerRegelBreedte(const WeerSnap &w) {
+  char tmp[8], regen[16] = "";
+  snprintf(tmp, sizeof(tmp), "%d", w.temp);
+  if (w.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", w.kans);
+  return 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
+}
+void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpnemen) {
   TijdNu t = tijdNu();
   char tmp[8], regen[16] = "";
-  int temp = (int)lroundf(weer.temp);
+  int temp = ws.temp;
   snprintf(tmp, sizeof(tmp), "%d", temp);
-  if (weer.kans >= 20) snprintf(regen, sizeof(regen), "REGEN %d%%", weer.kans);
+  if (ws.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", ws.kans);
   int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
   int16_t x = (128 - w) / 2;
-  int soort = weerSoort(weer.code, t.ok ? t.uur : 12);
-  neemVakOp(x, y, 9, 7);
+  int soort = weerSoort(ws.code, t.ok ? t.uur : 12);
+  if (vakOpnemen) neemVakOp(x, y, 9, 7);
   for (int r = 0; r < 7; r++)
     for (int c = 0; c < 9; c++) {
       char ch = WEER_ICO[soort][r][c];
@@ -2192,6 +2206,7 @@ void tekenWeerRegel(int16_t y, bool rood) {
   x += tekstBreedte("C", 1);
   if (regen[0]) tekst(regen, x + 6, y, 1, rood ? DATUM : rgb(90, 160, 255));
 }
+void tekenWeerRegel(int16_t y, bool rood) { tekenWeerRegelSnap(weerNu(), y, rood, true); }
 
 // ---------- opstarten: zelftest van alle leds en kleuren, daarna de ambulance die het scherm op rijdt
 void zelftest() {
@@ -2763,6 +2778,10 @@ int rustRegels(char regels[][24], bool *regenboog) {
     snprintf(regels[n], 24, "%s %dC", w, (int)lroundf(weer.temp));
     regenboog[n++] = false;
   }
+  if (updSoort && updUitslag[0] && (updSoort == 1 || millis() - updUitslagMs < (updSoort == 3 ? 86400000UL : 3600000UL))) {  // uitslag van de update (5.23)
+    snprintf(regels[n], 24, updSoort == 3 ? "TERUG NAAR B%d" : updSoort == 2 ? "UPDATE B%d OK" : "B%d PROEFTIJD", (int)BOUW);
+    regenboog[n++] = updSoort == 2;
+  }
   snprintf(regels[n], 24, tellerVandaag == 1 ? "%d MELDING VANDAAG" : "%d MELDINGEN VANDAAG", tellerVandaag);
   regenboog[n++] = false;
   if (recordVandaag()) { kopie(regels[n], "RECORDDAG DEZE MAAND", 24); regenboog[n++] = true; }  // 5.19
@@ -2898,6 +2917,35 @@ void rolRegel(RolItem &r, const char *nieuw, int16_t y, uint16_t kleur, bool reg
   scherm->rolKlem(0, y, 127, y + 6);
   teken(r.oud, y - off);
   teken(nieuw, y + 8 - off);
+  scherm->geenRolKlem();
+  rustVakOpnemen = op;
+  rolActief = true;
+  rolBand(y, y + 7);
+}
+
+// Weerregel (5.23): verandert de temperatuur, het weertype of de regenkans, dan rolt de hele regel omhoog en komt de nieuwe van onderen.
+WeerSnap weerHuidig = {-1, 0, 0}, weerOud = {-1, 0, 0};
+uint32_t weerRolStart = 0;
+void rolWeerRegel(int16_t y, bool rood) {
+  WeerSnap nieuw = weerNu();
+  uint32_t nu = millis();
+  if (rolReset || weerHuidig.code < 0) { weerHuidig = nieuw; weerRolStart = 0; }
+  else if (memcmp(&weerHuidig, &nieuw, sizeof(WeerSnap))) {
+    weerOud = weerHuidig;
+    weerHuidig = nieuw;
+    weerRolStart = nu ? nu : 1;
+  }
+  if (!weerRolStart || nu - weerRolStart >= ROL_MS) { weerRolStart = 0; tekenWeerRegelSnap(weerHuidig, y, rood, true); return; }
+  float p = (nu - weerRolStart) / (float)ROL_MS;
+  p = p * p * (3 - 2 * p);
+  int16_t off = (int16_t)(p * 8 + 0.5f);
+  if (off < 1) off = 1;
+  neemVakOp((128 - weerRegelBreedte(weerHuidig)) / 2, y, weerRegelBreedte(weerHuidig), 7);
+  bool op = rustVakOpnemen;
+  rustVakOpnemen = false;
+  scherm->rolKlem(0, y, 127, y + 6);
+  tekenWeerRegelSnap(weerOud, y - off, rood, false);
+  tekenWeerRegelSnap(weerHuidig, y + 8 - off, rood, false);
   scherm->geenRolKlem();
   rustVakOpnemen = op;
   rolActief = true;
@@ -3063,6 +3111,38 @@ void tekenLaatste() {
   tekenOverzicht(scherm, rij, n, nachtRoodNu());
 }
 
+// ---------- Inrollen van een melding of eigen bericht (versie 5.23)
+// Het beeld wordt in het geheugen opgebouwd en ROL_MS lang steeds hoger op het scherm gezet, zodat het van onderen
+// inschuift (zoals de rollende letters van de klok). Lukt het geheugen niet (16 kB nodig), dan verschijnt het beeld
+// gewoon meteen, zoals altijd. Geeft true terwijl het inrollen bezig is (de aanroeper tekent dan zelf niets meer).
+void tekenMelding(uint32_t nu, bool alles);
+void tekenBericht(uint32_t nu, bool alles);
+bool inrolStap(uint32_t start, uint32_t nu, bool melding) {
+  static bool bezig = false;
+  if (!bezig && ESP.getMaxAllocHeap() < 40000) return false;  // geheugen is krap (buffer is 16 kB): meteen tonen
+  if (!start) { bezig = false; return false; }
+  uint32_t duur = nu - start;
+  if (duur > ROL_MS) {
+    if (!bezig) return false;
+    bezig = false;  // laatste beeld, op de eindplek, nog één keer door het geheugen: daarna tekent loop() zoals altijd verder
+    bool buf = scherm->startBuf(0, 63);
+    scherm->versprong(0);
+    if (melding) tekenMelding(nu, true); else tekenBericht(nu, true);
+    if (buf) scherm->eindBuf();
+    scherm->geefBuf();
+    return true;
+  }
+  if (!scherm->startBuf(0, 63)) return false;
+  bezig = true;
+  float p = duur / (float)ROL_MS;
+  p = p * p * (3 - 2 * p);
+  scherm->versprong((int16_t)((1.0f - p) * 64 + 0.5f));
+  if (melding) tekenMelding(nu, true); else tekenBericht(nu, true);
+  scherm->versprong(0);
+  scherm->eindBuf();
+  return true;
+}
+
 void tekenRust() {
   if (rustFase() == 1) { rolActief = false; rolBY0 = 64; rolBY1 = -1; tekenLaatste(); scherm->geefBuf(); return; }
   bool strook = rolBandAan && rolBY1 >= rolBY0;
@@ -3117,7 +3197,7 @@ void tekenRust() {
     snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
     rolRegel(rolDatum, buf, yDatum, kDatum, false);
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
-  if (metWeer) tekenWeerRegel(g ? 42 : 39, rood);
+  if (metWeer) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbinding() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
     scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
@@ -3535,6 +3615,9 @@ String bouwStatus() {
   jsGetal(o, "otaStd", !strcmp(inst.otaPw, "kies-een-wachtwoord") ? 1 : 0, true);
   jsGetal(o, "bouw", BOUW, true);
   jsVeld(o, "upd", updInfo, true);
+  jsGetal(o, "uitS", updSoort, true);  // 0 niets, 1 proeftijd, 2 goedgekeurd, 3 teruggedraaid (5.23)
+  jsVeld(o, "uitT", updUitslag, true);
+  jsGetal(o, "proefRest", (updSoort == 1 && millis() < 180000UL) ? (long)((180000UL - millis()) / 1000) : 0, true);
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
@@ -4504,12 +4587,24 @@ void updLeesStatus() {
   updDag = up.getInt("dag", -1);
   updPog = up.getInt("pog", 0);
   updSlecht = up.getInt("slecht", 0);
+  updVan = up.getInt("van", 0);
   if (updPog > 0 && BOUW < updPog) {  // we draaien nog de oude versie: de nieuwe is teruggedraaid (of nooit gestart)
     updSlecht = updPog;
     updPog = 0;
     up.putInt("slecht", updSlecht);
     up.putInt("pog", 0);
+    updSoort = 3;
+    snprintf(updUitslag, sizeof(updUitslag), "b%d teruggedraaid naar b%d", updSlecht, (int)BOUW);
+    up.putUChar("uits", updSoort);
+    up.putString("uit", updUitslag);
+  } else if (updPog > 0 && BOUW >= updPog) {  // net bijgewerkt en nog in proeftijd
+    updSoort = 1;
+    snprintf(updUitslag, sizeof(updUitslag), "b%d in proeftijd (van b%d)", (int)BOUW, updVan);
+  } else {  // uitslag van eerder, zoals bewaard
+    updSoort = up.getUChar("uits", 0);
+    kopie(updUitslag, up.getString("uit", "").c_str(), sizeof(updUitslag));
   }
+  updUitslagMs = millis();
   up.end();
 }
 void updBewaar(const char *sleutel, int w) {
@@ -4574,6 +4669,7 @@ void autoBijwerken() {
   veilig.setInsecure();
   veilig.setTimeout(20);
   updBewaar("pog", nr);  // voor de herstart bewaren welke bouw we proberen
+  updBewaar("van", BOUW);
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
@@ -4622,7 +4718,18 @@ void proefperiode() {
   if (klaar) return;
   if (millis() < 3UL * 60 * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
   klaar = true;
-  if (updPog > 0 && BOUW >= updPog) { updPog = 0; updBewaar("pog", 0); }  // proeftijd gehaald
+  if (updPog > 0 && BOUW >= updPog) {  // proeftijd gehaald
+    updPog = 0;
+    updBewaar("pog", 0);
+    updSoort = 2;
+    snprintf(updUitslag, sizeof(updUitslag), "b%d goedgekeurd (van b%d)", (int)BOUW, updVan);
+    updUitslagMs = millis();
+    Preferences up;
+    up.begin("upd", false);
+    up.putUChar("uits", updSoort);
+    up.putString("uit", updUitslag);
+    up.end();
+  }
   const esp_partition_t *p = esp_ota_get_running_partition();
   esp_ota_img_states_t st;
   if (p && esp_ota_get_state_partition(p, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
@@ -5154,13 +5261,19 @@ void loop() {
     case S_NOOD:
       tekenNood(nu, alles);
       break;
-    case S_MELDING:
+    case S_MELDING: {
+      // Inrollen (5.23): een nieuwe melding of update schuift in 450 ms van onderen het scherm in, in plaats van hard te wisselen.
+      // Geen inrollen bij de helikoptervlucht en het opschalingsscherm (die hebben hun eigen beeld).
+      bool eigenBeeld = (inst.heli && huidig.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) || (huidig.update && huidig.grip > 0);
+      if (!eigenBeeld && inrolStap(huidigStart, nu, true)) break;
       tekenMelding(nu, alles);
       break;
+    }
     case S_INSTELMODUS:
       if (alles || wifiPoging != vorigePoging) tekenInstelmodus();
       break;
     case S_BERICHT:
+      if (inrolStap(bericht.start, nu, false)) break;
       tekenBericht(nu, alles);
       break;
     case S_FEEST:

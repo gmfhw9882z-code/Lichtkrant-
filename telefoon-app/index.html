@@ -900,7 +900,9 @@ function toonStatus(s){
   if(s.uren){const u=s.uren,w=s.wdagen,tot=u.reduce((a,b)=>a+b,0);if(tot>0){const mu=u.indexOf(Math.max(...u)),mw=w.indexOf(Math.max(...w)),nm=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];r.push(["Drukste uur",mu+":00\u2013"+(mu+1)+":00 ("+u[mu]+" van "+tot+" meldingen)"]);r.push(["Drukste dag",nm[mw]+" ("+w[mw]+" meldingen)"])}}
   if(s.record)r.push(["Vandaag","drukste dag van deze maand"]);
   if(s.stroom<100)r.push(["Stroom","helderheid tijdelijk lager ("+s.stroom+"%): veel wit op het scherm"]);
+  if(s.uitS)r.push(["Laatste update",(s.uitS===3?"\u26a0 ":s.uitS===2?"\u2713 ":"")+esc(s.uitT||"")+(s.uitS===1?(s.proefRest?", nog "+Math.ceil(s.proefRest/60)+" min":"")+". Start hij in de proeftijd opnieuw, dan gaat hij vanzelf terug.":"")]);
   if(s.start)r.push(["Laatste start",s.start]);
+  if(s.terug!==undefined)r.push(["Terug naar vorige versie",s.terug?"kan":"kan niet"]);
   if(s.herstarts&&s.herstarts.indexOf("|")>=0)r.push(["Eerdere starts",s.herstarts.split(" | ").slice(1,5).join("<br>")]);
   r.push(["Versie",esc(s.v)+(s.bouw?" (bouw "+s.bouw+")":"")+' <span class="mut">\u00b7 '+(s.inst&&s.inst.au?"werkt zichzelf elke nacht bij":"bijwerken: Instellingen, Software bijwerken")+'</span>']);
   $("status").innerHTML=r.map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join("");

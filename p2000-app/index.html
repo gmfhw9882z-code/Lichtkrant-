@@ -1062,7 +1062,7 @@ function paStatus() {
   const dur = (sec) => sec < 90 ? Math.round(sec) + " s" : sec < 5400 ? Math.round(sec / 60) + " min" : sec < 172800 ? Math.round(sec / 3600) + " uur" : Math.round(sec / 86400) + " dagen";
   let st = "";
   if (s) {
-    st = `<div class="statrij">${rij("Wifi", s.modus === "ap" ? "instelmodus" : esc(s.ssid || "") + ", " + s.rssi + " dBm")}${rij("Feed", s.feed ? "werkt" : "geen verbinding")}${rij("Vandaag", s.teller + (s.teller === 1 ? " melding" : " meldingen") + (s.wacht ? ", " + s.wacht + " wachten" : ""))}${rij("Helderheid", s.helder + " van 255")}${rij("Zoemer", s.nacht ? "nacht: stil" : s.inst.gl ? "aan" : "uit")}${s.inst.wa ? rij("Weer", s.weerOk ? s.temp + " °C" + (s.regen >= 20 ? ", regen " + s.regen + "%" : "") : "nog niet opgehaald" + (s.weerFout ? " (fout " + s.weerFout + ")" : "")) : ""}${rij("Aan sinds", dur(s.uptime))}${rij("Versie", esc(s.v) + (s.bouw ? " (bouw " + s.bouw + ")" : ""))}${s.afstand ? rij("Afstandsbediening", s.afstandUit === 1 ? "aan, laatste opdracht gelukt" : s.afstandUit === 2 ? "aan, laatste opdracht mislukt" : "aan, nog geen opdracht") : ""}</div>`;
+    st = `<div class="statrij">${rij("Wifi", s.modus === "ap" ? "instelmodus" : esc(s.ssid || "") + ", " + s.rssi + " dBm")}${rij("Feed", s.feed ? "werkt" : "geen verbinding")}${rij("Vandaag", s.teller + (s.teller === 1 ? " melding" : " meldingen") + (s.wacht ? ", " + s.wacht + " wachten" : ""))}${rij("Helderheid", s.helder + " van 255")}${rij("Zoemer", s.nacht ? "nacht: stil" : s.inst.gl ? "aan" : "uit")}${s.inst.wa ? rij("Weer", s.weerOk ? s.temp + " °C" + (s.regen >= 20 ? ", regen " + s.regen + "%" : "") : "nog niet opgehaald" + (s.weerFout ? " (fout " + s.weerFout + ")" : "")) : ""}${rij("Aan sinds", dur(s.uptime))}${rij("Versie", esc(s.v) + (s.bouw ? " (bouw " + s.bouw + ")" : ""))}${s.uitS ? rij("Laatste update", (s.uitS === 3 ? "⚠ " : s.uitS === 2 ? "✓ " : "") + esc(s.uitT || "") + (s.uitS === 1 && s.proefRest ? ", nog " + Math.ceil(s.proefRest / 60) + " min" : "") + (s.uitS === 1 ? ". Start hij in de proeftijd opnieuw, dan gaat hij vanzelf terug." : "")) : ""}${s.start ? rij("Laatste start", esc(s.start)) : ""}${s.terug !== undefined ? rij("Terug naar vorige versie", s.terug ? "kan" : "kan niet") : ""}${s.afstand ? rij("Afstandsbediening", s.afstandUit === 1 ? "aan, laatste opdracht gelukt" : s.afstandUit === 2 ? "aan, laatste opdracht mislukt" : "aan, nog geen opdracht") : ""}</div>`;
   } else st = `<p>Nog geen gegevens van de lichtkrant. Thuis (op je wifi) laadt dit vanzelf.</p>`;
   const logHtml = LK.log === null ? `<p>${LK.modus === "direct" ? "Laden…" : "De lijst van de lichtkrant is alleen thuis te zien."}</p>` : LK.log.length ? LK.log.map((m) => `<div class="logrij"><time>${esc(m.t)}</time><span class="p">${esc(m.p)}</span><span class="t"><b>${esc(m.pl)}</b> ${esc(m.e)}</span></div>`).join("") : "<p>Nog geen meldingen sinds het opstarten.</p>";
   let dag = "";
@@ -1550,10 +1550,11 @@ async function kaartRoute(g, p, soort, knop) {
     const b = r.lijst[0];
     kaartExtra = [kaartExtra[0], ...r.lijst.map((x, i) => ({ lat: x.lat, lon: x.lon, soort, post: true, kleur, sel: i === 0, titel: `${x.naam}, ongeveer ${Math.round(x.totaalMin)} min`, postInfo: x }))].filter(Boolean);
     kaartZet(); grootKaart.setLijn(r.route ? r.route.geometry.coordinates : [[b.lon, b.lat], [p.lon, p.lat]], kleur); grootKaart.fit([p, ...r.lijst.slice(0, 1)]);
-    uit.innerHTML = `<div class="route-uit"><div class="groot">${Math.max(1, Math.round(b.totaalMin))} min</div><div><b>${esc(b.naam)}</b><div class="zacht">${(r.route ? r.route.distance / 1000 : b.km).toFixed(1).replace(".", ",")} km${r.route ? "" : " hemelsbreed"}, rijden ${Math.max(1, Math.round(b.spoedMin))} min met spoed, uitruktijd ${b.uitrukMin.toString().replace(".", ",")} min</div></div></div>
+    const let_op = (r.schatting ? `<p class="waarsch">Geen routedienst bereikbaar: de tijd is geschat uit de hemelsbrede afstand (x 1,35, gemiddeld 50 km/u). Probeer het straks nog eens voor een echte route.</p>` : "") + (r.verouderd ? `<p class="waarsch">Overpass (de bron van de posten) is nu niet bereikbaar: deze posten komen uit een eerdere keer en kunnen verouderd zijn.</p>` : "");
+    uit.innerHTML = let_op + `<div class="route-uit"><div class="groot">${Math.max(1, Math.round(b.totaalMin))} min</div><div><b>${esc(b.naam)}</b><div class="zacht">${(r.route ? r.route.distance / 1000 : b.km).toFixed(1).replace(".", ",")} km${r.route ? "" : " hemelsbreed"}, rijden ${Math.max(1, Math.round(b.spoedMin))} min met spoed, uitruktijd ${b.uitrukMin.toString().replace(".", ",")} min</div></div></div>
       ${r.lijst.length > 1 ? `<ol class="rest">${r.lijst.slice(1).map((x) => `<li><span>${esc(x.naam)}</span><b>${Math.max(1, Math.round(x.totaalMin))} min</b></li>`).join("")}</ol>` : ""}
       <p class="nepo" style="text-align:left;margin:8px 0 0">Dit is een schatting vanaf de post. Waar voertuigen echt zijn weten alleen de meldkamer en de regio; dat is niet openbaar. Rijtijd: route van OSRM (OpenStreetMap), ${Math.round((1 - spoedFactor()) * 100)}% sneller gerekend dan gewoon verkeer. De uitruktijd is een aanname die je bij Meer kunt aanpassen. Posten komen uit OpenStreetMap en zijn niet compleet.</p>`;
-  } catch (e) { uit.innerHTML = `<div class="melding fout">Berekenen mislukt: ${esc(e.message || e)}<small>Dit gebruikt OpenStreetMap-diensten (Overpass en OSRM) en werkt dus alleen met internet.</small></div>`; }
+  } catch (e) { uit.innerHTML = `<div class="melding fout">Berekenen mislukt: ${esc(e.message || e)}<small>De posten komen van Overpass (OpenStreetMap). Is die even niet bereikbaar en zijn de posten voor deze plek nog niet eerder opgehaald, dan lukt het niet. Na een minuut probeert hij het opnieuw.</small></div>`; }
   finally { knop.disabled = false; }
 }
 async function kaartZoekPlaats(q) {
@@ -1750,17 +1751,24 @@ const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.k
 const postCache = LS.get("posten", {});
 const celSleutel = (lat, lon) => Math.floor(lat * 10) + "|" + Math.floor(lon * 10);
 let overpassVoorkeur = 0;  // de spiegel die als laatste werkte, eerst proberen
+let overpassFout = null, overpassFoutT = 0;  // laatste mislukte ronde: een minuut niet opnieuw proberen (anders hamert elke kaartbeweging erop)
+let postVerouderd = false;  // dit antwoord komt uit de oude opslag omdat Overpass niet bereikbaar was
 async function overpassVraag(q) {
+  if (overpassFout && Date.now() - overpassFoutT < 60000) throw overpassFout;
   let fout = null;
   for (let k = 0; k < OVERPASS.length; k++) {
-    const i = (overpassVoorkeur + k) % OVERPASS.length, ac = new AbortController(), t = setTimeout(() => ac.abort(), k === 0 ? 12000 : 30000);
+    const i = (overpassVoorkeur + k) % OVERPASS.length, ac = new AbortController(), t = setTimeout(() => ac.abort(), k === 0 ? 10000 : 20000);
     try {
       const r = await fetch(OVERPASS[i], { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const j = await r.json(); overpassVoorkeur = i; return j;  // sommige spiegels sturen een foutpagina met status 200: json() faalt dan
-    } catch (e) { fout = e; } finally { clearTimeout(t); }
+      if (!r.ok) throw new Error(r.status === 429 ? "Overpass is druk (429)" : "Overpass-fout " + r.status);
+      const j = await r.json();  // sommige spiegels sturen een foutpagina met status 200: json() faalt dan
+      // Overpass geeft bij een te zware of afgebroken vraag soms status 200 met een lege lijst en een opmerking: dat is geen "geen posten"
+      if (!j || !Array.isArray(j.elements) || (j.remark && /runtime error|timed out|out of memory/i.test(j.remark))) throw new Error("Overpass gaf geen volledig antwoord");
+      overpassVoorkeur = i; overpassFout = null; return j;
+    } catch (e) { fout = e.name === "AbortError" ? new Error("Overpass reageert niet") : e; } finally { clearTimeout(t); }
   }
-  throw fout || new Error("geen antwoord");
+  overpassFout = fout || new Error("geen antwoord"); overpassFoutT = Date.now();
+  throw overpassFout;
 }
 function postSoortVan(tags) { return tags.emergency === "ambulance_station" ? "ambu" : tags.amenity === "fire_station" ? "brw" : tags.amenity === "police" ? "pol" : ""; }
 async function postenCel(ci, cj) {
@@ -1768,7 +1776,9 @@ async function postenCel(ci, cj) {
   if (c && Date.now() - c.t < 30 * 864e5) return c.l;
   const s = ci / 10, w = cj / 10, n = s + 0.1, e = w + 0.1;
   const b = `${s},${w},${n},${e}`;
-  const j = await overpassVraag(`[out:json][timeout:25];(${Object.values(POST_SOORT).map((v) => `nwr[${v[1]}](${b});`).join("")});out center tags;`);
+  let j;
+  try { j = await overpassVraag(`[out:json][timeout:25];(${Object.values(POST_SOORT).map((v) => `nwr[${v[1]}](${b});`).join("")});out center tags;`); }
+  catch (er) { if (c) { postVerouderd = true; return c.l; } throw er; }  // Overpass weg: liever de oude lijst dan niets
   const l = [];
   for (const x of j.elements || []) {
     const lat = x.lat ?? (x.center && x.center.lat), lon = x.lon ?? (x.center && x.center.lon), t = x.tags || {}, soort = postSoortVan(t);
@@ -1781,7 +1791,9 @@ async function postenCel(ci, cj) {
 async function postenRond(p, straal = 12000) {  // één vraag rond een punt: sneller dan een rij kaartcellen
   const key = "r|" + p.lat.toFixed(2) + "|" + p.lon.toFixed(2), c = postCache[key];
   if (c && Date.now() - c.t < 30 * 864e5) return c.l;
-  const j = await overpassVraag(`[out:json][timeout:25];(${Object.values(POST_SOORT).map((v) => `nwr[${v[1]}](around:${straal},${p.lat.toFixed(4)},${p.lon.toFixed(4)});`).join("")});out center tags;`);
+  let j;
+  try { j = await overpassVraag(`[out:json][timeout:25];(${Object.values(POST_SOORT).map((v) => `nwr[${v[1]}](around:${straal},${p.lat.toFixed(4)},${p.lon.toFixed(4)});`).join("")});out center tags;`); }
+  catch (er) { if (c) { postVerouderd = true; return c.l; } throw er; }
   const l = [];
   for (const x of j.elements || []) {
     const lat = x.lat ?? (x.center && x.center.lat), lon = x.lon ?? (x.center && x.center.lon), t = x.tags || {}, soort = postSoortVan(t);
@@ -1803,27 +1815,48 @@ const afstandKm = (a, b) => { const r = Math.PI / 180, dLa = (b.lat - a.lat) * r
 const UITRUK_STD = { ambu: 1, brw: 5, pol: 1 };
 const uitrukMin = (soort) => { const v = (inst.uitruk || {})[soort]; return Number.isFinite(+v) && v !== "" && v !== undefined ? +v : UITRUK_STD[soort]; };
 const spoedFactor = () => (inst.spoed > 0 && inst.spoed <= 1 ? inst.spoed : 0.75);
+// Twee routediensten (OSRM-demo en die van OpenStreetMap.de); de eerste die antwoord geeft wint. Beide kunnen even weg zijn of te druk (429).
+const OSRM = ["https://router.project-osrm.org", "https://routing.openstreetmap.de/routed-car"];
+let osrmVoorkeur = 0;
+async function osrmVraag(pad) {
+  let fout = null;
+  for (let k = 0; k < OSRM.length; k++) {
+    const i = (osrmVoorkeur + k) % OSRM.length, ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    try {
+      const r = await fetch(OSRM[i] + pad, { signal: ac.signal });
+      if (!r.ok) throw new Error(r.status === 429 ? "routedienst is druk (429)" : "routedienst-fout " + r.status);
+      const j = await r.json(); if (j.code !== "Ok") throw new Error(j.code || "geen route");
+      osrmVoorkeur = i; return j;
+    } catch (e) { fout = e.name === "AbortError" ? new Error("routedienst reageert niet") : e; } finally { clearTimeout(t); }
+  }
+  throw fout || new Error("geen antwoord");
+}
 async function osrmTijden(posten, doel) {
   const co = [...posten, doel].map((p) => p.lon.toFixed(5) + "," + p.lat.toFixed(5)).join(";");
   const src = posten.map((_, i) => i).join(";");
-  const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${co}?sources=${src}&destinations=${posten.length}&annotations=duration,distance`);
-  const j = await r.json(); if (j.code !== "Ok") throw new Error(j.code || "geen route");
+  const j = await osrmVraag(`/table/v1/driving/${co}?sources=${src}&destinations=${posten.length}&annotations=duration,distance`);
   return posten.map((p, i) => ({ ...p, duur: j.durations[i][0], meter: j.distances ? j.distances[i][0] : null }));
 }
 async function osrmRoute(a, b) {
-  const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon.toFixed(5)},${a.lat.toFixed(5)};${b.lon.toFixed(5)},${b.lat.toFixed(5)}?overview=full&geometries=geojson`);
-  const j = await r.json(); if (j.code !== "Ok" || !j.routes[0]) throw new Error(j.code || "geen route");
+  const j = await osrmVraag(`/route/v1/driving/${a.lon.toFixed(5)},${a.lat.toFixed(5)};${b.lon.toFixed(5)},${b.lat.toFixed(5)}?overview=full&geometries=geojson`);
+  if (!j.routes[0]) throw new Error("geen route");
   return j.routes[0];
 }
+// Laatste terugval als geen routedienst antwoordt: hemelsbrede afstand x 1,35 (kronkelende wegen) met gemiddeld 50 km/u. Duidelijk als schatting getoond.
+const hemelsbreedTijden = (posten) => posten.map((x) => ({ ...x, duur: (x.km * 1000 * 1.35) / (50 / 3.6), meter: x.km * 1000 * 1.35 }));
 // Snelste post voor een melding: de 6 dichtstbij (hemelsbreed), daarvan de rijtijd via OSRM. Geeft { lijst, route } terug.
 async function snelstePost(soort, p) {
   if (!POST_SOORT[soort]) return null;
+  postVerouderd = false;
   const posten = await postenRond(p);
+  const verouderd = postVerouderd;
   let mogelijk = posten.filter((x) => x.soort === soort).map((x) => ({ ...x, km: afstandKm(x, p) })).sort((a, b) => a.km - b.km).slice(0, 6);
   if (!mogelijk.length) return { lijst: [], route: null };
-  const gemeten = (await osrmTijden(mogelijk, p)).map((x) => ({ ...x, spoedMin: (x.duur * spoedFactor()) / 60, uitrukMin: uitrukMin(soort) })).map((x) => ({ ...x, totaalMin: x.spoedMin + x.uitrukMin })).sort((a, b) => a.totaalMin - b.totaalMin);
-  const route = await osrmRoute(gemeten[0], p).catch(() => null);
-  return { lijst: gemeten.slice(0, 3), route };
+  let schatting = false, tijden;
+  try { tijden = await osrmTijden(mogelijk, p); } catch (e) { tijden = hemelsbreedTijden(mogelijk); schatting = true; }
+  const gemeten = tijden.map((x) => ({ ...x, spoedMin: (x.duur * spoedFactor()) / 60, uitrukMin: uitrukMin(soort) })).map((x) => ({ ...x, totaalMin: x.spoedMin + x.uitrukMin })).sort((a, b) => a.totaalMin - b.totaalMin);
+  const route = schatting ? null : await osrmRoute(gemeten[0], p).catch(() => null);
+  return { lijst: gemeten.slice(0, 3), route, schatting, verouderd };
 }
 const minTekst = (m) => (m < 1 ? "minder dan 1 min" : "ongeveer " + Math.round(m) + " min");
 
@@ -1945,11 +1978,12 @@ async function kaartPostenLaden() {
   if (grootKaart.z < 11) { kaartPostenLijst = []; kaartZet(); info.textContent = "Zoom verder in om posten te zien."; return; }
   info.textContent = "Posten laden…";
   try {
+    postVerouderd = false;
     const p = await postenGebied(grootKaart.grenzen(), 12);
     if (p === null) { info.textContent = "Zoom verder in om posten te zien."; return; }
     const mk = p.map((x) => ({ lat: x.lat, lon: x.lon, soort: x.soort, post: true, klein: true, kleur: kleurCss(x.soort), titel: x.naam + ", " + POST_SOORT[x.soort][0], postInfo: x }));
     kaartPostenLijst = mk; kaartZet();
-    info.textContent = `${kaartMeldingen.length} ${kaartMeldingen.length === 1 ? "melding" : "meldingen"} en ${p.length} ${p.length === 1 ? "post" : "posten"} in beeld. Posten komen uit OpenStreetMap en zijn niet compleet.`;
+    info.textContent = `${kaartMeldingen.length} ${kaartMeldingen.length === 1 ? "melding" : "meldingen"} en ${p.length} ${p.length === 1 ? "post" : "posten"} in beeld. Posten komen uit OpenStreetMap en zijn niet compleet.${postVerouderd ? " Overpass is nu niet bereikbaar: een deel van de posten komt uit een eerdere keer." : ""}`;
   } catch (e) { info.textContent = "Posten laden mislukt: " + (e.message || e); }
 }
 async function kaartOpbouwen() {
