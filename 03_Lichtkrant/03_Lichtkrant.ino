@@ -81,7 +81,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.30 (16 dec)"
+#define VERSIE "5.31 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1794,13 +1794,26 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
 #define UITRUK_AMBU_MIN 1.0f
 #define UITRUK_BRW_MIN 5.0f
 #define SPOED_FACTOR 0.75f
-bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt) {
+bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt, char *vanuit) {
+  if (vanuit) vanuit[0] = 0;
   if (dienst != D_AMBU && dienst != D_BRW) return false;
   int pi = plaatsIndex(plaats);
   if (pi < 0) return false;
   float uitruk = dienst == D_AMBU ? UITRUK_AMBU_MIN : UITRUK_BRW_MIN, rij = 0;
   uint16_t sec = dienst == D_AMBU ? RIJTIJD_AMBU[pi] : RIJTIJD_BRW[pi];
-  if (sec > 0) rij = sec * SPOED_FACTOR / 60.0f;
+  if (sec > 0) {
+    rij = sec * SPOED_FACTOR / 60.0f;
+    if (vanuit) {  // (5.31) naam van de plaats waar de snelste post staat: de dichtstbijzijnde plaats uit de lijst, binnen 3 km
+      const PostPos &po = dienst == D_AMBU ? POSTEN_AMBU[RIJPOST_AMBU[pi]] : POSTEN_BRW[RIJPOST_BRW[pi]];
+      float bk = 3.0f;
+      for (unsigned i = 0; i < sizeof(PLAATSEN) / sizeof(PLAATSEN[0]); i++) {
+        if (!strcmp(PLAATSEN[i].naam, "HERTOGENBOSCH")) continue;
+        float dy = (PLAATSEN[i].lat - po.lat) * 111.2f, dx = (PLAATSEN[i].lon - po.lon) * 111.2f * cosf(po.lat * 0.0174533f);
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < bk) { bk = d; kopie(vanuit, PLAATSEN[i].naam, 16); }
+      }
+    }
+  }
   else {
     const PostPos *lijst = dienst == D_AMBU ? POSTEN_AMBU : POSTEN_BRW;
     unsigned n = dienst == D_AMBU ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
@@ -2706,15 +2719,34 @@ void tekenMelding(uint32_t nu, bool alles) {
     }
   }
   // Aanrijtijd (5.30): vaste plek rechts op de eenhedenrij, zodat de eenheden niet meer hoeven te schuiven.
-  // De afstand (KM + richting) staat vast in de bovenbalk tussen de tijd en de wachtrij, als er plek is (niet bij striping).
-  char etaTxt[12] = "", afstTxt[12] = "";
+  // De afstand (KM + richting) staat vast in de bovenbalk tussen de tijd en de wachtrij; om de 4 seconden wisselt hij met "VAN <plaats van de post>".
+  // Staat striping aan, dan is daar geen plek en komt de afstand achter de aanrijtijd op de eenhedenrij (5.31).
+  char etaTxt[24] = "", afstTxt[12] = "", vanTxt[24] = "", vanuit[16] = "";
   {
     int schat, echt;
-    if (aanrijSchatting(m.plaats, m.dienst, schat, echt)) snprintf(etaTxt, sizeof(etaTxt), "~%d MIN", schat);
+    if (aanrijSchatting(m.plaats, m.dienst, schat, echt, vanuit)) snprintf(etaTxt, sizeof(etaTxt), "~%d MIN", schat);
     if (metAfstand) snprintf(afstTxt, sizeof(afstTxt), "%d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]);
+    if (vanuit[0]) snprintf(vanTxt, sizeof(vanTxt), "VAN %s", vanuit);
+    if (inst.striping && afstTxt[0]) { if (etaTxt[0]) strlcat(etaTxt, " ", sizeof(etaTxt)); strlcat(etaTxt, afstTxt, sizeof(etaTxt)); }
   }
   int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
   int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
+  // Nieuwe melding (5.31): zachte overgang van boven naar beneden (eerste 0,45 s), daarna 3 s lang knippert de plaats in de dienstkleur
+  // en tikt de aanrijtijd erin. A0 (m.crit) en een UPDATE krijgen dit niet: die moeten meteen zichtbaar zijn.
+  uint32_t leeftijd = millis() - huidigStart;
+  bool rustig = !m.crit && !m.update;
+  bool veeg = rustig && leeftijd < 450;
+  bool nieuw = rustig && leeftijd >= 450 && leeftijd < 3450;
+  static bool vorigNieuw = false, vorigVeeg = false;
+  bool nieuwVoorbij = vorigNieuw && !nieuw;
+  bool veegVoorbij = vorigVeeg && !veeg;
+  vorigNieuw = nieuw; vorigVeeg = veeg;
+  if (veegVoorbij) alles = true;
+  int phaseVan = (vanTxt[0] && afstTxt[0] && !inst.striping) ? (int)((nu / 4000) % 2) : 0;
+  {
+    static int vorigeFase = 0;
+    if (phaseVan != vorigeFase) { vorigeFase = phaseVan; if (!alles) schermOpnieuw = true; }
+  }
   if (alles) {
     scherm->fillScreen(ZWART);
     char kop[24];
@@ -2733,10 +2765,10 @@ void tekenMelding(uint32_t nu, bool alles) {
     scherm->drawFastHLine(2, 11, 124, k);
     scherm->drawFastHLine(2, 41, 124, k);
     if (afstTxt[0] && !inst.striping) {
-      int16_t xa = xRechts - 5 - tekstBreedte(afstTxt, 1);
-      if (xa >= 2 + tekstBreedte(kop, 1) + 6) tekst(afstTxt, xa, 2, 1, GRIJS);
+      const char *bt = phaseVan ? vanTxt : afstTxt;
+      int16_t xa = xRechts - 5 - tekstBreedte(bt, 1);
+      if (xa >= 2 + tekstBreedte(kop, 1) + 6) tekst(bt, xa, 2, 1, GRIJS);
     }
-    if (etaTxt[0]) tekst(etaTxt, 126 - etaW, 14, 1, k);
     // Striping (10 dec): alleen in de bovenbalk, altijd op dezelfde plek en even breed,
     // tussen "AMBU 14:35" (eindigt op x 60) en de prio (begint op x 115). Bij VWS is de prio breder:
     // dan begint de striping op dezelfde plek maar stopt hij 3 punten voor "VWS".
@@ -2757,7 +2789,19 @@ void tekenMelding(uint32_t nu, bool alles) {
     }
   } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
   schuif(ehTekst, 2, ehBreed, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
-  schuif(m.plaats, 2, 124, 24, 2, WIT, nu, !alles);  // plaats altijd grootte 2
+  if (etaTxt[0] && (alles || nieuw || nieuwVoorbij)) {  // de aanrijtijd tikt erin tijdens het nieuw-effect
+    int tekens = (int)strlen(etaTxt);
+    if (nieuw) { tekens = (int)((leeftijd - 450) / 150) + 1; if (tekens > (int)strlen(etaTxt)) tekens = (int)strlen(etaTxt); }
+    char tmp[24];
+    kopie(tmp, etaTxt, sizeof(tmp));
+    tmp[tekens] = 0;
+    scherm->fillRect(126 - etaW, 14, etaW + 1, 8, ZWART);
+    tekst(tmp, 126 - etaW, 14, 1, k);
+  }
+  {
+    uint16_t pk = (nieuw && (nu / 250) % 2 == 0) ? k : WIT;
+    schuif(m.plaats, 2, 124, 24, 2, pk, nu, !(alles || nieuw || nieuwVoorbij));  // plaats altijd grootte 2
+  }
   int16_t eind2;
   // UPDATE (zelfde incident, hogere prio of opgeschaald) staat vooraan in de omschrijving
   static char oms[180];
@@ -2795,6 +2839,11 @@ void tekenMelding(uint32_t nu, bool alles) {
     uint16_t c = ((nu / 350) % 2 == 0) ? ROOD : ZWART;
     scherm->drawRect(0, 0, 128, 64, c);
     scherm->drawRect(1, 1, 126, 62, c);
+  }
+  if (veeg) {  // zachte overgang: het scherm veegt van boven naar beneden open
+    int16_t y0 = (int16_t)(64 * leeftijd / 450);
+    if (y0 < 64) scherm->fillRect(0, y0, 128, 64 - y0, ZWART);
+    schermOpnieuw = true;
   }
 }
 
