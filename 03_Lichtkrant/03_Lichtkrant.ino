@@ -60,6 +60,7 @@
 #include <ArduinoOTA.h>
 #include <Preferences.h>
 #include <esp_system.h>
+#include <nvs.h>
 #include <Update.h>
 #include <HTTPUpdate.h>
 #include <esp_ota_ops.h>
@@ -81,7 +82,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.32 (16 dec)"
+#define VERSIE "5.33 (16 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -513,65 +514,71 @@ void bewaarWifi() {
   prefs.end();
 }
 
+// Opslag-controle (5.33): lukte het bewaren in het instellingengeheugen (NVS, maar 20 kB)? Een put zonder
+// geschreven bytes betekent mislukt, bijvoorbeeld omdat het geheugen vol is. Dan raken instellingen na een herstart kwijt.
+int opslagFoutNu = 0;       // aantal mislukte puts in de laatste bewaarronde
+uint32_t opslagFoutTotaal = 0;
+inline void opslagCheck(size_t n) { if (!n) { opslagFoutNu++; opslagFoutTotaal++; } }
 void bewaarInstellingen() {
+  opslagFoutNu = 0;
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   prefs.begin("lichtkrant", false);
-  prefs.putUChar("hm", inst.helderMelding);
-  prefs.putUChar("hr", inst.helderRust);
-  prefs.putUChar("nb", inst.nachtBegin);
-  prefs.putUChar("ne", inst.nachtEind);
-  prefs.putBool("gl", inst.geluid);
-  prefs.putBool("ls", inst.lichtsensor);
-  prefs.putUChar("vo", inst.volume);
-  prefs.putUShort("dl", inst.duurLang);
-  prefs.putUShort("dk", inst.duurKort);
-  prefs.putUChar("kt", inst.klokThema);
-  prefs.putUChar("ks", inst.klokStijl);
-  prefs.putBool("wn", inst.weerAnim);
-  prefs.putBool("au", inst.autoUpdate);
-  prefs.putBool("na", inst.noodAmber);
-  prefs.putUChar("nv", inst.noodVermist);
-  prefs.putUChar("nn", inst.noodNl);
-  prefs.putBool("nz", inst.noodNacht);
+  opslagCheck(prefs.putUChar("hm", inst.helderMelding));
+  opslagCheck(prefs.putUChar("hr", inst.helderRust));
+  opslagCheck(prefs.putUChar("nb", inst.nachtBegin));
+  opslagCheck(prefs.putUChar("ne", inst.nachtEind));
+  opslagCheck(prefs.putBool("gl", inst.geluid));
+  opslagCheck(prefs.putBool("ls", inst.lichtsensor));
+  opslagCheck(prefs.putUChar("vo", inst.volume));
+  opslagCheck(prefs.putUShort("dl", inst.duurLang));
+  opslagCheck(prefs.putUShort("dk", inst.duurKort));
+  opslagCheck(prefs.putUChar("kt", inst.klokThema));
+  opslagCheck(prefs.putUChar("ks", inst.klokStijl));
+  opslagCheck(prefs.putBool("wn", inst.weerAnim));
+  opslagCheck(prefs.putBool("au", inst.autoUpdate));
+  opslagCheck(prefs.putBool("na", inst.noodAmber));
+  opslagCheck(prefs.putUChar("nv", inst.noodVermist));
+  opslagCheck(prefs.putUChar("nn", inst.noodNl));
+  opslagCheck(prefs.putBool("nz", inst.noodNacht));
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     prefs.putString(k, inst.eigenThema[i]);
   }
-  prefs.putBool("kg", inst.klokGroot);
-  prefs.putBool("st", inst.striping);
-  prefs.putBool("am", inst.ambuRijdt);
+  opslagCheck(prefs.putBool("kg", inst.klokGroot));
+  opslagCheck(prefs.putBool("st", inst.striping));
+  opslagCheck(prefs.putBool("am", inst.ambuRijdt));
   prefs.putString("kk", inst.klokEigen);
-  prefs.putBool("va", inst.vjAan);
+  opslagCheck(prefs.putBool("va", inst.vjAan));
   prefs.putString("vj", inst.vjDatum);
   prefs.putString("vn", inst.vjNaam);
-  prefs.putBool("pa", inst.pushAan);
+  opslagCheck(prefs.putBool("pa", inst.pushAan));
   prefs.putString("pt", inst.pushTopic);
-  prefs.putBool("p0", inst.pushA0);
-  prefs.putBool("p1", inst.pushMmt);
-  prefs.putBool("p2", inst.pushA1);
-  prefs.putBool("p3", inst.pushBrw);
-  prefs.putBool("p4", inst.pushGrip);
-  prefs.putBool("p5", inst.pushStoring);
-  prefs.putBool("sz", inst.seizoen);
-  prefs.putBool("wa", inst.weerAan);
-  prefs.putBool("ja", inst.jaarAan);
-  prefs.putBool("nr", inst.nachtRood);
-  prefs.putBool("cy", inst.cyclus);
-  prefs.putBool("ra", inst.radar);
-  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; prefs.putBool(k, inst.stilDienst[i]); }
-  prefs.putBool("ov", inst.overzicht);
-  prefs.putBool("zv", inst.zonVolgen);
-  prefs.putBool("oa", inst.opstartAnim);
-  prefs.putBool("zt", inst.zelftestAan);
-  prefs.putBool("vt", inst.voertuigen);
-  prefs.putBool("hk", inst.heli);
-  prefs.putBool("vw", inst.vuurwerk);
-  prefs.putBool("sa", inst.stilAfwezig);
+  opslagCheck(prefs.putBool("p0", inst.pushA0));
+  opslagCheck(prefs.putBool("p1", inst.pushMmt));
+  opslagCheck(prefs.putBool("p2", inst.pushA1));
+  opslagCheck(prefs.putBool("p3", inst.pushBrw));
+  opslagCheck(prefs.putBool("p4", inst.pushGrip));
+  opslagCheck(prefs.putBool("p5", inst.pushStoring));
+  opslagCheck(prefs.putBool("sz", inst.seizoen));
+  opslagCheck(prefs.putBool("wa", inst.weerAan));
+  opslagCheck(prefs.putBool("ja", inst.jaarAan));
+  opslagCheck(prefs.putBool("nr", inst.nachtRood));
+  opslagCheck(prefs.putBool("cy", inst.cyclus));
+  opslagCheck(prefs.putBool("ra", inst.radar));
+  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; opslagCheck(prefs.putBool(k, inst.stilDienst[i])); }
+  opslagCheck(prefs.putBool("ov", inst.overzicht));
+  opslagCheck(prefs.putBool("zv", inst.zonVolgen));
+  opslagCheck(prefs.putBool("oa", inst.opstartAnim));
+  opslagCheck(prefs.putBool("zt", inst.zelftestAan));
+  opslagCheck(prefs.putBool("vt", inst.voertuigen));
+  opslagCheck(prefs.putBool("hk", inst.heli));
+  opslagCheck(prefs.putBool("vw", inst.vuurwerk));
+  opslagCheck(prefs.putBool("sa", inst.stilAfwezig));
   prefs.putString("ti", inst.telIp);
-  prefs.putBool("tz", inst.tvZachter);
+  opslagCheck(prefs.putBool("tz", inst.tvZachter));
   prefs.putString("tv", inst.tvIp);
-  prefs.putUShort("tp", inst.tvPoort);
-  prefs.putUChar("tw", inst.tvVolume);
+  opslagCheck(prefs.putUShort("tp", inst.tvPoort));
+  opslagCheck(prefs.putUChar("tw", inst.tvVolume));
   prefs.putString("op", inst.otaPw);
   char sleutel[4];
   for (int i = 0; i < 4; i++) {
@@ -1643,7 +1650,7 @@ void bewaarTellingen() {
 }
 // Geschiedenis bewaren, zodat die een stroomstoring overleeft (versie 5.1). Alleen de laatste 20 meldingen,
 // want het instellingengeheugen (NVS) is maar 20 kB. 20 x 160 bytes = 3,2 kB.
-#define LOG_BEWAAR 20
+#define LOG_BEWAAR 12
 void bewaarLogboek() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   static LogRegel b[LOG_BEWAAR];
@@ -3722,6 +3729,15 @@ String bouwStatus() {
   jsGetal(o, "heap", ESP.getFreeHeap(), true);
   jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
   jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
+  {
+    nvs_stats_t ns;
+    if (nvs_get_stats(nullptr, &ns) == ESP_OK) {
+      jsGetal(o, "nvsGebruikt", ns.used_entries, true);
+      jsGetal(o, "nvsVrij", ns.free_entries, true);
+      jsGetal(o, "nvsTotaal", ns.total_entries, true);
+    }
+    jsGetal(o, "opslagFout", opslagFoutTotaal, true);  // mislukte schrijfacties sinds de start
+  }
   jsGetal(o, "stkLus", rtcStapelLus, true);   // kleinste stapelruimte (bytes) sinds de start; onder ~600 = gevaar
   jsGetal(o, "stkFeed", rtcStapelFeed, true);
   jsGetal(o, "stroom", (long)(stroomFactor * 100 + 0.5f), true);  // 100 = niet begrensd
@@ -3973,6 +3989,7 @@ void apiInstellingen() {
   speler.volume(inst.volume);
   bewaarInstellingen();
   schermOpnieuw = true;
+  if (opslagFoutNu) { stuurFout("opslaan mislukt: het geheugen van de lichtkrant is vol"); return; }
   stuurOk();
 }
 
