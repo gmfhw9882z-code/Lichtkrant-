@@ -23,27 +23,32 @@ def osrm_min(p, bronnen):
     for poging in range(4):
         try:
             d = json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "lichtkrant-ijking/1.0"}), timeout=30))
-            t = [r[0] for r in d["durations"] if r[0] is not None]
-            return round(min(t)) if t else 0
+            t = [r[0] if r[0] is not None else 1e9 for r in d["durations"]]
+            i = t.index(min(t))
+            return (round(t[i]), bronnen.index(kand[i])) if t[i] < 1e9 else (0, 0)
         except Exception as e:
             time.sleep(3 * (poging + 1))
-    return 0  # 0 = onbekend
+    return (0, 0)  # 0 = onbekend
 res = {}
 for soort, bronnen in LIJST.items():
     res[soort] = []
     for n, la, lo in plaatsen:
-        res[soort].append(osrm_min((la, lo), bronnen) if min(km(q, (la, lo)) for q in bronnen) <= 8 else 0)  # posten staan alleen binnen 40 km van huis: ver daarbuiten is de dichtstbijzijnde bekende post niet de echte
+        res[soort].append(osrm_min((la, lo), bronnen) if min(km(q, (la, lo)) for q in bronnen) <= 8 else (0, 0))  # posten staan alleen binnen 40 km van huis: ver daarbuiten is de dichtstbijzijnde bekende post niet de echte
         time.sleep(0.4)  # vriendelijk voor de gratis dienst
 def rij(L): return ", ".join(str(x) for x in L)
+sec = {k: [x[0] for x in v] for k, v in res.items()}
+idx = {k: [x[1] for x in v] for k, v in res.items()}
 open(os.path.join(MAP, "Rijtijden.h"), "w").write(
     "// Rijtijd (seconden, gewoon verkeer, OSRM) van de snelste van de 6 dichtstbijzijnde posten naar het midden van elke plaats in PLAATSEN.\n"
-    "// Zelfde volgorde als PLAATSEN; 0 = onbekend. Opnieuw maken: python3 p2000-app/haal_rijtijden.py (versie 5.27)\n#pragma once\n"
-    "const uint16_t RIJTIJD_AMBU[] = {%s};\nconst uint16_t RIJTIJD_BRW[] = {%s};\n" % (rij(res["AMBU"]), rij(res["BRW"])))
+    "// Zelfde volgorde als PLAATSEN; 0 = onbekend. Opnieuw maken: python3 p2000-app/haal_rijtijden.py (versie 5.31)\n#pragma once\n"
+    "const uint16_t RIJTIJD_AMBU[] = {%s};\nconst uint16_t RIJTIJD_BRW[] = {%s};\n"
+    "// welke post (index in POSTEN_AMBU / POSTEN_BRW) het snelst was\n"
+    "const uint8_t RIJPOST_AMBU[] = {%s};\nconst uint8_t RIJPOST_BRW[] = {%s};\n" % (rij(sec["AMBU"]), rij(sec["BRW"]), rij(idx["AMBU"]), rij(idx["BRW"])))
 # ijktabel: model = uitruk + rijtijd x 0,75 (spoed) tegen het regio-gemiddelde Brabant-Noord (ambu A1 8,3; brw 9,4 min)
 print("%-14s %5s %5s | model ambu / brw (min)" % ("plaats", "ambs", "brws"))
 sa = sb = na = nb = 0
 for i, (n, la, lo) in enumerate(plaatsen):
-    a, b = res["AMBU"][i], res["BRW"][i]
+    a, b = sec["AMBU"][i], sec["BRW"][i]
     print("%-14s %5d %5d | %4.1f %4.1f" % (n, a, b, 1 + a * .75 / 60, 5 + b * .75 / 60))
     if 0 < a and km(plaatsen[0][1:], (la, lo)) < 15: sa += 1 + a * .75 / 60; na += 1
     if 0 < b and km(plaatsen[0][1:], (la, lo)) < 15: sb += 5 + b * .75 / 60; nb += 1

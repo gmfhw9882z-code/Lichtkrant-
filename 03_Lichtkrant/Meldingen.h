@@ -579,6 +579,22 @@ static void maakOmschrijving(const Ruw &r, const char *plaatsGevonden, const cha
     if (uit[0]) plak(uit, " ", n);
     plak(uit, ws.w[i], n);
   }
+  // Korter en duidelijker (5.31): een paar vaste woorden uit de feed (hele woorden, nooit midden in een woord)
+  {
+    static const char *VAN[] = {"WEGVERVOER", "STANK/HINDER", "LIFTOPSLUITING"};
+    static const char *NAAR[] = {"WEG", "STANK", "LIFT VAST"};
+    char tmp[160] = "";
+    char kopieUit[160];
+    kopie(kopieUit, uit, sizeof(kopieUit));
+    for (char *w = strtok(kopieUit, " "); w; w = strtok(nullptr, " ")) {
+      const char *nw = w;
+      if (dienst == D_BRW && !strcmp(w, "BR")) nw = "BRAND";  // "BR winkel" = brand in een winkel (alleen bij de brandweer)
+      for (int q = 0; q < 3; q++) if (!strcmp(w, VAN[q])) nw = NAAR[q];
+      if (tmp[0]) plak(tmp, " ", sizeof(tmp));
+      plak(tmp, nw, sizeof(tmp));
+    }
+    kopie(uit, tmp, n);
+  }
   // losse leestekens aan begin en eind weg
   size_t l = strlen(uit);
   while (l && (uit[l - 1] == ' ' || uit[l - 1] == '-' || uit[l - 1] == ':' || uit[l - 1] == '/')) uit[--l] = 0;
