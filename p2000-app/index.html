@@ -940,7 +940,8 @@ async function lkApi(pad, data) {
 }
 async function lkProbe() {
   try {
-    const j = await lkDirect("/api/start", null, 1800);
+    let j;
+    try { j = await lkDirect("/api/start", null, 2500); } catch (e) { j = await lkDirect("/api/start", null, 4000); }  // één nieuwe poging voordat we naar afstandsbediening schakelen
     if (!j || !j.s) throw new Error("geen lichtkrant");
     LK.modus = "direct"; LK.s = j.s; LK.eigen = j.eigen || []; LK.fav = j.fav || []; LK.plan = j.plan || []; lkSave();
   } catch (e) { LK.modus = lkTopicOk() ? "relay" : "geen"; }
@@ -949,8 +950,12 @@ async function lkProbe() {
 }
 async function lkStatus() {
   if (LK.modus !== "direct") return;
-  try { const s = await lkDirect("/api/status", null, 4000); LK.s = Object.assign(s, { inst: Object.assign(s.inst, lkWacht, lkNet) }); lkSave(); LK.fout = ""; }
-  catch (e) { LK.fout = "De lichtkrant reageert niet"; }
+  try {
+    let s;
+    try { s = await lkDirect("/api/status", null, 6000); }
+    catch (e) { await new Promise((r) => setTimeout(r, 400)); s = await lkDirect("/api/status", null, 8000); }  // één keer opnieuw: een enkele hapering is geen verbroken verbinding
+    LK.s = Object.assign(s, { inst: Object.assign(s.inst, lkWacht, lkNet) }); lkSave(); LK.fout = ""; LK.mis = 0;
+  } catch (e) { if ((LK.mis = (LK.mis || 0) + 1) >= 2) LK.fout = "De lichtkrant reageert niet"; }  // pas melden na twee mislukte rondes
   lkKop(); if (actief === "lk") lkNu();
 }
 function lkKop() {
