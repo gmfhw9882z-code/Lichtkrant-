@@ -1504,24 +1504,44 @@ async function ververs(){
   verversBezig=true;
   try{await verversNu()}finally{verversBezig=false}
 }
+let uitCache=false;  // het scherm is opgebouwd uit de laatst bekende stand omdat de lichtkrant niet antwoordde
+function leesStand(){try{return JSON.parse(localStorage.getItem("lk_stand")||"null")}catch(e){return null}}
+function bewaarStand(s,a){try{const o=leesStand()||{};o.s=s;if(a){o.eigen=a.eigen;o.fav=a.fav;o.plan=a.plan}localStorage.setItem("lk_stand",JSON.stringify(o))}catch(e){}}
 async function verversNu(){
-  let s;
+  let s,echt=true;
   try{
     if(eersteKeer&&!DEMO){
       // alles in één keer: status, eigen deuntjes, favorieten en geplande berichten
       const a=await api("/api/start");
       s=a.s;VOORAF["/api/eigen"]=a.eigen;VOORAF["/api/fav"]=a.fav;VOORAF["/api/plan"]=a.plan;
-    }else s=await api("/api/status");
+      bewaarStand(s,a);
+    }else{s=await api("/api/status");bewaarStand(s)}
   }catch(e){
     if(eersteKeer&&!OP_LICHTKRANT){DEMO=true;$("demo").hidden=false;s=await api("/api/status")}
-    else{if(++mislukt>=2||!S)toonChips(null);return}
+    else{
+      mislukt++;
+      const o=leesStand();
+      // Eerste keer en geen antwoord: toch de laatst bekende instellingen tonen, niet een lege pagina (16 dec)
+      if(eersteKeer&&o&&o.s&&o.s.inst){s=o.s;VOORAF["/api/eigen"]=o.eigen||[];VOORAF["/api/fav"]=o.fav||[];VOORAF["/api/plan"]=o.plan||[];echt=false;uitCache=true}
+      else{if(mislukt>=2||!S)toonChips(null);return}
+    }
   }
-  mislukt=0;
+  if(echt)mislukt=0;
+  const nieuwEcht=echt&&uitCache&&!eersteKeer;  // de lichtkrant antwoordt weer: waarden van de oude stand vervangen
   Object.assign(s.inst,netOpgeslagen,wachtend); // nog niet (of net) opgeslagen keuzes niet overschrijven
-  S=s;toonChips(s);
+  S=s;toonChips(echt?s:null);
   const b=s.bericht;
   $("nuKaart").hidden=!b.actief;
   if(b.actief){$("nuTekst").textContent=hart(b.tekst);$("nuLabel").textContent=(s.melding?"Wacht op melding · ":"Nu op het scherm · ")+(b.rest<0?"tot je stopt":b.rest>=3600?"nog "+Math.round(b.rest/3600)+" uur":b.rest>=60?"nog "+Math.round(b.rest/60)+" min":"nog "+b.rest+" s")}
+  if(nieuwEcht){
+    uitCache=false;
+    const i=s.inst;
+    for(const k of ["hm","hr","vol","dl","dk"])$(k).zetWaarde(i[k]);
+    $("ls").checked=!!i.ls;$("gl").checked=!!i.gl;$("nb").value=i.nb;$("ne").value=i.ne;
+    $("pl").value=i.pl;$("rg").value=i.rg;$("ll").value=i.ll;
+    vulExtra(i);
+    laadFavs();laadPlan();
+  }
   if(eersteKeer){
     eersteKeer=false;
     const i=s.inst;
@@ -1573,7 +1593,7 @@ function frame(t){
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
 ververs().then(()=>requestAnimationFrame(frame));
 // elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
-(function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?15000:5000)})();
+(function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});
 </script>
 </body>
