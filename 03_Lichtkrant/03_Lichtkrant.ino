@@ -3782,7 +3782,7 @@ void apiPapaStatus() {
   char t[sizeof(bericht.tekst) * 4];
   internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
   jsVeld(o, "tekst", t, true);
-  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? (effectSoort < EF_PAPA_AANTAL ? EF_NAAM[effectSoort] : "show") : "", true);
+  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? EF_NAAM[effectSoort] : "", true);
   o += '}';
   stuurJson(o);
 }
@@ -3800,9 +3800,9 @@ void apiPapaBericht() {
   startBericht(t, PAPA_KLEUR[k], "", d);
   stuurOk();
 }
-void apiPapaEffect() {  // alleen de ingebouwde effecten, 30 seconden, emoji 0-31 of allerlei
+void apiPapaEffect() {  // alle ingebouwde effecten, 30 seconden, emoji 0-31 of allerlei
   int soort = server.arg("soort").toInt();
-  if (!server.hasArg("soort") || soort < 0 || soort >= EF_PAPA_AANTAL) { stuurFout("onbekend effect"); return; }
+  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo > 31) emo = 255;
   if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }
