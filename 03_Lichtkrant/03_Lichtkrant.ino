@@ -90,7 +90,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.46 (17 dec)"
+#define VERSIE "5.47 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3779,7 +3779,7 @@ void apiPapaStatus() {
   char t[sizeof(bericht.tekst) * 4];
   internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
   jsVeld(o, "tekst", t, true);
-  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? EF_NAAM[effectSoort] : "", true);
+  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? (effectSoort < EF_PAPA_AANTAL ? EF_NAAM[effectSoort] : "show") : "", true);
   o += '}';
   stuurJson(o);
 }
@@ -3799,7 +3799,7 @@ void apiPapaBericht() {
 }
 void apiPapaEffect() {  // alleen de ingebouwde effecten, 30 seconden, emoji 0-31 of allerlei
   int soort = server.arg("soort").toInt();
-  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
+  if (!server.hasArg("soort") || soort < 0 || soort >= EF_PAPA_AANTAL) { stuurFout("onbekend effect"); return; }
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo > 31) emo = 255;
   if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }

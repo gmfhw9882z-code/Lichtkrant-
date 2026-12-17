@@ -13,8 +13,9 @@
 #define EF_RND() esp_random()
 #endif
 
-enum { EF_VUURWERK, EF_CONFETTI, EF_BALLONNEN, EF_EMOJI, EF_STERREN, EF_DISCO, EF_BUBBELS, EF_SNEEUW, EF_AANTAL };
-static const char *const EF_NAAM[EF_AANTAL] = {"vuurwerk", "confetti", "ballonnen", "emoji-regen", "sterrenhemel", "disco", "bubbels", "sneeuw"};
+enum { EF_VUURWERK, EF_CONFETTI, EF_BALLONNEN, EF_EMOJI, EF_STERREN, EF_DISCO, EF_BUBBELS, EF_SNEEUW, EF_PIEMEL, EF_AANTAL };
+#define EF_PAPA_AANTAL EF_PIEMEL  // papa's pagina mag alleen de effecten t/m sneeuw starten
+static const char *const EF_NAAM[EF_AANTAL] = {"vuurwerk", "confetti", "ballonnen", "emoji-regen", "sterrenhemel", "disco", "bubbels", "sneeuw", "piemel"};
 
 // Kleuren: nummer 0-7, elk in 4 helderheden (0 = bijna uit, 3 = vol). Paletnummer = 1 + kleur * 4 + helderheid.
 static const uint8_t EF_RGB[8][3] = {{255, 40, 40}, {255, 190, 0}, {50, 220, 80}, {70, 130, 255}, {200, 70, 255}, {255, 255, 255}, {255, 120, 0}, {255, 90, 180}};
@@ -73,6 +74,7 @@ class Effect {
       case EF_DISCO: disco(ms); break;
       case EF_BUBBELS: bubbels(dt); break;
       case EF_SNEEUW: sneeuw(dt); break;
+      case EF_PIEMEL: piemel(ms, dt); break;
     }
     int n = 128 * H;
     for (int i = 0; i < n; i++)
@@ -118,6 +120,7 @@ class Effect {
       case EF_DISCO:
         for (int i = 0; i < 32; i++) p[i].kleur = 0;
         break;
+      case EF_PIEMEL: volgende = 0; spuitVolgende = 0; break;
     }
   }
 
@@ -310,6 +313,81 @@ class Effect {
       px(cx - r / 2, cy - r / 2, EF_PAL(5, 3));
     }
   }
+
+  // ---------- piemel (alleen via Yents eigen app): vliegt van links in, wordt stijf, spuit wit water, krijgt vleugels en vliegt weg. 15 s, dan opnieuw.
+  void schijf(float cx, float cy, float r, uint8_t c) {
+    for (int dy = (int)floorf(-r); dy <= (int)ceilf(r); dy++)
+      for (int dx = (int)floorf(-r); dx <= (int)ceilf(r); dx++)
+        if (dx * dx + dy * dy <= r * r) px((int)lroundf(cx) + dx, (int)lroundf(cy) + dy, c);
+  }
+  void piemel(uint32_t ms, float dt) {
+    if (!volgende) volgende = ms;           // starttijd van deze ronde
+    float t = (ms - volgende) / 1000.0f;
+    if (t > 15) { volgende = ms; t = 0; memset(p, 0, MAXP * sizeof(P)); }
+    const uint8_t HUID = EF_EMOJI_PAL + 11, EIND = EF_EMOJI_PAL + 0, WIT = EF_PAL(5, 3);
+    // stijfheid 0..1 en positie
+    float stijf = t < 3.2f ? 0 : t < 4.7f ? (t - 3.2f) / 1.5f : 1;
+    stijf = stijf * stijf * (3 - 2 * stijf);
+    float bx, by = 40;
+    if (t < 3.2f) { bx = -34 + 74 * (t / 3.2f); by = 38 + sinf(t * 5) * 4; }
+    else if (t < 10.2f) bx = 40;
+    else { float u = t - 10.2f; bx = 40 + u * u * 14 + u * 20; by = 40 - u * 12 - sinf(u * 6) * 3; }
+    float vleugel = t < 9.5f ? 0 : t < 10.2f ? (t - 9.5f) / 0.7f : 1;
+    float L = 18 + 6 * stijf;
+    float th0 = -0.5f * stijf;                             // omhoog als hij stijf is
+    float krul = 0.75f * (1 - stijf) + (t < 3.2f ? sinf(t * 9) * 0.15f : 0);  // slap: buigt naar beneden
+    float wip = (t > 4.7f && t < 9.5f) ? sinf(t * 14) * 0.5f : 0;               // klopt mee met het spuiten
+    float tx = bx, ty = by, hoek = th0;
+    float mx = 0, my = 0;  // punt op 40%, waar de vleugels zitten
+    // ballen
+    schijf(bx - 2, by + 4, 3.2f, HUID); schijf(bx + 3, by + 5, 3.2f, HUID);
+    for (float l = 0; l <= L; l += 0.6f) {
+      hoek = th0 + krul * (l / L) * (l / L);
+      tx = bx + cosf(hoek) * l; ty = by + sinf(hoek) * l;
+      if (!mx && l >= L * 0.4f) { mx = tx; my = ty; }
+      schijf(tx, ty, l > L - 4.5f ? 3.6f + wip : 3.0f, l > L - 4.5f ? EIND : HUID);
+    }
+    // ogen op ongeveer 60%
+    { float l = L * 0.6f, h = th0 + krul * 0.36f, ex = bx + cosf(h) * l, ey = by + sinf(h) * l;
+      float nx = -sinf(h), ny = cosf(h);
+      for (int k = -1; k <= 1; k += 2) {
+        int ox = (int)lroundf(ex + nx * 1.5f * k), oy = (int)lroundf(ey + ny * 1.5f * k);
+        blok(ox - 1, oy - 1, 2, 2, WIT);
+        px(ox, oy, 0);
+      } }
+    // vleugels
+    if (vleugel > 0) {
+      float klap = sinf(t * 38) * 0.7f;
+      for (int w = 0; w < 2; w++) {
+        float ha = (w ? -1.25f - klap : -2.35f + klap);
+        float n = 26 * vleugel;
+        for (float l = 2; l <= n; l += 0.7f) {
+          float r = 1 + 5.0f * sinf(3.14159f * l / (n + 1));
+          schijf(mx + cosf(ha) * l, my + sinf(ha) * l, r, l > n - 6 ? EF_EMOJI_PAL + 8 : EF_EMOJI_PAL + 9);
+        }
+      }
+    }
+    // spuiten: elke 0,45 s een stoot
+    if (t > 4.7f && t < 9.5f && (int32_t)(ms - spuitVolgende) >= 0) {
+      spuitVolgende = ms + 450;
+      float h = th0, snel = 46;
+      for (int k = 0; k < 9; k++) {
+        P *q = nullptr;
+        for (int i = 1; i < MAXP; i++) if (!p[i].soort) { q = &p[i]; break; }
+        if (!q) break;
+        float a = h + rnd(-0.22f, 0.22f), v = snel * rnd(0.7f, 1.15f);
+        *q = {tx + cosf(h) * 2, ty + sinf(h) * 2, cosf(a) * v, sinf(a) * v, 1500, 1500, 5, 2, 0, 0};
+      }
+    }
+    for (int i = 1; i < MAXP; i++) {
+      P &d = p[i];
+      if (!d.soort) continue;
+      d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 48 * dt;
+      if (d.y > H || d.x > 130 || d.x < -4) { d.soort = 0; continue; }
+      blok((int)d.x, (int)d.y, 2, 2, WIT);
+    }
+  }
+  uint32_t spuitVolgende = 0;
 
   // ---------- sneeuw
   void sneeuw(float dt) {
