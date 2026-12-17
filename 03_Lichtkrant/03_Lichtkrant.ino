@@ -71,6 +71,8 @@
 #include <time.h>
 #include <esp_log.h>
 #include <esp_rom_sys.h>
+#include <esp_core_dump.h>  // 5.42: na een crash de plek (PC en terugkeeradressen) uit het flashgeheugen lezen
+#include <esp_heap_caps.h>
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 #include "Scherm128.h"
 #include "Meldingen.h"
@@ -85,7 +87,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.41 (17 dec)"
+#define VERSIE "5.42 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -346,6 +348,7 @@ volatile bool otaBezig = false;
 // automatisch bijwerken (versie 5.3)
 char herstartLaatste[100] = "";  // reden van de herstart hiervoor (door de firmware zelf gezet)
 char herstartLog[160] = "";      // laatste herstarten, nieuwste voorop
+char crashInfo[220] = "";        // 5.42: plek van de laatste crash (uit het coredump van de chip), blijft bewaard tot de volgende
 char updInfo[72] = "nog niet gekeken";
 // Uitslag van de laatste update (5.23): 0 = geen update gezien, 1 = nieuwe versie in proeftijd, 2 = goedgekeurd,
 // 3 = teruggedraaid naar de vorige versie. Bewaard in NVS, zodat de app en de lichtkrant het ook na een herstart tonen.
@@ -3783,6 +3786,7 @@ String bouwStatus() {
   jsGetal(o, "terug", Update.canRollBack() ? 1 : 0, true);
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
+  jsVeld(o, "crash", crashInfo, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)((millis() - laatsteSucces) / 1000) : -1, true);
   jsGetal(o, "laatsteMelding", logN ? (long)logboek[(logPos - 1 + MAX_LOG) % MAX_LOG].wanneer : 0, true);
   jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
@@ -5187,7 +5191,9 @@ void setup() {
   delay(300);
   Serial.println("\nP2000-lichtkrant start, versie " VERSIE);
   leesHerstart();
+  leesCrashDump();
   Serial.printf("Start: %s\n", herstartLaatste);
+  if (crashInfo[0]) Serial.printf("Laatste crash: %s\n", crashInfo);
   slot = xSemaphoreCreateMutex();
   laadInstellingen();
   laadPlanning();
@@ -5349,6 +5355,35 @@ void herstartMet(const char *reden) {
   delay(100);
   ESP.restart();
 }
+// 5.42: de chip schrijft bij een crash een coredump in de eigen partitie (min_spiffs heeft 64 kB "coredump"). Hier lezen we
+// daaruit het adres waar het misging (pc), de terugkeeradressen (bt) en de taak. Met lichtkrant.elf van dezelfde bouw
+// (staat bij de release) is dat met addr2line om te zetten in regels code: tools/crash-decode.sh.
+void leesCrashDump() {
+  Preferences hp;
+  hp.begin("herstart", false);
+  if (esp_core_dump_image_check() == ESP_OK) {
+    esp_core_dump_summary_t *sm = (esp_core_dump_summary_t *)malloc(sizeof(esp_core_dump_summary_t));
+    if (sm) {
+      memset(sm, 0, sizeof(*sm));
+      if (esp_core_dump_get_summary(sm) == ESP_OK) {
+        char b[220];
+        int n = snprintf(b, sizeof(b), "b%d %.15s pc=%08x", (int)BOUW, sm->exc_task, (unsigned)sm->exc_pc);
+#ifdef __XTENSA__
+        n += snprintf(b + n, sizeof(b) - n, " c=%u v=%08x", (unsigned)sm->ex_info.exc_cause, (unsigned)sm->ex_info.exc_vaddr);
+#endif
+        n += snprintf(b + n, sizeof(b) - n, " bt=");
+        for (uint32_t i = 0; i < sm->exc_bt_info.depth && i < 12 && n < (int)sizeof(b) - 10; i++)
+          n += snprintf(b + n, sizeof(b) - n, "%s%08x", i ? "," : "", (unsigned)sm->exc_bt_info.bt[i]);
+        hp.putString("cd", b);
+      }
+      free(sm);
+    }
+    esp_core_dump_image_erase();  // gelezen: opruimen, zodat een volgende crash weer ruimte heeft
+  }
+  String c = hp.getString("cd", "");
+  hp.end();
+  kopie(crashInfo, c.c_str(), sizeof(crashInfo));
+}
 void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in het logboek
   Preferences hp;
   hp.begin("herstart", false);
@@ -5386,6 +5421,15 @@ void bewaak() {
       uint32_t a = uxTaskGetStackHighWaterMark(nullptr), b = feedHandle ? uxTaskGetStackHighWaterMark(feedHandle) : 99999;
       if (a < rtcStapelLus) rtcStapelLus = a;
       if (b < rtcStapelFeed) rtcStapelFeed = b;
+    }
+  }
+  {  // 5.42: is het interne geheugen heel? Een kapotte geheugenlijst (stukje buiten zijn plek geschreven) geeft later een
+     // crash op een willekeurige plek, ook in de webserver. Elke 30 s controleren: dan weten we dat dit de oorzaak is,
+     // en de herstart gebeurt gecontroleerd met een duidelijke reden in "herstarts".
+    static uint32_t vorigeHeap = 0;
+    if (nu - vorigeHeap >= 30000) {
+      vorigeHeap = nu;
+      if (!heap_caps_check_integrity(MALLOC_CAP_INTERNAL, false)) { Serial.println("Geheugenlijst kapot: herstart"); herstartMet("heap kapot"); }
     }
   }
   if (nu - feedHartslag > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); herstartMet("feed-taak vast"); }

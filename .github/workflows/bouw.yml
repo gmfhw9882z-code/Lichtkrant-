@@ -59,6 +59,7 @@ jobs:
           test $(stat -c%s lichtkrant.bin) -lt 1966080
           echo "${{ github.run_number }}" > bouw.txt
           # volledig bestand (opstartprogramma + indeling + programma) om via USB op adres 0 te flashen, bij een lichtkrant die niet meer start
+          cp uit/03_Lichtkrant.ino.elf lichtkrant.elf  # voor tools/crash-decode.sh: crashadres omzetten in een regel code
           cp uit/03_Lichtkrant.ino.merged.bin lichtkrant-compleet.bin
           test "$(dd if=lichtkrant-compleet.bin bs=1 skip=4096 count=1 2>/dev/null | xxd -p)" = "e9"  # opstartprogramma staat op 0x1000
 
@@ -68,6 +69,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BERICHT: ${{ github.event.head_commit.message || 'handmatig gestart' }}
         run: |
-          gh release create "b${{ github.run_number }}" lichtkrant.bin lichtkrant-compleet.bin bouw.txt \
+          gh release create "b${{ github.run_number }}" lichtkrant.bin lichtkrant-compleet.bin lichtkrant.elf bouw.txt \
             --title "Bouw ${{ github.run_number }}" --prerelease \
             --notes "Automatisch gebouwd uit ${GITHUB_SHA::7}: ${BERICHT%%$'\n'*}"
