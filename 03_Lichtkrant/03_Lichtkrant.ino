@@ -90,7 +90,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.47 (17 dec)"
+#define VERSIE "5.48 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -342,6 +342,9 @@ int logN = 0, logPos = 0;
 RTC_NOINIT_ATTR uint32_t rtcMagie;
 RTC_NOINIT_ATTR volatile uint8_t rtcLus, rtcFeed, rtcPad;  // rtcPad (5.37): welk verzoek de webserver bezig was (100 = in de server zelf)
 RTC_NOINIT_ATTR volatile uint32_t rtcMinuten, rtcStapelLus, rtcStapelFeed;
+// 5.48: de laatste drie regels die de chip zelf afdrukte (ROM-printf, bv. "CORRUPT HEAP: ..." of de assert-tekst). Overleeft een crash.
+RTC_NOINIT_ATTR char rtcRegels[3][80];
+RTC_NOINIT_ATTR volatile uint8_t rtcRegelN;
 TaskHandle_t feedHandle = nullptr;
 volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
 const uint32_t FEED_VAST_MS = 5UL * 60 * 1000;   // 5 minuten geen ronde = vastgelopen
@@ -5307,6 +5310,13 @@ static void IRAM_ATTR romPutc(char c) {
       wdtTaakH = xTaskGetCurrentTaskHandle();
       wdtKern = k;
     } else {
+      {  // 5.48: bewaar de regel ook voor na een crash (alleen leesbare tekens, 79 tekens)
+        uint8_t w = rtcRegelN % 3;
+        int m = 0;
+        for (int i = 0; i < romLen[k] && m < 79; i++) { char c = romRegel[k][i]; if (c >= 32 && c < 127) rtcRegels[w][m++] = c; }
+        rtcRegels[w][m] = 0;
+        rtcRegelN = rtcRegelN + 1;
+      }
       for (int i = 0; i < romLen[k]; i++) {
         uint16_t n = (romIn + 1) % sizeof(romRij);
         if (n == romUit) break;  // buffer vol: rest weggooien
@@ -5535,6 +5545,18 @@ void leesCrashDump() {
     }
     esp_core_dump_image_erase();  // gelezen: opruimen, zodat een volgende crash weer ruimte heeft
   }
+  for (int i = 0; i < 3; i++) rtcRegels[i][79] = 0;  // het RTC-geheugen is na het inschakelen willekeurig: altijd afsluiten
+  if (esp_reset_reason() == ESP_RST_POWERON || esp_reset_reason() == ESP_RST_BROWNOUT) { memset((void *)rtcRegels, 0, sizeof(rtcRegels)); rtcRegelN = 0; }
+  if (rtcRegelN > 0 && esp_reset_reason() == ESP_RST_PANIC) {  // laatste regels van de chip zelf (5.48)
+    String c0 = hp.getString("cd", "");
+    char m[120] = "";
+    for (int i = 0; i < 3; i++) {
+      int w = (rtcRegelN - 1 - i + 300) % 3;
+      if (rtcRegels[w][0] && strlen(m) + strlen(rtcRegels[w]) + 3 < sizeof(m)) { if (m[0]) strcat(m, "|"); strcat(m, rtcRegels[w]); }
+    }
+    if (m[0]) { c0 += " msg="; c0 += m; if (c0.length() > 210) c0 = c0.substring(0, 210); hp.putString("cd", c0); }  }
+  memset((void *)rtcRegels, 0, sizeof(rtcRegels));
+  rtcRegelN = 0;
   String c = hp.getString("cd", "");
   hp.end();
   kopie(crashInfo, c.c_str(), sizeof(crashInfo));

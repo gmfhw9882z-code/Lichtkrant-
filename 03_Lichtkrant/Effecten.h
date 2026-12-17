@@ -314,7 +314,7 @@ class Effect {
     }
   }
 
-  // ---------- piemel (alleen via Yents eigen app): vliegt van links in, wordt stijf, spuit wit water, krijgt vleugels en vliegt weg. 15 s, dan opnieuw.
+  // ---------- piemel (alleen via Yents eigen app): vliegt van links in, wordt stijf, spuit wit water, vliegt weg (geen vleugels meer, 17 dec). 15 s, dan opnieuw.
   void schijf(float cx, float cy, float r, uint8_t c) {
     for (int dy = (int)floorf(-r); dy <= (int)ceilf(r); dy++)
       for (int dx = (int)floorf(-r); dx <= (int)ceilf(r); dx++)
@@ -332,19 +332,16 @@ class Effect {
     if (t < 3.2f) { bx = -34 + 74 * (t / 3.2f); by = 38 + sinf(t * 5) * 4; }
     else if (t < 10.2f) bx = 40;
     else { float u = t - 10.2f; bx = 40 + u * u * 14 + u * 20; by = 40 - u * 12 - sinf(u * 6) * 3; }
-    float vleugel = t < 9.5f ? 0 : t < 10.2f ? (t - 9.5f) / 0.7f : 1;
     float L = 18 + 6 * stijf;
     float th0 = -0.5f * stijf;                             // omhoog als hij stijf is
     float krul = 0.75f * (1 - stijf) + (t < 3.2f ? sinf(t * 9) * 0.15f : 0);  // slap: buigt naar beneden
     float wip = (t > 4.7f && t < 9.5f) ? sinf(t * 14) * 0.5f : 0;               // klopt mee met het spuiten
     float tx = bx, ty = by, hoek = th0;
-    float mx = 0, my = 0;  // punt op 40%, waar de vleugels zitten
     // ballen
     schijf(bx - 2, by + 4, 3.2f, HUID); schijf(bx + 3, by + 5, 3.2f, HUID);
     for (float l = 0; l <= L; l += 0.6f) {
       hoek = th0 + krul * (l / L) * (l / L);
       tx = bx + cosf(hoek) * l; ty = by + sinf(hoek) * l;
-      if (!mx && l >= L * 0.4f) { mx = tx; my = ty; }
       schijf(tx, ty, l > L - 4.5f ? 3.6f + wip : 3.0f, l > L - 4.5f ? EIND : HUID);
     }
     // ogen op ongeveer 60%
@@ -355,18 +352,6 @@ class Effect {
         blok(ox - 1, oy - 1, 2, 2, WIT);
         px(ox, oy, 0);
       } }
-    // vleugels
-    if (vleugel > 0) {
-      float klap = sinf(t * 38) * 0.7f;
-      for (int w = 0; w < 2; w++) {
-        float ha = (w ? -1.25f - klap : -2.35f + klap);
-        float n = 26 * vleugel;
-        for (float l = 2; l <= n; l += 0.7f) {
-          float r = 1 + 5.0f * sinf(3.14159f * l / (n + 1));
-          schijf(mx + cosf(ha) * l, my + sinf(ha) * l, r, l > n - 6 ? EF_EMOJI_PAL + 8 : EF_EMOJI_PAL + 9);
-        }
-      }
-    }
     // spuiten: elke 0,45 s een stoot
     if (t > 4.7f && t < 9.5f && (int32_t)(ms - spuitVolgende) >= 0) {
       spuitVolgende = ms + 450;
