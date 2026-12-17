@@ -82,7 +82,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.37 (17 dec)"
+#define VERSIE "5.38 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1820,15 +1820,15 @@ bool plaatsAfstand(const char *plaats, float &km, float &graden) {
 #define SPOED_FACTOR 0.75f
 bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt, char *vanuit) {
   if (vanuit) vanuit[0] = 0;
-  if (dienst != D_AMBU && dienst != D_BRW) return false;
+  if (dienst != D_MMT && dienst != D_BRW) return false;  // 5.38: gewone ambulance toont geen ETA meer, alleen MMT (rekent met de ambulancetijden) en brandweer
   int pi = plaatsIndex(plaats);
   if (pi < 0) return false;
-  float uitruk = dienst == D_AMBU ? UITRUK_AMBU_MIN : UITRUK_BRW_MIN, rij = 0;
-  uint16_t sec = dienst == D_AMBU ? RIJTIJD_AMBU[pi] : RIJTIJD_BRW[pi];
+  float uitruk = dienst == D_MMT ? UITRUK_AMBU_MIN : UITRUK_BRW_MIN, rij = 0;
+  uint16_t sec = dienst == D_MMT ? RIJTIJD_AMBU[pi] : RIJTIJD_BRW[pi];
   if (sec > 0) {
     rij = sec * SPOED_FACTOR / 60.0f;
     if (vanuit) {  // (5.31) naam van de plaats waar de snelste post staat: de dichtstbijzijnde plaats uit de lijst, binnen 3 km
-      const PostPos &po = dienst == D_AMBU ? POSTEN_AMBU[RIJPOST_AMBU[pi]] : POSTEN_BRW[RIJPOST_BRW[pi]];
+      const PostPos &po = dienst == D_MMT ? POSTEN_AMBU[RIJPOST_AMBU[pi]] : POSTEN_BRW[RIJPOST_BRW[pi]];
       float bk = 3.0f;
       for (unsigned i = 0; i < sizeof(PLAATSEN) / sizeof(PLAATSEN[0]); i++) {
         if (!strcmp(PLAATSEN[i].naam, "HERTOGENBOSCH")) continue;
@@ -1839,8 +1839,8 @@ bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt, 
     }
   }
   else {
-    const PostPos *lijst = dienst == D_AMBU ? POSTEN_AMBU : POSTEN_BRW;
-    unsigned n = dienst == D_AMBU ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
+    const PostPos *lijst = dienst == D_MMT ? POSTEN_AMBU : POSTEN_BRW;
+    unsigned n = dienst == D_MMT ? sizeof(POSTEN_AMBU) / sizeof(POSTEN_AMBU[0]) : sizeof(POSTEN_BRW) / sizeof(POSTEN_BRW[0]);
     float best = 1e9f, cs = cosf(PLAATSEN[pi].lat * 0.0174533f);
     for (unsigned i = 0; i < n; i++) {
       float dy = (lijst[i].lat - PLAATSEN[pi].lat) * 111.2f, dx = (lijst[i].lon - PLAATSEN[pi].lon) * 111.2f * cs;
@@ -1851,7 +1851,7 @@ bool aanrijSchatting(const char *plaats, uint8_t dienst, int &schat, int &echt, 
     rij = best * 1.35f * 60.0f / 70.0f;
   }
   schat = (int)lroundf(uitruk + (rij < 1 ? 1 : rij));
-  echt = dienst == D_AMBU ? 8 : 9;
+  echt = dienst == D_MMT ? 8 : 9;
   return true;
 }
 // Teller per soort eenheid (5.20): "3 TS, 2 HV". Het woord voor een nummer ("TS 21-2432") is de soort; zonder woord de dienst.
