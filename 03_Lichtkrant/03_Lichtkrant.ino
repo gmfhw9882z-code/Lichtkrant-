@@ -82,7 +82,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.36 (17 dec)"
+#define VERSIE "5.37 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -332,7 +332,7 @@ int logN = 0, logPos = 0;
 // hoe lang de lichtkrant aan stond en hoe weinig stapelruimte er nog was. Bij het opstarten komt dat in "herstarts".
 #define RTC_MAGIE 0x5eed5eedUL
 RTC_NOINIT_ATTR uint32_t rtcMagie;
-RTC_NOINIT_ATTR volatile uint8_t rtcLus, rtcFeed;
+RTC_NOINIT_ATTR volatile uint8_t rtcLus, rtcFeed, rtcPad;  // rtcPad (5.37): welk verzoek de webserver bezig was (100 = in de server zelf)
 RTC_NOINIT_ATTR volatile uint32_t rtcMinuten, rtcStapelLus, rtcStapelFeed;
 TaskHandle_t feedHandle = nullptr;
 volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
@@ -3688,6 +3688,7 @@ void stuurFout(const char *waarom) {
 }
 
 void paginaHoofd() {
+  rtcPad = 4;
   if (server.header("If-None-Match") == PAGINA_ETAG) {  // telefoon heeft hem al: niets opnieuw sturen
     server.sendHeader("ETag", PAGINA_ETAG);
     server.sendHeader("Cache-Control", "max-age=300");
@@ -3871,9 +3872,10 @@ String bouwStatus() {
   o += "}}";
   return o;
 }
-void apiStatus() { stuurJson(bouwStatus()); }
+void apiStatus() { rtcPad = 2; stuurJson(bouwStatus()); }
 
 void apiMeldingen() {
+  rtcPad = 3;
   String o;
   o.reserve(10000);
   o += '[';
@@ -3904,6 +3906,7 @@ int argGetal(const char *naam, int min, int max, int oud) {
 
 // Alleen de velden die meegestuurd worden, veranderen. Meteen bewaard en meteen in gebruik.
 void apiInstellingen() {
+  rtcPad = 8;
   inst.helderMelding = argGetal("hm", 5, MAX_HELDER, inst.helderMelding);
   inst.helderRust = argGetal("hr", 1, 60, inst.helderRust);
   inst.nachtBegin = argGetal("nb", 0, 23, inst.nachtBegin);
@@ -4110,7 +4113,7 @@ String bouwEigen() {
   o += ']';
   return o;
 }
-void apiEigenLijst() { stuurJson(bouwEigen()); }
+void apiEigenLijst() { rtcPad = 5; stuurJson(bouwEigen()); }
 
 void apiEigen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -4152,7 +4155,7 @@ String bouwFav() {
   o += ']';
   return o;
 }
-void apiFavLijst() { stuurJson(bouwFav()); }
+void apiFavLijst() { rtcPad = 6; stuurJson(bouwFav()); }
 
 void apiFav() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -4231,11 +4234,12 @@ String bouwPlan() {
   o += ']';
   return o;
 }
-void apiPlanLijst() { stuurJson(bouwPlan()); }
+void apiPlanLijst() { rtcPad = 7; stuurJson(bouwPlan()); }
 
 // Alles wat de app bij het openen nodig heeft in één antwoord (13 dec): de webserver helpt maar één verbinding
 // tegelijk, dus vier aparte vragen achter elkaar maakten het laden traag en gevoelig voor haperingen.
 void apiStart() {
+  rtcPad = 1;
   String o;
   o.reserve(9000);
   o += "{\"s\":";
@@ -5330,11 +5334,11 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
     esp_reset_reason_t rr = esp_reset_reason();
     if (rtcMagie == RTC_MAGIE && (rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT)) {
       size_t n = strlen(ingang);
-      snprintf(ingang + n, sizeof(ingang) - n, " L%uF%u up%um stk%u/%u", (unsigned)rtcLus, (unsigned)rtcFeed, (unsigned)rtcMinuten,
+      snprintf(ingang + n, sizeof(ingang) - n, " L%uF%uP%u up%um stk%u/%u", (unsigned)rtcLus, (unsigned)rtcFeed, (unsigned)rtcPad, (unsigned)rtcMinuten,
                (unsigned)rtcStapelLus, (unsigned)rtcStapelFeed);
     }
     rtcMagie = RTC_MAGIE;
-    rtcLus = rtcFeed = 0; rtcMinuten = 0; rtcStapelLus = rtcStapelFeed = 99999;
+    rtcLus = rtcFeed = rtcPad = 0; rtcMinuten = 0; rtcStapelLus = rtcStapelFeed = 99999;
   }
   kopie(herstartLaatste, ingang, sizeof(herstartLaatste));
   String nieuw = String(ingang) + (log.length() ? " | " : "") + log;
@@ -5405,7 +5409,9 @@ void loop() {
   uint32_t m1 = millis(); meetDeel(0, m1 - m0);
   rtcLus = 2;
   server.laatLegeLos();
+  rtcPad = 100;
   server.handleClient();
+  rtcPad = 0;
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   rtcLus = 3;
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
