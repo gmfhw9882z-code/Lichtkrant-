@@ -314,7 +314,7 @@ class Effect {
     }
   }
 
-  // ---------- piemel (alleen via Yents eigen app): vliegt van links in, wordt stijf, spuit wit water, vliegt weg (geen vleugels meer, 17 dec). 15 s, dan opnieuw.
+  // ---------- piemel (alleen via Yents eigen app): vliegt van links in, wordt stijf, spuit wit water en vliegt rechts weg. 15 s, dan opnieuw.
   void schijf(float cx, float cy, float r, uint8_t c) {
     for (int dy = (int)floorf(-r); dy <= (int)ceilf(r); dy++)
       for (int dx = (int)floorf(-r); dx <= (int)ceilf(r); dx++)
@@ -330,12 +330,12 @@ class Effect {
     stijf = stijf * stijf * (3 - 2 * stijf);
     float bx, by = 40;
     if (t < 3.2f) { bx = -34 + 74 * (t / 3.2f); by = 38 + sinf(t * 5) * 4; }
-    else if (t < 10.2f) bx = 40;
-    else { float u = t - 10.2f; bx = 40 + u * u * 14 + u * 20; by = 40 - u * 12 - sinf(u * 6) * 3; }
+    else if (t < 9.5f) bx = 40;
+    else { float u = t - 9.5f; bx = 40 + u * u * 14 + u * 20; by = 40 - u * 12 - sinf(u * 6) * 3; }
     float L = 18 + 6 * stijf;
     float th0 = -0.5f * stijf;                             // omhoog als hij stijf is
     float krul = 0.75f * (1 - stijf) + (t < 3.2f ? sinf(t * 9) * 0.15f : 0);  // slap: buigt naar beneden
-    float wip = (t > 4.7f && t < 9.5f) ? sinf(t * 14) * 0.5f : 0;               // klopt mee met het spuiten
+    float wip = (t > 4.7f && t < 9.5f) ? sinf(t * 14) * 0.5f : 0;  // klopt mee met het spuiten
     float tx = bx, ty = by, hoek = th0;
     // ballen
     schijf(bx - 2, by + 4, 3.2f, HUID); schijf(bx + 3, by + 5, 3.2f, HUID);
