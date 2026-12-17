@@ -1521,9 +1521,11 @@ async function verversNu(){
   try{
     if(eersteKeer&&!DEMO){
       // alles in één keer: status, eigen deuntjes, favorieten en geplande berichten
-      const a=await api("/api/start");
-      s=a.s;VOORAF["/api/eigen"]=a.eigen;VOORAF["/api/fav"]=a.fav;VOORAF["/api/plan"]=a.plan;
-      bewaarStand(s,a);
+      let a=null;
+      try{a=await api("/api/start")}
+      catch(e0){laatsteFout="start: "+((e0&&e0.message)||e0);a=null}  // het grote antwoord lukt niet: dan de kleine status en de lijsten los (17 dec)
+      if(a){s=a.s;VOORAF["/api/eigen"]=a.eigen;VOORAF["/api/fav"]=a.fav;VOORAF["/api/plan"]=a.plan;bewaarStand(s,a)}
+      else{s=await api("/api/status");bewaarStand(s)}
     }else{s=await api("/api/status");bewaarStand(s)}
   }catch(e){
     laatsteFout=(e&&e.message)||String(e);
