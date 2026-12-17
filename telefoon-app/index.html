@@ -145,6 +145,7 @@ nav button{min-width:0}
 .draai{width:18px;height:18px;border:2px solid var(--lijn);border-top-color:var(--acc);border-radius:50%;animation:d .8s linear infinite;display:inline-block;vertical-align:-3px}
 @keyframes d{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#fxEmoji button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px}
 </style>
 </head>
 <body>
@@ -202,6 +203,19 @@ nav button{min-width:0}
   <button class="klein" id="bewaarFav" style="width:100%;margin-top:8px"><svg class="i" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>Bewaar als favoriet</button>
 
   <div class="kaart" id="planKaart" hidden><h2>Ingepland</h2><div id="planLijst"></div></div>
+
+<details class="kaart sec" id="s-effect">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg></span><span class="st"><b>Effecten</b><small>Vuurwerk, confetti, ballonnen en meer, altijd te starten</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut">Speelt altijd, ook 's nachts en ook als vuurwerk uit staat. Een echte melding gaat er wel voor.</p>
+    <div class="testen" id="fxLijst"></div>
+    <label class="veld">Emoji voor de emoji-regen (niets gekozen = allerlei)</label>
+    <div class="emojis" id="fxEmoji" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <label class="veld">Hoe lang</label>
+    <div class="seg" id="fxDuur"><button data-s="30" class="aan">30 s</button><button data-s="120">2 min</button><button data-s="0">Tot ik stop</button></div>
+    <button class="klein" id="fxStop" style="width:100%;margin-top:10px">Stop het effect</button>
+  </div>
+</details>
 </section>
 
 
@@ -1411,6 +1425,18 @@ $("tv").onchange=()=>{const v=$("tv").value.trim();if(v&&!/^\d{1,3}(\.\d{1,3}){3
 const knopApi=(id,pad,goed,data)=>$(id).onclick=async()=>{try{const r=await api(pad,data?data():{});toast(typeof goed==="function"?goed(r):goed)}catch(e){toast("Niet gelukt: "+e.message)}};
 knopApi("vuurwerkTest","/api/vuurwerk/test","Vuurwerk staat 20 seconden op het scherm");
 knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en vuurwerk");
+{ // Effecten (5.46)
+  const FX=[["Vuurwerk",0],["Confetti",1],["Ballonnen",2],["Emoji-regen",3],["Hartjesregen",3,0],["Sterrenhemel",4],["Disco",5],["Bubbels",6],["Sneeuw",7]];
+  let fxDuur=30,fxEmoji=-1;
+  const L=$("fxLijst");
+  FX.forEach(f=>{const b=document.createElement("button");b.className="klein";b.type="button";b.textContent=f[0];
+    b.onclick=async()=>{try{const d={soort:f[1],duur:fxDuur};if(f[1]===3)d.emoji=f.length>2?f[2]:(fxEmoji>=0?fxEmoji:"");await api("/api/effect",d);toast(f[0]+" staat aan")}catch(e){toast("Niet gelukt: "+e.message)}};L.appendChild(b)});
+  const E=$("fxEmoji");
+  EMOJI.e.forEach((e,i)=>{const b=document.createElement("button");b.className="klein";b.type="button";b.textContent=e[1][0];b.setAttribute("aria-label",e[0]);b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{fxEmoji=fxEmoji===i?-1:i;[...E.children].forEach((x,j)=>x.setAttribute("aria-pressed",j===fxEmoji?"true":"false"))};E.appendChild(b)});
+  [...$("fxDuur").children].forEach(b=>b.onclick=()=>{fxDuur=+b.dataset.s;[...$("fxDuur").children].forEach(x=>x.classList.toggle("aan",x===b))});
+  $("fxStop").onclick=async()=>{try{await api("/api/effect/stop",{x:1});toast("Effect gestopt")}catch(e){toast("Niet gelukt: "+e.message)}};
+}
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
 knopApi("pushTest","/api/push/test","Testbericht verstuurd. Kijk op je iPhone");
 knopApi("herhaal","/api/herhaal","Laatste melding staat weer op het scherm");

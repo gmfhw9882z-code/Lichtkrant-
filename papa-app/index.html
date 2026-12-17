@@ -31,6 +31,18 @@ button.stil{background:#3a3a3c;color:var(--tekst);margin-top:12px}
 #geluid.uit{background:#3a3a3c;color:var(--tekst)}
 #nu{color:var(--zacht);margin:0 0 14px;word-break:break-word}
 #nu b{color:var(--tekst)}
+.kleuren{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.kleuren button{width:52px;min-height:52px;height:52px;padding:0;border-radius:50%;border:3px solid transparent;background:var(--c)}
+.kleuren button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #000 inset}
+.kleuren .rb{background:conic-gradient(#f33,#fd0,#3e6,#49f,#c5f,#f33)}
+details{margin:0 0 14px}
+summary{font-size:20px;font-weight:700;padding:14px 4px;cursor:pointer;min-height:48px}
+.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.emo button{font-size:30px;min-height:56px;padding:0;background:#3a3a3c;border-radius:14px}
+.emo button[aria-pressed=true]{background:#fff}
+.fx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.fx button{font-size:20px;min-height:72px;padding:8px;background:#3a3a3c;color:#fff}
+.fx button b{font-size:30px;display:block;line-height:1.1}
 #melding{min-height:30px;font-size:20px;margin-top:6px;text-align:center}
 .goed{color:var(--groen)}.fout{color:var(--rood)}
 </style>
@@ -43,8 +55,11 @@ button.stil{background:#3a3a3c;color:var(--tekst);margin-top:12px}
 <h2 id="k1">Bericht op de lichtkrant</h2>
 <p id="nu">Even kijken...</p>
 <label for="tekst" class="tel" style="display:block;text-align:left">Typ hier je bericht:</label>
-<textarea id="tekst" maxlength="100" autocomplete="off"></textarea>
+<textarea id="tekst" autocomplete="off"></textarea>
 <div class="tel"><span id="tel">0</span> van 100 tekens</div>
+<p class="tel" style="text-align:left;margin:0 0 8px" id="kl">Kleur van de tekst:</p>
+<div class="kleuren" id="kleuren" role="group" aria-labelledby="kl"></div>
+<details><summary>Emoji erbij zetten</summary><div class="emo" id="emoB"></div></details>
 <div class="duur" role="group" aria-label="Hoelang">
 <button type="button" data-s="600" aria-pressed="true">10 minuten</button>
 <button type="button" data-s="3600" aria-pressed="false">1 uur</button>
@@ -52,6 +67,16 @@ button.stil{background:#3a3a3c;color:var(--tekst);margin-top:12px}
 </div>
 <button id="zet" type="button">Zet op de lichtkrant</button>
 <button id="weg" type="button" class="stil">Haal bericht weg</button>
+</section>
+
+<section aria-labelledby="k3">
+<h2 id="k3">Effecten</h2>
+<p class="tel" style="text-align:left;margin:0 0 12px">Tik op een effect om het 30 seconden op de lichtkrant te laten zien.</p>
+<div class="fx" id="fx"></div>
+<details><summary>Emoji kiezen voor de emoji-regen</summary>
+<p class="tel" style="text-align:left;margin:0 0 8px">Niets gekozen = allerlei emoji. Tik nog een keer om te wissen.</p>
+<div class="emo" id="emoR"></div></details>
+<button id="fxstop" type="button" class="stil">Stop het effect</button>
 </section>
 
 <section aria-labelledby="k2">
@@ -64,7 +89,37 @@ button.stil{background:#3a3a3c;color:var(--tekst);margin-top:12px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var duur=600,gl=null;
+var duur=600,gl=null,kl=0,emR=-1;
+var EM=["❤", "😀", "😂", "😍", "😎", "😢", "😡", "😮", "😉", "👍", "🎉", "🎂", "🎁", "🎄", "⭐", "☀", "🌧", "❄", "⚡", "🔥", "🚑", "🚒", "🚓", "🚁", "🔔", "⛄", "🍕", "⚽", "🐶", "🎵", "🌙", "🌈"];
+var KL=[['Wit','#ffffff'],['Rood','#ff3030'],['Oranje','#ff8000'],['Geel','#ffd000'],['Groen','#30e060'],['Blauw','#4090ff'],['Paars','#c050ff'],['Roze','#ff60b0'],['Regenboog','']];
+var FX=[['\uD83C\uDF86','Vuurwerk',0],['\uD83C\uDF8A','Confetti',1],['\uD83C\uDF88','Ballonnen',2],['\uD83D\uDE0E','Emoji-regen',3],['\u2764\uFE0F','Hartjesregen',3,0],['\u2728','Sterrenhemel',4],['\uD83E\uDEA9','Disco',5],['\uD83E\uDEE7','Bubbels',6],['\u2744\uFE0F','Sneeuw',7]];
+function tel(s){return Array.from(s).length}
+function kleurKnoppen(){var d=$('kleuren');KL.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.setAttribute('aria-label',k[0]);b.setAttribute('aria-pressed',i===0?'true':'false');if(k[1])b.style.setProperty('--c',k[1]);else b.className='rb';b.addEventListener('click',function(){kl=i;Array.prototype.forEach.call(d.children,function(x,j){x.setAttribute('aria-pressed',j===i?'true':'false')});$('tekst').style.color=k[1]||'#fff'});d.appendChild(b)})}
+function emojiKnoppen(){
+  var a=$('emoB'),r=$('emoR');
+  EM.forEach(function(e,i){
+    var b=document.createElement('button');b.type='button';b.textContent=e;b.setAttribute('aria-label','Emoji '+(i+1));
+    b.addEventListener('click',function(){var t=$('tekst'),v=Array.from(t.value);if(v.length+1>100)return;var s=t.selectionStart==null?t.value.length:t.selectionStart;t.value=t.value.slice(0,s)+e+t.value.slice(s);t.selectionStart=t.selectionEnd=s+e.length;$('tel').textContent=tel(t.value)});
+    a.appendChild(b);
+    var c=document.createElement('button');c.type='button';c.textContent=e;c.setAttribute('aria-pressed','false');c.setAttribute('aria-label','Emoji '+(i+1));
+    c.addEventListener('click',function(){emR=emR===i?-1:i;Array.prototype.forEach.call(r.children,function(x,j){x.setAttribute('aria-pressed',j===emR?'true':'false')})});
+    r.appendChild(c);
+  });
+}
+function effecten(){
+  var d=$('fx');
+  FX.forEach(function(f){
+    var b=document.createElement('button');b.type='button';
+    var i=document.createElement('b');i.textContent=f[0];b.appendChild(i);b.appendChild(document.createTextNode(f[1]));
+    b.addEventListener('click',function(){
+      var q='soort='+f[2];
+      if(f[2]===3)q+='&emoji='+(f.length>3?f[3]:(emR>=0?emR:''));
+      vraag('/api/papa/effect',q).then(function(r){if(r.ok){mld(f[1]+' staat aan.',true);status()}else mld('Dat lukte niet.',false)}).catch(function(){mld('Geen verbinding met de lichtkrant.',false)});
+    });
+    d.appendChild(b);
+  });
+  $('fxstop').addEventListener('click',function(){vraag('/api/papa/effect/stop','x=1').then(function(){mld('Het effect is gestopt.',true);status()}).catch(function(){mld('Geen verbinding met de lichtkrant.',false)})});
+}
 function mld(t,ok){var m=$('melding');m.textContent=t;m.className=ok?'goed':'fout';clearTimeout(mld.t);mld.t=setTimeout(function(){m.textContent=''},6000)}
 function vraag(pad,body){
   var c=new AbortController(),t=setTimeout(function(){c.abort()},6000);
@@ -81,18 +136,19 @@ function status(){
   vraag('/api/papa/status').then(function(s){
     gl=s.geluid?1:0;toonGeluid();
     var n=$('nu');n.textContent='';
-    if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst;n.appendChild(b)}
-    else n.textContent='Er staat nu geen bericht van jou op de lichtkrant.';
+    var fe=s.effect?' Effect: '+s.effect+'.':'';
+    if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst;n.appendChild(b);n.appendChild(document.createTextNode('.'+fe))}
+    else n.textContent='Er staat nu geen bericht van jou op de lichtkrant.'+fe;
   }).catch(function(){$('nu').textContent='Geen verbinding met de lichtkrant. Zit je telefoon op de wifi thuis?'});
 }
-$('tekst').addEventListener('input',function(){$('tel').textContent=this.value.length});
+$('tekst').addEventListener('input',function(){var v=Array.from(this.value);if(v.length>100)this.value=v.slice(0,100).join('');$('tel').textContent=tel(this.value)});kleurKnoppen();emojiKnoppen();effecten();
 Array.prototype.forEach.call(document.querySelectorAll('.duur button'),function(b){
   b.addEventListener('click',function(){duur=+b.dataset.s;Array.prototype.forEach.call(document.querySelectorAll('.duur button'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')})});
 });
 $('zet').addEventListener('click',function(){
   var t=$('tekst').value.trim();
   if(!t){mld('Typ eerst een bericht.',false);$('tekst').focus();return}
-  vraag('/api/papa/bericht','tekst='+encodeURIComponent(t)+'&duur='+duur).then(function(r){
+  vraag('/api/papa/bericht','tekst='+encodeURIComponent(t)+'&duur='+duur+'&k='+kl).then(function(r){
     if(r.ok){mld('Het bericht staat op de lichtkrant.',true);status()}else mld('Dat lukte niet.',false)
   }).catch(function(){mld('Geen verbinding met de lichtkrant.',false)});
 });
