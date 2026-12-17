@@ -8,9 +8,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,11 @@ jobs:
         run: |
           python3 p2000-app/maak_seinpost.py
           git diff --exit-code -- 03_Lichtkrant/Seinpost.h || { echo "Seinpost.h is niet bijgewerkt: draai python3 p2000-app/maak_seinpost.py en commit het resultaat"; exit 1; }
+
+      - name: Papa.h is up to date met papa-app/index.html
+        run: |
+          python3 papa-app/maak_papa.py
+          git diff --exit-code -- 03_Lichtkrant/Papa.h || { echo "Papa.h is niet bijgewerkt: draai python3 papa-app/maak_papa.py en commit het resultaat"; exit 1; }
 
       - uses: arduino/setup-arduino-cli@v2
 

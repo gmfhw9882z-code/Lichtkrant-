@@ -76,6 +76,7 @@
 #include "Meldingen.h"
 #include "Geluid.h"
 #include "Pagina.h"
+#include "Papa.h"  // versie 5.42: simpele pagina voor papa (papa-app/maak_papa.py)
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
@@ -85,7 +86,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.41 (17 dec)"
+#define VERSIE "5.42 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3742,6 +3743,49 @@ void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lich
   server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)SEINPOST_GZ, SEINPOST_GZ_LEN);
 }
 
+// ---------- Papa-pagina (versie 5.42): http://lichtkrant.local/papa
+// Heel simpel: alleen een bericht neerzetten/weghalen en het geluid aan of uit. De pagina gebruikt alleen deze vier
+// paden; ze kunnen niets anders wijzigen (vaste kleur, geen deuntje, duur alleen 10 min / 1 uur / tot stop).
+void paginaPapa() {
+  if (server.header("If-None-Match") == PAPA_ETAG) {
+    server.sendHeader("ETag", PAPA_ETAG);
+    server.sendHeader("Cache-Control", "max-age=300");
+    server.send(304);
+    return;
+  }
+  server.sendHeader("Content-Encoding", "gzip");
+  server.sendHeader("ETag", PAPA_ETAG);
+  server.sendHeader("Cache-Control", "max-age=300");
+  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)PAPA_GZ, PAPA_GZ_LEN);
+}
+void apiPapaStatus() {
+  String o = "{";
+  jsGetal(o, "geluid", inst.geluid ? 1 : 0, false);
+  jsGetal(o, "actief", bericht.actief ? 1 : 0, true);
+  char t[sizeof(bericht.tekst) * 4];
+  internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
+  jsVeld(o, "tekst", t, true);
+  o += '}';
+  stuurJson(o);
+}
+void apiPapaBericht() {
+  String t = server.arg("tekst");
+  t.trim();
+  if (!t.length()) { stuurFout("leeg bericht"); return; }
+  if (t.length() > 100) t = t.substring(0, 100);
+  long d = server.arg("duur").toInt();
+  if (d != 0 && d != 600 && d != 3600) d = 600;
+  startBericht(t, "#ffffff", "", d);
+  stuurOk();
+}
+void apiPapaGeluid() {
+  if (!server.hasArg("gl")) { stuurFout("geen keuze"); return; }
+  inst.geluid = server.arg("gl").toInt() ? 1 : 0;
+  bewaarInstellingen();
+  if (opslagFoutNu) { stuurFout("opslaan mislukt"); return; }
+  stuurOk();
+}
+
 String bouwStatus() {
   String o;
   o.reserve(4500);
@@ -5267,6 +5311,11 @@ void setup() {
   server.collectHeaders(kopjes, 1);
   server.on("/", HTTP_GET, paginaHoofd);
   server.on("/seinpost", HTTP_GET, paginaSeinpost);
+  server.on("/papa", HTTP_GET, paginaPapa);
+  server.on("/api/papa/status", HTTP_GET, apiPapaStatus);
+  server.on("/api/papa/bericht", HTTP_POST, apiPapaBericht);
+  server.on("/api/papa/bericht/stop", HTTP_POST, apiBerichtStop);
+  server.on("/api/papa/geluid", HTTP_POST, apiPapaGeluid);
   server.on("/api/status", HTTP_GET, apiStatus);
   server.on("/api/start", HTTP_GET, apiStart);
   server.on("/favicon.ico", HTTP_GET, []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); });

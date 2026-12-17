@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Maakt 03_Lichtkrant/Papa.h uit index.html (ingepakt met gzip, zodat hij snel laadt).
+Alleen nodig als je index.html zelf aanpast:  python3 maak_papa.py"""
+import gzip, hashlib, os
+
+hier = os.path.dirname(os.path.abspath(__file__))
+html = open(os.path.join(hier, "index.html"), "rb").read()
+gz = gzip.compress(html, compresslevel=9, mtime=0)
+etag = '"' + hashlib.sha1(html).hexdigest()[:12] + '"'
+regels = []
+for i in range(0, len(gz), 20):
+    regels.append("  " + ",".join("0x%02x" % b for b in gz[i:i + 20]) + ",")
+uit = os.path.join(hier, "..", "03_Lichtkrant", "Papa.h")
+with open(uit, "w", encoding="utf-8", newline="\n") as f:
+    f.write("// De pagina voor papa, ingepakt (gzip). Gemaakt door papa-app/maak_papa.py uit\n")
+    f.write("// papa-app/index.html. Niet met de hand aanpassen.\n")
+    f.write("#pragma once\n#include <Arduino.h>\n\n")
+    f.write("#define PAPA_ETAG %s\n" % ('"\\"' + etag.strip('"') + '\\""'))
+    f.write("const size_t PAPA_GZ_LEN = %d;  // %d bytes uitgepakt\n" % (len(gz), len(html)))
+    f.write("const uint8_t PAPA_GZ[] PROGMEM = {\n%s\n};\n" % "\n".join(regels))
+print("Papa.h: %d bytes ingepakt (%d uitgepakt), ETag %s" % (len(gz), len(html), etag))
