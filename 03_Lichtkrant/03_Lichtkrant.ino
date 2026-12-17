@@ -3808,7 +3808,7 @@ String bouwStatus() {
   jsVeld(o, "upd", updInfo, true);
   jsGetal(o, "uitS", updSoort, true);  // 0 niets, 1 proeftijd, 2 goedgekeurd, 3 teruggedraaid (5.23)
   jsVeld(o, "uitT", updUitslag, true);
-  jsGetal(o, "proefRest", (updSoort == 1 && millis() < 8000UL) ? (long)((8000UL - millis()) / 1000) : 0, true);
+  jsGetal(o, "proefRest", (updSoort == 1 && millis() < 180000UL) ? (long)((180000UL - millis()) / 1000) : 0, true);
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
@@ -4911,7 +4911,7 @@ void apiUpdateZoek() {
 void proefperiode() {
   static bool klaar = false;
   if (klaar) return;
-  if (millis() < 8UL * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
+  if (millis() < 3UL * 60 * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
   klaar = true;
   if (updPog > 0 && BOUW >= updPog) {  // proeftijd gehaald
     updPog = 0;
