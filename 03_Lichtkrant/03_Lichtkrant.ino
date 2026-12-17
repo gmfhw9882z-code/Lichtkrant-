@@ -85,7 +85,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.38 (17 dec)"
+#define VERSIE "5.39 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3894,7 +3894,7 @@ String bouwStatus() {
   jsGetal(o, "fa", noodFoutAmber, true);
   jsGetal(o, "fn", noodFoutNl, true);
   jsGetal(o, "sa", noodLaatsteAmber ? (long)((millis() - noodLaatsteAmber) / 1000) : -1, true);
-  jsGetal(o, "sn", noodLaatsteNl ? (long)((millis() - noodLaatsteNl) / 1000) : -1, false);
+  jsGetal(o, "sn", noodLaatsteNl ? (long)((millis() - noodLaatsteNl) / 1000) : -1, true);
   o += "}}";
   return o;
 }
