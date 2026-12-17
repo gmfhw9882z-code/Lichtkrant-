@@ -264,7 +264,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
   <div class="kaart">
     <h2>Onder de klok</h2>
     <div class="instel" style="border-top:0"><div class="t">Weer<small>Temperatuur, plaatje en regenkans (Open-Meteo, elk kwartier)</small></div><label class="knop"><input type="checkbox" id="wa" aria-label="Weer"><span></span></label></div>
-    <div class="instel"><div class="t">Weer op de achtergrond<small id="wnUitleg">Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: glinsters overdag, sterren &rsquo;s nachts</small></div><label class="knop"><input type="checkbox" id="wn" aria-label="Weer op de achtergrond"><span></span></label></div>
+    <div class="instel"><div class="t">Weer op de achtergrond<small id="wnUitleg">Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: overdag niets, sterren &rsquo;s nachts</small></div><label class="knop"><input type="checkbox" id="wn" aria-label="Weer op de achtergrond"><span></span></label></div>
     <div class="snel" id="weerBekijk" style="margin-bottom:4px"></div>
     <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
     <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
@@ -1236,7 +1236,7 @@ function bouwWeerBekijk(){
   [["echt","Echt weer"],["regen","Regen"],["sneeuw","Sneeuw"],["onweer","Onweer"],["zon","Zon"],["sterren","Sterren"],["wolken","Wolken"],["mist","Mist"]].forEach(([k,n])=>{
     const b=el("button",{className:"klein"+(weerBekijk===k?" acc":""),textContent:n});b.onclick=()=>{weerBekijk=k;bouwWeerBekijk();tekenKlok()};d.append(b)});
   $("weerTest").textContent=weerBekijk==="echt"?"Lichtkrant terug naar het echte weer":"Laat een minuut zien op de lichtkrant";
-  $("wnUitleg").textContent="Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: glinsters overdag, sterren 's nachts."+(S&&S.anim?" Nu op de lichtkrant: "+({geen:"niets",sneeuw:"sneeuw",regen:"regen",onweer:"onweer",zon:"glinsters",sterren:"sterren",wolken:"wolken",mist:"mist"}[S.anim]||S.anim)+".":"");
+  $("wnUitleg").textContent="Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: overdag niets, sterren 's nachts."+(S&&S.anim?" Nu op de lichtkrant: "+({geen:"niets",sneeuw:"sneeuw",regen:"regen",onweer:"onweer",zon:"niets (zon)",sterren:"sterren",wolken:"wolken",mist:"mist"}[S.anim]||S.anim)+".":"");
 }
 $("weerTest").onclick=async()=>{try{await api("/api/weer/test",{soort:weerBekijk==="echt"?"uit":weerBekijk,sterkte:2});toast(weerBekijk==="echt"?"Weer terug naar echt":"Een minuut op de lichtkrant (als er geen melding of bericht staat)")}catch(e){toast("Niet gelukt")}};
 $("kg").onchange=()=>{zet("kg",$("kg").checked?1:0);tekenKlok()};

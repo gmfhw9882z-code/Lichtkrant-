@@ -64,7 +64,7 @@ class WeerAnim {
       case WA_SNEEUW: sneeuw(g, vrij, nu, dt); break;
       case WA_REGEN: regen(g, vrij, dt); break;
       case WA_ONWEER: regen(g, vrij, dt); bliksem(g, vrij, nu); break;
-      case WA_ZON: glinster(g, vrij, nu, false); break;
+      case WA_ZON: break;  // zon: geen glinsters meer (Yent 17 dec)
       case WA_STERREN: glinster(g, vrij, nu, true); vallendeSter(g, vrij, nu, dt); break;
       case WA_WOLKEN: wolken(g, vrij, dt, opnieuw); break;
       case WA_MIST: mist(g, vrij, nu, opnieuw); break;
@@ -73,7 +73,7 @@ class WeerAnim {
 
   // aantal deeltjes per soort en sterkte (ook voor de app)
   int aantal() const {
-    static const uint8_t N[WA_AANTAL][3] = {{0, 0, 0}, {10, 18, 28}, {12, 20, 30}, {16, 24, 32}, {6, 8, 10}, {10, 14, 16}, {2, 3, 4}, {4, 5, 6}};
+    static const uint8_t N[WA_AANTAL][3] = {{0, 0, 0}, {10, 18, 28}, {12, 20, 30}, {16, 24, 32}, {0, 0, 0}, {10, 14, 16}, {2, 3, 4}, {4, 5, 6}};
     return N[soort][sterkte < 1 ? 0 : sterkte > 3 ? 2 : sterkte - 1];
   }
 
