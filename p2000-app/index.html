@@ -944,7 +944,7 @@ async function lkApi(pad, data) {
 async function lkProbe() {
   try {
     let j;
-    try { j = await lkDirect("/api/start", null, 2500); } catch (e) { j = await lkDirect("/api/start", null, 4000); }  // één nieuwe poging voordat we naar afstandsbediening schakelen
+    try { j = await lkDirect("/api/start", null, 2500); } catch (e) { try { j = await lkDirect("/api/start", null, 4000); } catch (e2) { j = { s: await lkDirect("/api/status", null, 5000) }; } }  // grote antwoord lukt niet: dan de kleine status (17 dec)
     if (!j || !j.s) throw new Error("geen lichtkrant");
     LK.modus = "direct"; LK.s = j.s; LK.eigen = j.eigen || []; LK.fav = j.fav || []; LK.plan = j.plan || []; lkSave();
   } catch (e) { LK.modus = lkTopicOk() ? "relay" : "geen"; }
