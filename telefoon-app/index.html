@@ -1426,7 +1426,7 @@ const knopApi=(id,pad,goed,data)=>$(id).onclick=async()=>{try{const r=await api(
 knopApi("vuurwerkTest","/api/vuurwerk/test","Vuurwerk staat 20 seconden op het scherm");
 knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en vuurwerk");
 { // Effecten (5.46)
-  const FX=[["Vuurwerk",0],["Confetti",1],["Ballonnen",2],["Emoji-regen",3],["Hartjesregen",3,0],["Sterrenhemel",4],["Disco",5],["Bubbels",6],["Sneeuw",7]];
+  const FX=[["Vuurwerk",0],["Confetti",1],["Ballonnen",2],["Emoji-regen",3],["Hartjesregen",3,0],["Sterrenhemel",4],["Disco",5],["Bubbels",6],["Sneeuw",7],["Vliegende piemel",8]];
   let fxDuur=30,fxEmoji=-1;
   const L=$("fxLijst");
   FX.forEach(f=>{const b=document.createElement("button");b.className="klein";b.type="button";b.textContent=f[0];
