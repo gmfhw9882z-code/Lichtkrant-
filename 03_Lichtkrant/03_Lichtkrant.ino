@@ -54,6 +54,9 @@
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
+#include <lwip/sockets.h>
+#include <fcntl.h>
+#include <errno.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
@@ -82,7 +85,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.37 (17 dec)"
+#define VERSIE "5.38 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -2076,18 +2079,41 @@ float zonFactor() {
 uint32_t thuisLaatst = 0;     // laatste keer dat de telefoon antwoordde
 volatile bool tvAan = false;
 bool poortOpen(const char *ip, uint16_t poort, int ms) {
+  // 5.38: rechtstreeks met een socket in plaats van WiFiClient::connect met time-out. De lichtkrant crashte steeds terwijl de
+  // feed-taak (fase 9) de telefoon controleerde en de webserver tegelijk een verzoek van de app bediende.
   IPAddress a;
   if (!a.fromString(ip)) return false;
-  WiFiClient c;
-  bool ok = c.connect(a, poort, ms);
-  c.stop();
+  int fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0) return false;
+  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+  struct sockaddr_in sa = {};
+  sa.sin_family = AF_INET;
+  sa.sin_port = htons(poort);
+  sa.sin_addr.s_addr = (uint32_t)a;
+  bool ok = false;
+  int r = connect(fd, (struct sockaddr *)&sa, sizeof(sa));
+  if (r == 0) ok = true;
+  else if (errno == EINPROGRESS) {
+    fd_set w;
+    FD_ZERO(&w);
+    FD_SET(fd, &w);
+    struct timeval tv = {ms / 1000, (ms % 1000) * 1000};
+    if (select(fd + 1, nullptr, &w, nullptr, &tv) > 0) {
+      int fout = 1;
+      socklen_t n = sizeof(fout);
+      ok = getsockopt(fd, SOL_SOCKET, SO_ERROR, &fout, &n) == 0 && fout == 0;
+    }
+  }
+  close(fd);
   return ok;
 }
 // iPhone: poort 62078 staat open zolang hij op de wifi is (ook vergrendeld, al antwoordt hij dan soms traag)
 void controleerAanwezig() {
   if (inst.stilAfwezig && inst.telIp[0]) {
+    rtcFeed = 11;  // 11 = telefoon controleren
     if (poortOpen(inst.telIp, 62078, 1500)) thuisLaatst = millis();
   }
+  rtcFeed = 12;  // 12 = tv controleren
   if (inst.tvZachter && inst.tvIp[0] && inst.tvPoort) tvAan = poortOpen(inst.tvIp, inst.tvPoort, 600);
   else tvAan = false;
 }
@@ -3782,7 +3808,7 @@ String bouwStatus() {
   jsVeld(o, "upd", updInfo, true);
   jsGetal(o, "uitS", updSoort, true);  // 0 niets, 1 proeftijd, 2 goedgekeurd, 3 teruggedraaid (5.23)
   jsVeld(o, "uitT", updUitslag, true);
-  jsGetal(o, "proefRest", (updSoort == 1 && millis() < 180000UL) ? (long)((180000UL - millis()) / 1000) : 0, true);
+  jsGetal(o, "proefRest", (updSoort == 1 && millis() < 8000UL) ? (long)((8000UL - millis()) / 1000) : 0, true);
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
@@ -4885,7 +4911,7 @@ void apiUpdateZoek() {
 void proefperiode() {
   static bool klaar = false;
   if (klaar) return;
-  if (millis() < 3UL * 60 * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
+  if (millis() < 8UL * 1000 || WiFi.status() != WL_CONNECTED || millis() - feedHartslag > 60000) return;
   klaar = true;
   if (updPog > 0 && BOUW >= updPog) {  // proeftijd gehaald
     updPog = 0;
