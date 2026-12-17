@@ -82,7 +82,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.35 (17 dec)"
+#define VERSIE "5.36 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -3665,7 +3665,19 @@ void stuurJson(const String &s) {
     return;
   }
   server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", s);
+  // 5.35: WebServer::send laat bij een trage verbinding (zwakke wifi, iPhone) stilletjes een stuk van het antwoord weg;
+  // de app kreeg dan een afgekapt antwoord ("antwoord onleesbaar"). Zelf schrijven en op een volle buffer wachten.
+  server.setContentLength(s.length());
+  server.send(200, "application/json", "");
+  WiFiClient &c = server.client();
+  const char *p = s.c_str();
+  size_t n = s.length();
+  uint32_t t0 = millis();
+  while (n && c.connected() && millis() - t0 < 8000) {
+    size_t w = c.write((const uint8_t *)p, n > 1436 ? 1436 : n);
+    if (w) { p += w; n -= w; t0 = millis(); }
+    else delay(5);
+  }
 }
 void stuurOk() { stuurJson("{\"ok\":1}"); }
 void stuurFout(const char *waarom) {
