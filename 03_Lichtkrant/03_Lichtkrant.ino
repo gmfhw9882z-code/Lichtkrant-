@@ -82,6 +82,7 @@
 #include "Papa.h"  // versie 5.42: simpele pagina voor papa (papa-app/maak_papa.py)
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
+#include "Effecten.h"  // versie 5.46: vuurwerk, confetti, ballonnen, emoji-regen en meer
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
 #include "Rijtijden.h"  // versie 5.28: vooraf uitgerekende rijtijden per plaats
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
@@ -89,7 +90,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.45 (17 dec)"
+#define VERSIE "5.46 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -246,7 +247,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -2234,7 +2235,7 @@ String ntfyJsonTekst(const String &r, const char *sleutel) {
 // Wat Seinpost op afstand mag doen: precies de paden uit de telefoon-app, maar niet wifi, herstart, wachtwoord of de .bin-update.
 const char *const AFSTAND_PADEN[] = {"/api/bericht", "/api/bericht/stop", "/api/test", "/api/herhaal", "/api/overzicht", "/api/feest", "/api/inst", "/api/speel",
                                      "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/weer/test",
-                                     "/api/push/test", "/api/nood", "/api/nood/test", "/api/nood/stop"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
+                                     "/api/push/test", "/api/nood", "/api/nood/test", "/api/nood/stop", "/api/effect", "/api/effect/stop"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
 bool afstandPadMag(const String &p) {
   for (unsigned i = 0; i < sizeof(AFSTAND_PADEN) / sizeof(AFSTAND_PADEN[0]); i++)
     if (p == AFSTAND_PADEN[i]) return true;
@@ -2524,32 +2525,20 @@ void tekenHeliVlucht(uint32_t t, uint32_t nu) {
   }
 }
 
-// ---------- vuurwerk (1 januari 00:00, één minuut)
-// Vuurpijlen gaan omhoog en spatten uiteen in vonken die vallen en uitdoven. Alleen de punten die
-// veranderen worden getekend (geen knipperen).
-#define MAX_VONK 120
-Vonk *vonken = nullptr;
-uint8_t *vuurNu = nullptr, *vuurVorig = nullptr;  // 128x34 kleurnummers (0 = zwart)
-uint32_t vuurVolgende = 0, vuurVorigeFrame = 0;
-const uint8_t VUUR_KLEUR[8][3] = {{0, 0, 0}, {255, 60, 60}, {255, 200, 0}, {60, 220, 90}, {80, 140, 255}, {220, 80, 255}, {255, 255, 255}, {255, 140, 0}};
+// ---------- vuurwerk (1 januari 00:00, één minuut; ook in de feestshow)
+// Versie 5.46: opnieuw gemaakt (Effecten.h): vuurpijlen met staart, ringen, dubbele ringen, treurwilgen, hartjes en knetter.
+// Hier boven in het scherm (34 rijen), de tekst staat eronder.
+Effect vuurEff;
 const char *vuurRegel1 = nullptr, *vuurRegel2 = nullptr;  // andere tekst onder het vuurwerk (feestshow)
-void stopVuurwerk() {
-  free(vonken); free(vuurNu); free(vuurVorig);
-  vonken = nullptr; vuurNu = vuurVorig = nullptr;
-}
+void stopVuurwerk() { vuurEff.eind(); }
 void tekenVuurwerk(uint32_t nu, bool alles) {
-  const int VH = 34;  // vuurwerk boven in het scherm, tekst eronder
-  if (!vonken) {
-    vonken = (Vonk *)calloc(MAX_VONK, sizeof(Vonk));
-    vuurNu = (uint8_t *)calloc(128 * VH, 1);
-    vuurVorig = (uint8_t *)calloc(128 * VH, 1);
-    if (!vonken || !vuurNu || !vuurVorig) { stopVuurwerk(); return; }
+  const int VH = 34;
+  if (!vuurEff.actief()) {
+    if (!vuurEff.begin(EF_VUURWERK, VH, 255)) return;
     alles = true;
-    vuurVorigeFrame = nu;
   }
   if (alles) {
     scherm->fillScreen(ZWART);
-    memset(vuurVorig, 0, 128 * VH);
     TijdNu t = tijdNu();
     char j[24];
     snprintf(j, sizeof(j), "%d", t.ok ? t.jaar : 2027);
@@ -2557,52 +2546,35 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
     inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
     inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
   }
-  float dt = (nu - vuurVorigeFrame) / 1000.0f;
-  if (dt > 0.1f) dt = 0.1f;
-  vuurVorigeFrame = nu;
-  // nieuwe vuurpijl
-  if ((int32_t)(nu - vuurVolgende) >= 0) {
-    vuurVolgende = nu + 350 + esp_random() % 500;
-    for (int i = 0; i < MAX_VONK; i++)
-      if (vonken[i].leven <= 0) {
-        vonken[i] = {(float)(14 + esp_random() % 100), (float)VH, 0, -(38.0f + esp_random() % 14), (uint8_t)(1 + esp_random() % 7), -1};
-        break;
-      }
-  }
-  memset(vuurNu, 0, 128 * VH);
-  for (int i = 0; i < MAX_VONK; i++) {
-    Vonk &v = vonken[i];
-    if (v.leven == 0) continue;
-    if (v.leven < 0) {  // pijl op weg omhoog; op het hoogste punt: uiteenspatten
-      v.y += v.vy * dt;
-      v.vy += 30 * dt;
-      if (v.vy > -6) {
-        int n = 0;
-        for (int k = 0; k < MAX_VONK && n < 18; k++)
-          if (vonken[k].leven == 0) {
-            float hoek = n * (2 * PI / 18), snel = 10 + esp_random() % 8;
-            vonken[k] = {v.x, v.y, cosf(hoek) * snel, sinf(hoek) * snel, v.kleur, (int16_t)(900 + esp_random() % 500)};
-            n++;
-          }
-        v.leven = 0;
-        continue;
-      }
-    } else {
-      v.x += v.vx * dt;
-      v.y += v.vy * dt;
-      v.vy += 14 * dt;
-      v.leven -= (int16_t)(dt * 1000);
-      if (v.leven <= 0) { v.leven = 0; continue; }
-    }
-    int16_t x = (int16_t)v.x, y = (int16_t)v.y;
-    if (x >= 0 && x < 128 && y >= 0 && y < VH) vuurNu[y * 128 + x] = v.leven < 0 ? 7 : (v.leven < 300 && (nu / 60) % 2 ? 0 : v.kleur);
-  }
-  for (int i = 0; i < 128 * VH; i++)
-    if (vuurNu[i] != vuurVorig[i]) {
-      const uint8_t *k = VUUR_KLEUR[vuurNu[i]];
-      scherm->drawPixel(i % 128, i / 128, scherm->color565(k[0], k[1], k[2]));
-    }
-  uint8_t *tmp = vuurVorig; vuurVorig = vuurNu; vuurNu = tmp;
+  vuurEff.stap(scherm, nu, alles);
+}
+
+// ---------- effecten op aanvraag (versie 5.46): altijd en overal af te spelen, ook 's nachts, vanuit de app en de papa-pagina
+Effect effEff;
+bool effectAan = false;
+uint32_t effectTot = 0;  // 0 = tot je stopt
+int8_t effectSoort = -1;
+void stopEffect() {
+  effEff.eind();
+  effectAan = false;
+  effectTot = 0;
+  effectSoort = -1;
+  schermOpnieuw = true;
+}
+bool startEffect(uint8_t soort, uint32_t seconden, uint8_t emo) {
+  if (soort >= EF_AANTAL) return false;
+  effEff.eind();
+  if (ESP.getMaxAllocHeap() < 14000 || !effEff.begin(soort, 64, emo)) { effectAan = false; return false; }
+  effectAan = true;
+  effectSoort = soort;
+  effectTot = seconden ? millis() + seconden * 1000UL : 0;
+  schermOpnieuw = true;
+  return true;
+}
+void tekenEffect(uint32_t nu, bool alles) {
+  if (!effEff.actief()) return;
+  if (alles) scherm->fillScreen(ZWART);
+  effEff.stap(scherm, nu, alles);
 }
 
 // ---------- feestshow (versie 5.1, knop in de app): optocht van ambulance, brandweer en politie,
@@ -3807,17 +3779,30 @@ void apiPapaStatus() {
   char t[sizeof(bericht.tekst) * 4];
   internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
   jsVeld(o, "tekst", t, true);
+  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? EF_NAAM[effectSoort] : "", true);
   o += '}';
   stuurJson(o);
 }
+// Kleuren die papa kan kiezen (vaste lijst, nummer 0-8)
+const char *const PAPA_KLEUR[9] = {"#ffffff", "#ff3030", "#ff8000", "#ffd000", "#30e060", "#4090ff", "#c050ff", "#ff60b0", "regenboog"};
 void apiPapaBericht() {
   String t = server.arg("tekst");
   t.trim();
   if (!t.length()) { stuurFout("leeg bericht"); return; }
-  if (t.length() > 100) t = t.substring(0, 100);
+  if (t.length() > 400) t = t.substring(0, 400);  // emoji nemen meer bytes dan letters; het scherm kapt zelf af
   long d = server.arg("duur").toInt();
   if (d != 0 && d != 600 && d != 3600) d = 600;
-  startBericht(t, "#ffffff", "", d);
+  int k = server.arg("k").toInt();
+  if (k < 0 || k > 8) k = 0;
+  startBericht(t, PAPA_KLEUR[k], "", d);
+  stuurOk();
+}
+void apiPapaEffect() {  // alleen de ingebouwde effecten, 30 seconden, emoji 0-31 of allerlei
+  int soort = server.arg("soort").toInt();
+  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
+  int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
+  if (emo < 0 || emo > 31) emo = 255;
+  if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
 void apiPapaGeluid() {
@@ -4155,6 +4140,19 @@ void apiBericht() {
   startBericht(t, server.arg("kleur").c_str(), server.arg("rtttl").c_str(), server.arg("duur").toInt());
   stuurOk();
 }
+
+// Effecten (versie 5.46): soort 0 vuurwerk, 1 confetti, 2 ballonnen, 3 emoji-regen, 4 sterrenhemel, 5 disco, 6 bubbels, 7 sneeuw.
+// duur in seconden (0 = tot je stopt), emoji 0-34 (alleen bij emoji-regen; leeg = allerlei).
+void apiEffect() {
+  int soort = server.arg("soort").toInt();
+  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
+  int duur = argGetal("duur", 0, 3600, 30);
+  int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
+  if (emo < 0 || emo >= EMOJI_AANTAL) emo = 255;
+  if (!startEffect(soort, duur, emo)) { stuurFout("geen geheugen vrij"); return; }
+  stuurOk();
+}
+void apiEffectStop() { stopEffect(); stuurOk(); }
 
 void apiBerichtStop() {
   bericht.actief = false;
@@ -5426,6 +5424,8 @@ void setup() {
   server.on("/api/papa/bericht", HTTP_POST, apiPapaBericht);
   server.on("/api/papa/bericht/stop", HTTP_POST, apiBerichtStop);
   server.on("/api/papa/geluid", HTTP_POST, apiPapaGeluid);
+  server.on("/api/papa/effect", HTTP_POST, apiPapaEffect);
+  server.on("/api/papa/effect/stop", HTTP_POST, apiEffectStop);
   server.on("/api/status", HTTP_GET, apiStatus);
   server.on("/api/start", HTTP_GET, apiStart);
   server.on("/favicon.ico", HTTP_GET, []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); });
@@ -5433,6 +5433,8 @@ void setup() {
   server.on("/api/inst", HTTP_POST, apiInstellingen);
   server.on("/api/bericht", HTTP_POST, apiBericht);
   server.on("/api/bericht/stop", HTTP_POST, apiBerichtStop);
+  server.on("/api/effect", HTTP_POST, apiEffect);
+  server.on("/api/effect/stop", HTTP_POST, apiEffectStop);
   server.on("/api/speel", HTTP_POST, apiSpeel);
   server.on("/api/eigen", HTTP_POST, apiEigen);
   server.on("/api/eigen", HTTP_GET, apiEigenLijst);
@@ -5656,6 +5658,7 @@ void loop() {
 
   if (info != I_GEEN && (int32_t)(nu - infoTot) >= 0) { info = I_GEEN; schermOpnieuw = true; }
   if (bericht.actief && bericht.duurMs && nu - bericht.start >= bericht.duurMs) { bericht.actief = false; schermOpnieuw = true; }
+  if (effectAan && effectTot && (int32_t)(nu - effectTot) >= 0) stopEffect();
   if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
 
   uint32_t w0 = millis();
@@ -5668,14 +5671,14 @@ void loop() {
   controleerNood(nu);
   controleerDuur();
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > melding > instelmodus > eigen bericht > klok
-  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : (apModus && instelschermNodig()) ? S_INSTELMODUS : feestTot ? S_FEEST
+  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : (apModus && instelschermNodig()) ? S_INSTELMODUS : effectAan ? S_EFFECT : feestTot ? S_FEEST
                 : bericht.actief ? S_BERICHT : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST;
-  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect
   switch (inhoud) {
     case S_INFO:
       if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
@@ -5697,6 +5700,9 @@ void loop() {
     case S_BERICHT:
       if (inrolStap(bericht.start, nu, false)) break;
       tekenBericht(nu, alles);
+      break;
+    case S_EFFECT:
+      tekenEffect(nu, alles);
       break;
     case S_FEEST:
       if (showAan) tekenShow(nu, alles);
