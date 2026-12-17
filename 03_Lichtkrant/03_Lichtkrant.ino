@@ -88,7 +88,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.43 (17 dec)"
+#define VERSIE "5.44 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -4780,11 +4780,22 @@ void updZet(const char *t) {
 // omleiding niet goed ("kon niet bij GitHub"). Geeft de statuscode van het laatste adres (200 = goed), of een negatief
 // getal bij een verbindingsfout. eind = het laatste adres; body = de tekst (alleen bij 200, mag nullptr zijn).
 char updDiag[40] = "";  // bij een fout: welke stap, TLS-fout en grootste vrije geheugenblok
+// 5.44: omleidingen mogen alleen naar GitHub zelf (github.com en *.githubusercontent.com), via https
+bool githubAdres(const String &u) {
+  if (!u.startsWith("https://")) return false;
+  int e = u.indexOf('/', 8);
+  String h = u.substring(8, e < 0 ? u.length() : e);
+  h.toLowerCase();
+  return h == "github.com" || h.endsWith(".github.com") || h.endsWith(".githubusercontent.com");
+}
 int haalGithub(String url, String &eind, String *body) {
   int mislukt = 0;
   for (int stap = 0; stap < 5; stap++) {
     WiFiClientSecure veilig;
-    veilig.setInsecure();  // net als de feed en het weer; het bestand zelf wordt door de ESP32 gecontroleerd
+    // 5.44: het certificaat van GitHub wordt nu echt gecontroleerd (ingebouwde lijst met vertrouwde instanties). Zonder dit kon
+    // iemand op het thuisnetwerk zich als GitHub voordoen en een eigen programma laten installeren.
+    if (!tijdGeldig()) return -104;  // een certificaat controleren kan alleen met de juiste tijd
+    veilig.useBuiltinCACertBundle();
     veilig.setTimeout(15);
     HTTPClient http;       // na de verbinding: wordt eerder opgeruimd
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
@@ -4807,7 +4818,7 @@ int haalGithub(String url, String &eind, String *body) {
     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
       String l = http.header("Location");
       http.end();
-      if (!l.length() || !l.startsWith("https://")) return -101;
+      if (!l.length() || !githubAdres(l)) return -101;
       url = l;
       continue;
     }
@@ -4889,7 +4900,9 @@ void autoBijwerken() {
   int nr = haalBouwnummer();
   if (nr < 0) {
     char f[60];
-    snprintf(f, sizeof(f), "GitHub fout %d %s", updCode, updDiag);
+    if (updCode == -104) snprintf(f, sizeof(f), "klok nog niet gezet, later opnieuw");
+    else if (updCode == -101) snprintf(f, sizeof(f), "omleiding buiten GitHub geweigerd");
+    else snprintf(f, sizeof(f), "GitHub fout %d %s", updCode, updDiag);
     updZet(f);
     updBezig = false;
     return;
@@ -4926,7 +4939,7 @@ void autoBijwerken() {
   updateScherm("NIEUWE VERSIE...", 0);
 
   WiFiClientSecure veilig;
-  veilig.setInsecure();
+  veilig.useBuiltinCACertBundle();  // 5.44: certificaat controleren (tijd is al gecontroleerd door haalGithub hierboven)
   veilig.setTimeout(20);
   updBewaar("pog", nr);  // voor de herstart bewaren welke bouw we proberen
   updBewaar("van", BOUW);
