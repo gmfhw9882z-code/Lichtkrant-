@@ -82,7 +82,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.33 (16 dec)"
+#define VERSIE "5.34 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -2748,23 +2748,25 @@ void tekenMelding(uint32_t nu, bool alles) {
   char etaTxt[24] = "", afstTxt[12] = "", vanTxt[24] = "", vanuit[16] = "";
   {
     int schat, echt;
-    if (aanrijSchatting(m.plaats, m.dienst, schat, echt, vanuit)) snprintf(etaTxt, sizeof(etaTxt), "~%d MIN", schat);
+    if (aanrijSchatting(m.plaats, m.dienst, schat, echt, vanuit)) snprintf(etaTxt, sizeof(etaTxt), "ETA: ~%d MIN", schat);
     if (metAfstand) snprintf(afstTxt, sizeof(afstTxt), "%d KM %s", (int)lroundf(afstKm), RICHTING8[((int)((afstGr + 22.5f) / 45.0f)) % 8]);
     if (vanuit[0]) snprintf(vanTxt, sizeof(vanTxt), "VAN %s", vanuit);
-    if (inst.striping && afstTxt[0]) { if (etaTxt[0]) strlcat(etaTxt, " ", sizeof(etaTxt)); strlcat(etaTxt, afstTxt, sizeof(etaTxt)); }
+    if (inst.striping && afstTxt[0]) {  // 5.34: de afstand erachter alleen als het geheel niet breder wordt dan 66 punten (de eenheden houden ruimte)
+      char samen[40];
+      snprintf(samen, sizeof(samen), "%s%s%s", etaTxt, etaTxt[0] ? " " : "", afstTxt);
+      if (tekstBreedte(samen, 1) <= 66) kopie(etaTxt, samen, sizeof(etaTxt));
+    }
   }
   int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
   int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
-  // Nieuwe melding (5.31): zachte overgang van boven naar beneden (eerste 0,45 s), daarna 3 s lang knippert de plaats in de dienstkleur
-  // en tikt de aanrijtijd erin. A0 (m.crit) en een UPDATE krijgen dit niet: die moeten meteen zichtbaar zijn.
+  // Nieuwe melding: zachte overgang van boven naar beneden (eerste 0,45 s). Knipperende plaats en inkomende aanrijtijd zijn in 5.34 weggehaald.
+  // A0 (m.crit) en een UPDATE krijgen de veeg niet: die moeten meteen zichtbaar zijn.
   uint32_t leeftijd = millis() - huidigStart;
   bool rustig = !m.crit && !m.update;
   bool veeg = rustig && leeftijd < 450;
-  bool nieuw = rustig && leeftijd >= 450 && leeftijd < 3450;
-  static bool vorigNieuw = false, vorigVeeg = false;
-  bool nieuwVoorbij = vorigNieuw && !nieuw;
+  static bool vorigVeeg = false;
   bool veegVoorbij = vorigVeeg && !veeg;
-  vorigNieuw = nieuw; vorigVeeg = veeg;
+  vorigVeeg = veeg;
   if (veegVoorbij) alles = true;
   int phaseVan = (vanTxt[0] && afstTxt[0] && !inst.striping) ? (int)((nu / 4000) % 2) : 0;
   {
@@ -2813,19 +2815,11 @@ void tekenMelding(uint32_t nu, bool alles) {
     }
   } else kopie(ehTekst, "EENHEID ONBEKEND", sizeof(ehTekst));
   schuif(ehTekst, 2, ehBreed, 14, 1, m.eenheden[0] ? WIT : GRIJS, nu, !alles);
-  if (etaTxt[0] && (alles || nieuw || nieuwVoorbij)) {  // de aanrijtijd tikt erin tijdens het nieuw-effect
-    int tekens = (int)strlen(etaTxt);
-    if (nieuw) { tekens = (int)((leeftijd - 450) / 150) + 1; if (tekens > (int)strlen(etaTxt)) tekens = (int)strlen(etaTxt); }
-    char tmp[24];
-    kopie(tmp, etaTxt, sizeof(tmp));
-    tmp[tekens] = 0;
+  if (etaTxt[0] && alles) {  // aanrijtijd (ETA) in grijs
     scherm->fillRect(126 - etaW, 14, etaW + 1, 8, ZWART);
-    tekst(tmp, 126 - etaW, 14, 1, k);
+    tekst(etaTxt, 126 - etaW, 14, 1, GRIJS);
   }
-  {
-    uint16_t pk = (nieuw && (nu / 250) % 2 == 0) ? k : WIT;
-    schuif(m.plaats, 2, 124, 24, 2, pk, nu, !(alles || nieuw || nieuwVoorbij));  // plaats altijd grootte 2
-  }
+  schuif(m.plaats, 2, 124, 24, 2, WIT, nu, !alles);  // plaats altijd grootte 2
   int16_t eind2;
   // UPDATE (zelfde incident, hogere prio of opgeschaald) staat vooraan in de omschrijving
   static char oms[180];
