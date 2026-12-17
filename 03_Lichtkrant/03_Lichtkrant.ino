@@ -55,6 +55,7 @@
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 #include <lwip/sockets.h>
+#include <lwip/netdb.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <HTTPClient.h>
@@ -88,7 +89,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.44 (17 dec)"
+#define VERSIE "5.45 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -886,6 +887,27 @@ static bool verwerkRegel(int welke) {
   return einde;
 }
 
+// 5.45: de crash van 17 dec (b112, uit het coredump) was een lwIP-controle ("assert") in de tcpip-taak, in dns_recv: het verwerken van
+// een DNS-antwoord. De ESP32-core zoekt namen altijd op met AF_UNSPEC (IPv4 én IPv6 samen); dat is de enige weg waarbij lwIP die
+// dubbele administratie bijhoudt. Wij gebruiken alleen IPv4. Daarom zoeken we de naam hier eerst op met alleen IPv4: dat komt in de
+// DNS-cache van lwIP, en de zoekopdracht van de bibliotheek daarna wordt uit die cache beantwoord zonder nieuw DNS-verkeer.
+// (Dit is een maatregel op een sterk vermoeden, geen bewezen oplossing: zie status "crash" na de volgende crash.)
+void dnsVoor(const String &url) {
+  int a = url.indexOf("://");
+  if (a < 0) return;
+  a += 3;
+  int e = url.length();
+  for (int k = a; k < (int)url.length(); k++) { char c = url[k]; if (c == '/' || c == ':' || c == '?') { e = k; break; } }
+  String h = url.substring(a, e);
+  if (!h.length() || isdigit((unsigned char)h[0])) return;  // al een IP-adres
+  struct addrinfo hints;
+  memset(&hints, 0, sizeof(hints));
+  hints.ai_family = AF_INET;
+  hints.ai_socktype = SOCK_STREAM;
+  struct addrinfo *res = nullptr;
+  if (lwip_getaddrinfo(h.c_str(), "80", &hints, &res) == 0 && res) lwip_freeaddrinfo(res);
+}
+
 bool haalOp(int welke) {
   WiFiClient gewoon;
   WiFiClientSecure veilig;
@@ -894,6 +916,7 @@ bool haalOp(int welke) {
   http.setTimeout(10000);
   http.setUserAgent("Lichtkrant/1.0");
   bool ok;
+  dnsVoor(welke == 0 ? BRON_HOOFD : BRON_RESERVE);
   if (welke == 0) ok = http.begin(gewoon, BRON_HOOFD);
   else {
     veilig.setInsecure();  // certificaat niet controleren: het zijn openbare meldingen
@@ -1142,6 +1165,7 @@ int noodHaal(const char *url, char *buf, size_t cap, int &fout) {
   http.setTimeout(8000);
   http.useHTTP10(true);  // geen chunked: dan is de stream gewoon de tekst
   http.setUserAgent("Lichtkrant");
+  dnsVoor(url);
   if (!http.begin(veilig, url)) { fout = -1; return -1; }
   http.addHeader("Accept", "application/json");
   int code = http.GET();
@@ -1990,11 +2014,13 @@ bool haalWeer() {
     bool ok = false;
     if (poging == 0) {
       u.replace("https://", "http://");
+      dnsVoor(u);
       WiFiClient gewoon;
       ok = h2.begin(gewoon, u);
       if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
       h2.end();
     } else {
+      dnsVoor(u);
       ok = h2.begin(veilig, u);
       if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
       h2.end();
@@ -2146,6 +2172,7 @@ int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *ta
   HTTPClient http;
   http.setTimeout(8000);
   String url = String("https://ntfy.sh/") + inst.pushTopic;
+  dnsVoor(url);
   if (!http.begin(veilig, url)) return -1;
   http.addHeader("Title", titel);
   http.addHeader("Priority", String(prio));
@@ -2249,6 +2276,7 @@ void pollAfstand() {
     http.setTimeout(8000);
     String since = afstandVorigeId.length() ? afstandVorigeId : (tijdGeldig() ? String((long)time(nullptr)) : String("30s"));
     String url = String("https://ntfy.sh/") + inst.pushTopic + "-bed/json?poll=1&since=" + since;
+    dnsVoor(url);
     if (!http.begin(veilig, url)) return;
     int code = http.GET();
     if (code == 200 && http.getSize() < 8000) body = http.getString();
@@ -4803,6 +4831,7 @@ int haalGithub(String url, String &eind, String *body) {
     http.setUserAgent("lichtkrant");
     const char *kop[] = {"Location"};
     http.collectHeaders(kop, 1);
+    dnsVoor(url);
     if (!http.begin(veilig, url)) return -100;
     int code = http.GET();
     feedHartslag = millis();
@@ -4946,6 +4975,7 @@ void autoBijwerken() {
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
+  dnsVoor(binAdres);
   t_httpUpdate_return r = httpUpdate.update(veilig, binAdres);
   feedHartslag = millis();
   if (r == HTTP_UPDATE_OK) {
