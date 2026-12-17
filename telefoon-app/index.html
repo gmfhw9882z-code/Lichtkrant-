@@ -17,7 +17,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
-body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+body{padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
 main{max-width:560px;margin:0 auto;padding:12px 16px 24px}
 h1{font-size:22px;font-weight:600;margin:4px 0 0}
 h2{font-size:16px;margin:0 0 8px;color:var(--tekst);font-weight:500}
@@ -119,7 +119,28 @@ input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);bac
 .wifi .naam{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .balk{display:flex;gap:2px;align-items:flex-end;height:16px}.balk i{width:4px;background:#4a505e;border-radius:1px}.balk i.v{background:var(--tekst)}
 .fout{color:var(--fout)}.goed{color:var(--ok)}
-details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
+details:not(.sec)>summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
+/* inklapbare onderdelen (v5.40) */
+.groep{font-size:13px;font-weight:500;color:var(--mut);margin:22px 4px 2px;letter-spacing:.01em}
+.alles{display:flex;justify-content:flex-end;margin:-2px 0 -4px}
+button.ghost{background:transparent;border-color:transparent;color:var(--mut);padding:0 4px;min-height:32px}
+details.sec{padding:0;margin:8px 0;overflow:hidden;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+details.sec[open]{border-color:#343a49}
+details.sec>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;cursor:pointer;list-style:none;color:var(--tekst);-webkit-user-select:none;user-select:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary:active{background:var(--kaart2)}
+details.sec>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r)}
+.ik{width:36px;height:36px;border-radius:10px;flex:none;display:grid;place-items:center;background:rgba(255,176,32,.11);color:var(--acc)}
+.ik svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.st{flex:1;min-width:0}.st b{display:block;font-weight:500;font-size:16px;line-height:1.25}
+.st small{display:block;color:var(--mut);font-size:13px;line-height:1.3;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.sec[open]>summary .st small{display:none}
+.chev{width:20px;height:20px;flex:none;stroke:var(--mut);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
+details.sec[open]>summary .chev{transform:rotate(180deg)}
+details.sec>.in{padding:2px 16px 16px;border-top:1px solid var(--lijn);animation:in .18s var(--ease)}
+details.sec>.in>.mut:first-child,details.sec>.in>.instel:first-child,details.sec>.in>.schuif:first-child{margin-top:4px}
+hr.sc{border:0;border-top:1px solid var(--lijn);margin:16px 0 12px}
+nav button{min-width:0}
 .demo{display:flex;gap:8px;align-items:baseline;background:var(--kaart);border:1px solid var(--lijn);color:var(--mut);font-size:13px;padding:8px 12px;border-radius:12px;margin-bottom:8px}.demo:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;transform:translateY(-1px)}
 .draai{width:18px;height:18px;border:2px solid var(--lijn);border-top-color:var(--acc);border-radius:50%;animation:d .8s linear infinite;display:inline-block;vertical-align:-3px}
 @keyframes d{to{transform:rotate(360deg)}}
@@ -147,22 +168,35 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
   <button class="klein" id="emojiKnop" type="button" aria-expanded="false" aria-controls="emojis" style="margin-top:8px">Emoji toevoegen</button>
   <div class="emojis" id="emojis" hidden></div>
 
-  <label class="veld">Kleur</label>
-  <div class="kleuren" id="kleuren"></div>
-  <div id="kiezerPlek"></div>
+<details class="kaart sec" id="s-kleur" open>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.4-1.2.3-2.4 1.6-2.4H17a4 4 0 0 0 4-4C21 6.9 17 3 12 3z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7.3" r=".8"/><circle cx="14.5" cy="7.3" r=".8"/></svg></span><span class="st"><b>Kleur</b><small>Tekstkleur van je bericht</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="kleuren" id="kleuren"></div>
+    <div id="kiezerPlek"></div>
+  </div>
+</details>
 
-  <label class="veld">Deuntje</label>
-  <div class="lijst" id="deuntjes"></div>
+<details class="kaart sec" id="s-deuntje">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Deuntje</b><small>Geluid dat bij je bericht speelt</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="lijst" id="deuntjes"></div>
+  </div>
+</details>
 
-  <label class="veld">Hoe lang</label>
-  <div class="seg" id="duur"></div>
+<details class="kaart sec" id="s-duurw" open>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 2h6M12 14l3-3"/><circle cx="12" cy="14" r="7.5"/></svg></span><span class="st"><b>Hoe lang en wanneer</b><small>Duur op het scherm, nu of ingepland</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <label class="veld">Hoe lang</label>
+    <div class="seg" id="duur"></div>
 
-  <label class="veld">Wanneer</label>
-  <div class="seg" id="wanneer"><button class="aan" data-w="nu">Nu</button><button data-w="later">Later</button></div>
-  <div id="later" hidden>
+    <label class="veld">Wanneer</label>
+    <div class="seg" id="wanneer"><button class="aan" data-w="nu">Nu</button><button data-w="later">Later</button></div>
+    <div id="later" hidden>
     <div class="rij" style="margin-top:8px"><input type="date" id="pDatum" style="flex:1.3"><input type="time" id="pTijd" style="flex:1"></div>
     <select id="pModus" aria-label="Herhalen" style="margin-top:8px"><option value="1">E&eacute;n keer</option><option value="2">Elke dag</option><option value="3">Elk jaar (verjaardag)</option><option value="4">Elke week (zelfde weekdag als de datum)</option></select>
+    </div>
   </div>
+</details>
 
   <button class="hoofd" id="verstuur">Op de lichtkrant zetten</button>
   <button class="klein" id="bewaarFav" style="width:100%;margin-top:8px"><svg class="i" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>Bewaar als favoriet</button>
@@ -170,121 +204,67 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
   <div class="kaart" id="planKaart" hidden><h2>Ingepland</h2><div id="planLijst"></div></div>
 </section>
 
-<!-- ============ MELDINGEN ============ -->
+
 <section class="tab" id="t-meldingen">
-  <div class="kaart">
-    <h2>Status</h2>
+<div class="alles"><button class="klein ghost" data-alles type="button">Alles inklappen</button></div>
+<h3 class="groep">Overzicht</h3>
+<details class="kaart sec" id="s-status" open>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="st"><b>Status</b><small>Stand van de lichtkrant</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <div class="status" id="status"></div>
   </div>
-  <div class="kaart">
-    <h2>Test een melding</h2>
+</details>
+<details class="kaart sec" id="s-dag">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="st"><b>Dagoverzicht</b><small>Meldingen per uur en dienst</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="rij" style="justify-content:flex-end"><button class="klein" id="dagOpScherm">Op het scherm</button></div>
+    <div id="week" style="margin-top:8px"></div>
+    <div id="dag" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-log">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="st"><b>Laatste 50 meldingen</b><small>Met tijd, dienst en plaats</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="rij" style="justify-content:flex-end"><button class="klein" id="logVervers">Vernieuwen</button></div>
+    <div id="log" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-test">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg></span><span class="st"><b>Test een melding</b><small>Laat zien en horen hoe een melding eruitziet</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <p class="mut">Laat zien en horen hoe een melding eruitziet. Telt niet mee voor vandaag.</p>
     <div class="testen" id="testen"></div>
     <div class="rij" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="klein" id="herhaal">Herhaal laatste echte melding</button><button class="klein" id="feestKnop">Feestshow</button></div>
   </div>
-  <div class="kaart">
-    <div class="kop"><h2 style="margin:0">Dagoverzicht</h2><button class="klein" id="dagOpScherm">Op het scherm</button></div>
-    <div id="week" style="margin-top:8px"></div>
-    <div id="dag" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
-  </div>
-  <div class="kaart">
-    <div class="kop"><h2 style="margin:0">Laatste 50 meldingen</h2><button class="klein" id="logVervers">Vernieuwen</button></div>
-    <div id="log" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
-  </div>
-</section>
-
-<!-- ============ INSTELLINGEN ============ -->
-<section class="tab" id="t-instellingen">
-  <div class="kaart">
-    <h2>Helderheid</h2>
-    <div class="schuif" style="border-top:0"><div class="kop"><span>Meldingen en berichten</span><span class="waarde" id="v-hm"></span></div><input type="range" aria-label="Helderheid meldingen en berichten" id="hm" min="5" max="96"></div>
-    <div class="schuif"><div class="kop"><span>Klok (rust)</span><span class="waarde" id="v-hr"></span></div><input type="range" aria-label="Helderheid klok" id="hr" min="1" max="60"></div>
-    <div class="instel"><div class="t">Lichtsensor<small id="lichtInfo">Past de helderheid aan het licht in de kamer aan</small></div><label class="knop"><input type="checkbox" id="ls" aria-label="Lichtsensor"><span></span></label></div>
-    <div class="instel"><div class="t">Volg de zon<small><span id="zonInfo">Overdag feller, na zonsondergang zachter (samen met de lichtsensor)</span></small></div><label class="knop"><input type="checkbox" id="zv" aria-label="Volg de zon"><span></span></label></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Geluid</h2>
-    <div class="instel" style="border-top:0"><div class="t">Geluid bij meldingen<small>Eigen berichten spelen altijd hun deuntje</small></div><label class="knop"><input type="checkbox" id="gl" aria-label="Geluid bij meldingen"><span></span></label></div>
-    <div class="schuif"><div class="kop"><span>Volume</span><span class="waarde" id="v-vol"></span></div><input type="range" aria-label="Volume" id="vol" min="1" max="10"></div>
-    <div class="instel nacht"><div class="t">Stil &rsquo;s nachts<small>Dan geen geluid bij meldingen</small></div>
-      <select id="nb" aria-label="Stil vanaf" style="width:auto"></select><span class="mut">tot</span><select id="ne" aria-label="Stil tot" style="width:auto"></select></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Geluid per soort melding</h2>
-    <div id="geluiden"></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Hoe lang een melding blijft staan</h2>
-    <div class="schuif" style="border-top:0"><div class="kop"><span>Normaal</span><span class="waarde" id="v-dl"></span></div><input type="range" aria-label="Meldingsduur normaal" id="dl" min="10" max="300" step="5"></div>
-    <div class="schuif"><div class="kop"><span>Als er meer meldingen wachten</span><span class="waarde" id="v-dk"></span></div><input type="range" aria-label="Meldingsduur als er meer wachten" id="dk" min="5" max="120" step="5"></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Striping en voertuigen</h2>
-    <div class="instel" style="border-top:0;padding-top:0"><div class="t">Striping in de lege hoeken<small>Nederlandse striping van politie, ambulance of brandweer naast de tekst</small></div><label class="knop"><input type="checkbox" id="st" aria-label="Striping in de lege hoeken"><span></span></label></div>
-    <div class="instel"><div class="t">Ambulance rechtsonder<small>Bij ambulancemeldingen met ruimte rechtsonder. Staat stil en lijkt te rijden; zwaailichten bij A0 en A1</small></div><label class="knop"><input type="checkbox" id="am" aria-label="Ambulance rechtsonder"><span></span></label></div>
-    <div class="instel"><div class="t">Brandweer en politie rechtsonder<small>Tankautospuit of politieauto, alleen als er genoeg ruimte is (anders niets)</small></div><label class="knop"><input type="checkbox" id="vt" aria-label="Brandweer en politie rechtsonder"><span></span></label></div>
-    <div class="instel"><div class="t">Lifeliner-helikopter<small>Vliegt bij een Lifeliner-melding eerst over het scherm, daarna rechtsonder met draaiende rotor</small></div><label class="knop"><input type="checkbox" id="hk" aria-label="Lifeliner-helikopter"><span></span></label></div>
-    <div class="paneel"><canvas class="led" id="stripVoorbeeld" width="512" height="256" aria-label="Voorbeeld van een melding met striping"></canvas></div>
-    <div class="seg" id="stripDienst" style="margin-top:8px"><button class="aan" data-d="AMBU">Ambulance A1</button><button data-d="AMBU2">A2</button><button data-d="BRW">Brandweer</button><button data-d="POL">Politie</button><button data-d="MMT">Lifeliner</button></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Eigen melodie&euml;n</h2>
-    <p class="mut">8 plekken. Plak een melodie als RTTTL-tekst, bijvoorbeeld <code>Toonladder:d=8,o=6,b=120:c,d,e,f,g,a,b,c7</code>. Daarna kies je hem bij berichten en meldingen.</p>
-    <div id="eigen"></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Plaatsen</h2>
+</details>
+<h3 class="groep">Instellingen voor meldingen</h3>
+<details class="kaart sec" id="s-plaatsen">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span><span class="st"><b>Plaatsen</b><small>Waar je meldingen voor wilt zien</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <p class="mut">Meldingen van alle diensten voor deze plaatsen. Tik op het kruisje om er een weg te halen.</p>
     <div class="plaatsen" id="plaatsen"></div>
     <div class="rij" style="margin-top:10px"><input type="text" id="nieuwPlaats" placeholder="Plaats toevoegen" autocapitalize="words"><button class="klein" id="plaatsErbij">Toevoegen</button></div>
     <div class="snel" id="plaatsTips" style="margin-top:8px"></div>
+    <div style="margin-top:12px">
+    <details><summary>Geavanceerd: filter als tekst, Lifeliner</summary>
+      <label class="veld" for="pl">Plaatsen (alle diensten), &eacute;&eacute;n per regel of met komma&rsquo;s</label><textarea id="pl" rows="3"></textarea>
+      <label class="veld" for="rg">Plaatsen in Brabant-Noord (alleen Lifeliner)</label><textarea id="rg" rows="4"></textarea>
+      <label class="veld" for="ll">Capcodes Lifeliner</label><input type="text" id="ll">
+      <button class="klein" id="filterOpslaan" style="margin-top:10px">Filter opslaan</button>
+    </details>
+    </div>
   </div>
-
-  <div class="kaart">
-    <h2>Klok</h2>
-    <div class="paneel"><canvas class="led" id="klokVoorbeeld" width="512" height="256" aria-label="Voorbeeld van de klok"></canvas></div>
-    <label class="veld">Thema</label>
-    <div class="kleuren" id="klokKleuren"></div>
-    <div id="klokKiezerPlek"></div>
-    <label class="veld">Eigen thema&rsquo;s</label>
-    <div class="kleuren" id="eigenThemas"></div>
-    <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:13px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
-    <div id="themaBewerk"></div>
-    <label class="veld">Cijfers</label>
-    <div class="seg" id="klokStijl"><button data-k="0">Gewoon</button><button data-k="1">Digitaal</button></div>
-    <div class="instel" style="border-top:0;margin-top:6px"><div class="t">Grote klok<small>Grotere cijfers als er niets aan de hand is</small></div><label class="knop"><input type="checkbox" id="kg" aria-label="Grote klok"><span></span></label></div>
+</details>
+<details class="kaart sec" id="s-duur">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg></span><span class="st"><b>Hoe lang een melding blijft staan</b><small>Normaal en als er meer wachten</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="schuif" style="border-top:0"><div class="kop"><span>Normaal</span><span class="waarde" id="v-dl"></span></div><input type="range" aria-label="Meldingsduur normaal" id="dl" min="10" max="300" step="5"></div>
+    <div class="schuif"><div class="kop"><span>Als er meer meldingen wachten</span><span class="waarde" id="v-dk"></span></div><input type="range" aria-label="Meldingsduur als er meer wachten" id="dk" min="5" max="120" step="5"></div>
   </div>
-
-  <div class="kaart">
-    <h2>Onder de klok</h2>
-    <div class="instel" style="border-top:0"><div class="t">Weer<small>Temperatuur, plaatje en regenkans (Open-Meteo, elk kwartier)</small></div><label class="knop"><input type="checkbox" id="wa" aria-label="Weer"><span></span></label></div>
-    <div class="instel"><div class="t">Weer op de achtergrond<small id="wnUitleg">Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: overdag niets, sterren &rsquo;s nachts</small></div><label class="knop"><input type="checkbox" id="wn" aria-label="Weer op de achtergrond"><span></span></label></div>
-    <div class="snel" id="weerBekijk" style="margin-bottom:4px"></div>
-    <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
-    <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
-    <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
-    <div class="instel" hidden><div class="t">Laatste meldingen elke minuut<small>Elke minuut: 20 seconden de klok, 20 seconden de laatste 5 meldingen, 20 seconden de klok</small></div><label class="knop"><input type="checkbox" id="cy" aria-label="Laatste meldingen elke minuut"><span></span></label></div>
-    <div class="instel"><div class="t">Lifeliner-radar<small>Bij een Lifeliner-melding een draaiende radar met de richting vanaf huis (alleen voor bekende plaatsen)</small></div><label class="knop"><input type="checkbox" id="ra" aria-label="Lifeliner-radar"><span></span></label></div>
-    <div class="instel"><div class="t">Geen zoemer voor&hellip;<small>Alleen tonen, geen geluid, voor de diensten die je hieronder aanzet</small></div></div>
-    <div class="instel"><div class="t">Ambulance</div><label class="knop"><input type="checkbox" id="x0" aria-label="Geen zoemer voor ambulance"><span></span></label></div>
-    <div class="instel"><div class="t">Brandweer</div><label class="knop"><input type="checkbox" id="x1" aria-label="Geen zoemer voor brandweer"><span></span></label></div>
-    <div class="instel"><div class="t">Politie</div><label class="knop"><input type="checkbox" id="x2" aria-label="Geen zoemer voor politie"><span></span></label></div>
-    <div class="instel"><div class="t">Lifeliner</div><label class="knop"><input type="checkbox" id="x3" aria-label="Geen zoemer voor Lifeliner"><span></span></label></div>
-    <div class="instel"><div class="t">Overig</div><label class="knop"><input type="checkbox" id="x4" aria-label="Geen zoemer voor overig"><span></span></label></div>
-    <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
-    <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
-    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
-    <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Noodmeldingen</h2>
+</details>
+<details class="kaart sec" id="s-nood">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span><span class="st"><b>Noodmeldingen</b><small>AMBER Alert en NL-Alert</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <div class="instel" style="border-top:0"><div class="t">AMBER Alert<small>Vermist kind in levensgevaar (Burgernet/politie, heel Nederland). Hele scherm knippert, sirene en pushbericht. Staat daarna in de wisselregel tot het sluitbericht</small></div><label class="knop"><input type="checkbox" id="na" aria-label="AMBER Alert"><span></span></label></div>
     <label class="veld" for="nv">Vermist Kind Alert (Burgernet, regionaal)</label>
     <select id="nv" aria-label="Vermist Kind Alert"><option value="0">Uit</option><option value="1">Alleen in mijn omgeving</option><option value="2">Heel Nederland</option></select>
@@ -294,18 +274,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <div class="rij" style="margin-top:8px;gap:8px"><button class="klein" id="noodTest">Test AMBER Alert</button><button class="klein" id="noodTestNl">Test NL-Alert</button><button class="klein rood" id="noodStop">Stop</button></div>
     <p class="mut" style="margin-top:8px">Omgeving = rond het adres van het weer (Den Bosch). Gewone Burgernet-acties van je buurt hebben geen openbare bron; stuur die door met Seinpost of een iPhone-opdracht (zie Seinpost &gt; Lichtkrant &gt; Noodmeldingen).</p>
   </div>
-
-  <div class="kaart">
-    <h2>Verjaardag</h2>
-    <div class="instel" style="border-top:0"><div class="t">Verjaardag vieren<small>Om 8:00, 12:00 en 18:00 HIEP HIEP HOERA in regenboogkleuren met Happy Birthday, en de hele dag onder de klok</small></div><label class="knop"><input type="checkbox" id="va" aria-label="Verjaardag vieren"><span></span></label></div>
-    <div class="rij" style="margin-top:8px;gap:8px;align-items:center"><label class="veld" style="margin:0" for="vjDag">Datum</label>
-      <select id="vjDag" aria-label="Dag" style="width:auto"></select><select id="vjMaand" aria-label="Maand" style="width:auto"></select></div>
-    <label class="veld" for="vn">Naam op het scherm</label>
-    <div class="rij"><input type="text" id="vn" maxlength="20" autocapitalize="characters"><button class="klein" id="jarigTest">Test</button></div>
-  </div>
-
-  <div class="kaart">
-    <h2>Pushbericht op je iPhone</h2>
+</details>
+<details class="kaart sec" id="s-push">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="st"><b>Pushbericht op je iPhone</b><small>Ook als je niet thuis bent, via ntfy</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <div class="instel" style="border-top:0"><div class="t">Pushberichten aan<small>Ook als je niet thuis bent. Gaat via ntfy.sh (gratis)</small></div><label class="knop"><input type="checkbox" id="pa" aria-label="Pushberichten aan"><span></span></label></div>
     <div class="instel"><div class="t">Bij A0 (reanimatie)<small>Met hoge prioriteit</small></div><label class="knop"><input type="checkbox" id="p0" aria-label="Bij A0 (reanimatie)"><span></span></label></div>
     <div class="instel"><div class="t">Bij de Lifeliner<small>Elke Lifeliner-melding in Brabant-Noord</small></div><label class="knop"><input type="checkbox" id="p1" aria-label="Bij de Lifeliner"><span></span></label></div>
@@ -323,9 +295,116 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <p class="mut">Wie het onderwerp kent, kan de berichten ook lezen. Houd het dus voor jezelf.</p>
     <button class="klein" id="pushTest">Test</button>
   </div>
+</details>
+</section>
 
-  <div class="kaart">
-    <h2>Slimme stilte</h2>
+<section class="tab" id="t-scherm">
+<div class="alles"><button class="klein ghost" data-alles type="button">Alles inklappen</button></div>
+<details class="kaart sec" id="s-helder" open>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></span><span class="st"><b>Helderheid</b><small>Meldingen, klok, lichtsensor en zon</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="schuif" style="border-top:0"><div class="kop"><span>Meldingen en berichten</span><span class="waarde" id="v-hm"></span></div><input type="range" aria-label="Helderheid meldingen en berichten" id="hm" min="5" max="96"></div>
+    <div class="schuif"><div class="kop"><span>Klok (rust)</span><span class="waarde" id="v-hr"></span></div><input type="range" aria-label="Helderheid klok" id="hr" min="1" max="60"></div>
+    <div class="instel"><div class="t">Lichtsensor<small id="lichtInfo">Past de helderheid aan het licht in de kamer aan</small></div><label class="knop"><input type="checkbox" id="ls" aria-label="Lichtsensor"><span></span></label></div>
+    <div class="instel"><div class="t">Volg de zon<small><span id="zonInfo">Overdag feller, na zonsondergang zachter (samen met de lichtsensor)</span></small></div><label class="knop"><input type="checkbox" id="zv" aria-label="Volg de zon"><span></span></label></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-klok">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="st"><b>Klok</b><small>Thema, cijfers en grote klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="paneel"><canvas class="led" id="klokVoorbeeld" width="512" height="256" aria-label="Voorbeeld van de klok"></canvas></div>
+    <label class="veld">Thema</label>
+    <div class="kleuren" id="klokKleuren"></div>
+    <div id="klokKiezerPlek"></div>
+    <label class="veld">Eigen thema&rsquo;s</label>
+    <div class="kleuren" id="eigenThemas"></div>
+    <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:13px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
+    <div id="themaBewerk"></div>
+    <label class="veld">Cijfers</label>
+    <div class="seg" id="klokStijl"><button data-k="0">Gewoon</button><button data-k="1">Digitaal</button></div>
+    <div class="instel" style="border-top:0;margin-top:6px"><div class="t">Grote klok<small>Grotere cijfers als er niets aan de hand is</small></div><label class="knop"><input type="checkbox" id="kg" aria-label="Grote klok"><span></span></label></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-weer">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17 18z"/></svg></span><span class="st"><b>Weer</b><small>Onder de klok en op de achtergrond</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Weer<small>Temperatuur, plaatje en regenkans (Open-Meteo, elk kwartier)</small></div><label class="knop"><input type="checkbox" id="wa" aria-label="Weer"><span></span></label></div>
+    <div class="instel"><div class="t">Weer op de achtergrond<small id="wnUitleg">Achter de klok regent, sneeuwt, onweert of mist het zoals buiten. Helder: overdag niets, sterren &rsquo;s nachts</small></div><label class="knop"><input type="checkbox" id="wn" aria-label="Weer op de achtergrond"><span></span></label></div>
+    <div class="snel" id="weerBekijk" style="margin-bottom:4px"></div>
+    <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-klokx">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span><span class="st"><b>Extra&rsquo;s op de klok</b><small>Jaarteller, nachtklok, vuurwerk en seizoen</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
+    <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
+    <div class="instel" hidden><div class="t">Laatste meldingen elke minuut<small>Elke minuut: 20 seconden de klok, 20 seconden de laatste 5 meldingen, 20 seconden de klok</small></div><label class="knop"><input type="checkbox" id="cy" aria-label="Laatste meldingen elke minuut"><span></span></label></div>
+    <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
+    <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
+    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
+    <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-strip">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M3 16v-4l2-5h14l2 5v4z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/><path d="M3 12h18"/></svg></span><span class="st"><b>Striping en voertuigen</b><small>Hoeken, voertuigen, helikopter en radar</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0;padding-top:0"><div class="t">Striping in de lege hoeken<small>Nederlandse striping van politie, ambulance of brandweer naast de tekst</small></div><label class="knop"><input type="checkbox" id="st" aria-label="Striping in de lege hoeken"><span></span></label></div>
+    <div class="instel"><div class="t">Ambulance rechtsonder<small>Bij ambulancemeldingen met ruimte rechtsonder. Staat stil en lijkt te rijden; zwaailichten bij A0 en A1</small></div><label class="knop"><input type="checkbox" id="am" aria-label="Ambulance rechtsonder"><span></span></label></div>
+    <div class="instel"><div class="t">Brandweer en politie rechtsonder<small>Tankautospuit of politieauto, alleen als er genoeg ruimte is (anders niets)</small></div><label class="knop"><input type="checkbox" id="vt" aria-label="Brandweer en politie rechtsonder"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner-helikopter<small>Vliegt bij een Lifeliner-melding eerst over het scherm, daarna rechtsonder met draaiende rotor</small></div><label class="knop"><input type="checkbox" id="hk" aria-label="Lifeliner-helikopter"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner-radar<small>Bij een Lifeliner-melding een draaiende radar met de richting vanaf huis (alleen voor bekende plaatsen)</small></div><label class="knop"><input type="checkbox" id="ra" aria-label="Lifeliner-radar"><span></span></label></div>
+    <div class="paneel"><canvas class="led" id="stripVoorbeeld" width="512" height="256" aria-label="Voorbeeld van een melding met striping"></canvas></div>
+    <div class="seg" id="stripDienst" style="margin-top:8px"><button class="aan" data-d="AMBU">Ambulance A1</button><button data-d="AMBU2">A2</button><button data-d="BRW">Brandweer</button><button data-d="POL">Politie</button><button data-d="MMT">Lifeliner</button></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-aanzet">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span><span class="st"><b>Bij het aanzetten</b><small>Zelftest en opstartanimatie</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Zelftest<small>Rood, groen, blauw en wit over het hele scherm, dan het nummer van elk paneel</small></div><label class="knop"><input type="checkbox" id="zt" aria-label="Zelftest"><span></span></label></div>
+    <div class="instel"><div class="t">Opstartanimatie<small>De ambulance rijdt het scherm op</small></div><label class="knop"><input type="checkbox" id="oa" aria-label="Opstartanimatie"><span></span></label></div>
+  </div>
+</details>
+</section>
+
+<section class="tab" id="t-geluid">
+<div class="alles"><button class="klein ghost" data-alles type="button">Alles inklappen</button></div>
+<details class="kaart sec" id="s-geluid" open>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span><span class="st"><b>Geluid</b><small>Aan of uit, volume en stil &rsquo;s nachts</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Geluid bij meldingen<small>Eigen berichten spelen altijd hun deuntje</small></div><label class="knop"><input type="checkbox" id="gl" aria-label="Geluid bij meldingen"><span></span></label></div>
+    <div class="schuif"><div class="kop"><span>Volume</span><span class="waarde" id="v-vol"></span></div><input type="range" aria-label="Volume" id="vol" min="1" max="10"></div>
+    <div class="instel nacht"><div class="t">Stil &rsquo;s nachts<small>Dan geen geluid bij meldingen</small></div>
+      <select id="nb" aria-label="Stil vanaf" style="width:auto"></select><span class="mut">tot</span><select id="ne" aria-label="Stil tot" style="width:auto"></select></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-soort">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="st"><b>Geluid per soort melding</b><small>Welk geluid bij welke melding</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div id="geluiden"></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-zoemer">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg></span><span class="st"><b>Alleen tonen, geen geluid</b><small>Per dienst de zoemer uit</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel"><div class="t">Geen zoemer voor&hellip;<small>Alleen tonen, geen geluid, voor de diensten die je hieronder aanzet</small></div></div>
+    <div class="instel"><div class="t">Ambulance</div><label class="knop"><input type="checkbox" id="x0" aria-label="Geen zoemer voor ambulance"><span></span></label></div>
+    <div class="instel"><div class="t">Brandweer</div><label class="knop"><input type="checkbox" id="x1" aria-label="Geen zoemer voor brandweer"><span></span></label></div>
+    <div class="instel"><div class="t">Politie</div><label class="knop"><input type="checkbox" id="x2" aria-label="Geen zoemer voor politie"><span></span></label></div>
+    <div class="instel"><div class="t">Lifeliner</div><label class="knop"><input type="checkbox" id="x3" aria-label="Geen zoemer voor Lifeliner"><span></span></label></div>
+    <div class="instel"><div class="t">Overig</div><label class="knop"><input type="checkbox" id="x4" aria-label="Geen zoemer voor overig"><span></span></label></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-melodie">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Eigen melodie&euml;n</b><small>8 plekken voor je eigen deuntjes</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut">8 plekken. Plak een melodie als RTTTL-tekst, bijvoorbeeld <code>Toonladder:d=8,o=6,b=120:c,d,e,f,g,a,b,c7</code>. Daarna kies je hem bij berichten en meldingen.</p>
+    <div id="eigen"></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-stilte">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="st"><b>Slimme stilte</b><small>Als niemand thuis is of de tv aan staat</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <div class="instel" style="border-top:0"><div class="t">Stil als niemand thuis is<small>Geen geluid als je telefoon 20 minuten niet op de wifi is gezien</small></div><label class="knop"><input type="checkbox" id="sa" aria-label="Stil als niemand thuis is"><span></span></label></div>
     <div class="rij" style="margin-top:8px;align-items:center;gap:8px"><button class="klein" id="mijnTel">Dit is mijn telefoon</button><span class="mut" id="telInfo"></span></div>
     <div class="instel"><div class="t">Zachter als de tv aan is<small>De lichtkrant kijkt elke minuut of de tv op de wifi reageert</small></div><label class="knop"><input type="checkbox" id="tz" aria-label="Zachter als de tv aan is"><span></span></label></div>
@@ -334,15 +413,44 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     <p class="mut" id="tvInfo" style="margin-top:6px"></p>
     <div class="schuif"><div class="kop"><span>Volume als de tv aan is</span><span class="waarde" id="v-tw"></span></div><input type="range" aria-label="Volume als de tv aan is" id="tw" min="1" max="10"></div>
   </div>
+</details>
+</section>
 
-  <div class="kaart">
-    <h2>Bij het aanzetten</h2>
-    <div class="instel" style="border-top:0"><div class="t">Zelftest<small>Rood, groen, blauw en wit over het hele scherm, dan het nummer van elk paneel</small></div><label class="knop"><input type="checkbox" id="zt" aria-label="Zelftest"><span></span></label></div>
-    <div class="instel"><div class="t">Opstartanimatie<small>De ambulance rijdt het scherm op</small></div><label class="knop"><input type="checkbox" id="oa" aria-label="Opstartanimatie"><span></span></label></div>
+<section class="tab" id="t-meer">
+<div class="alles"><button class="klein ghost" data-alles type="button">Alles inklappen</button></div>
+  <div class="kaart" id="apUitleg" hidden>
+    <h2>Lichtkrant instellen</h2>
+    <p>Kies hieronder je eigen wifi en typ het wachtwoord. Daarna verbindt de lichtkrant zichzelf en zie je op het scherm het adres om deze pagina later terug te vinden.</p>
   </div>
-
-  <div class="kaart">
-    <h2>Siri en Opdrachten</h2>
+<details class="kaart sec" id="s-wifi">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></svg></span><span class="st"><b>Wifi</b><small>Netwerk kiezen en verbinden</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p id="wifiNu"></p>
+    <hr class="sc">
+    <div class="rij" style="justify-content:space-between"><b>Netwerken in de buurt</b><button class="klein" id="zoek">Zoeken</button></div>
+    <div id="netwerken" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
+    <div id="wifiForm" hidden style="margin-top:12px">
+      <label class="veld" for="ssid">Netwerknaam</label><input type="text" id="ssid" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <label class="veld" for="pw">Wachtwoord</label>
+      <div class="rij"><input type="password" id="pw" autocomplete="current-password"><button class="klein" id="toonPw" type="button">Toon</button></div>
+      <button class="hoofd" id="verbind">Verbinden</button>
+    </div>
+    <p id="wifiMelding" style="margin-top:10px"></p>
+  </div>
+</details>
+<details class="kaart sec" id="s-verj">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 20h16v-6H4zM4 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2M12 8V5M12 3.2c.8.8.8 1.8 0 2.6-.8-.8-.8-1.8 0-2.6z"/></svg></span><span class="st"><b>Verjaardag</b><small>Datum, naam en feestshow</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Verjaardag vieren<small>Om 8:00, 12:00 en 18:00 HIEP HIEP HOERA in regenboogkleuren met Happy Birthday, en de hele dag onder de klok</small></div><label class="knop"><input type="checkbox" id="va" aria-label="Verjaardag vieren"><span></span></label></div>
+    <div class="rij" style="margin-top:8px;gap:8px;align-items:center"><label class="veld" style="margin:0" for="vjDag">Datum</label>
+      <select id="vjDag" aria-label="Dag" style="width:auto"></select><select id="vjMaand" aria-label="Maand" style="width:auto"></select></div>
+    <label class="veld" for="vn">Naam op het scherm</label>
+    <div class="rij"><input type="text" id="vn" maxlength="20" autocapitalize="characters"><button class="klein" id="jarigTest">Test</button></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-siri">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="st"><b>Siri en Opdrachten</b><small>Een bericht met je stem</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <p class="mut">Zeg &ldquo;Hey Siri, lichtkrant&rdquo; en er staat een bericht op het scherm. Werkt alleen als je telefoon thuis op de wifi zit.</p>
     <label class="veld" for="siriTekst">Tekst</label><input type="text" id="siriTekst" value="ETEN IS KLAAR!">
     <label class="veld" for="siriDeun">Deuntje</label><select id="siriDeun"></select>
@@ -355,27 +463,19 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
     </ol>
     <p class="mut" style="margin-top:6px">Ook handig: <code>?fav=1</code> zet favoriet 1 op het scherm, <code>?stop=1</code> haalt het bericht weg.</p>
   </div>
-
-
-  <div class="kaart">
-    <h2>Back-up</h2>
+</details>
+<details class="kaart sec" id="s-back">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg></span><span class="st"><b>Back-up</b><small>Bewaren en terugzetten</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <p class="mut">Bewaar al je instellingen, eigen melodie&euml;n, favorieten en planning in een bestand. Na een update of reset zet je ze zo terug. Wifi zit er niet in.</p>
     <div class="rij" style="flex-wrap:wrap"><button class="klein" id="exporteer">Bewaar back-up</button><button class="klein" id="kopieer">Kopieer als tekst</button><button class="klein" id="importeer">Terugzetten</button></div>
     <input type="file" id="importBestand" accept=".json,application/json,text/plain" hidden>
     <textarea id="importTekst" rows="3" placeholder="Of plak hier een back-up en tik op Terugzetten" style="margin-top:8px;font-size:12px"></textarea>
   </div>
-
-  <div class="kaart">
-    <details><summary>Geavanceerd: filter als tekst, Lifeliner</summary>
-      <label class="veld" for="pl">Plaatsen (alle diensten), &eacute;&eacute;n per regel of met komma&rsquo;s</label><textarea id="pl" rows="3"></textarea>
-      <label class="veld" for="rg">Plaatsen in Brabant-Noord (alleen Lifeliner)</label><textarea id="rg" rows="4"></textarea>
-      <label class="veld" for="ll">Capcodes Lifeliner</label><input type="text" id="ll">
-      <button class="klein" id="filterOpslaan" style="margin-top:10px">Filter opslaan</button>
-    </details>
-  </div>
-
-  <div class="kaart">
-    <h2>Software bijwerken</h2>
+</details>
+<details class="kaart sec" id="s-upd">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></span><span class="st"><b>Software bijwerken</b><small>Update, eigen bestand en wachtwoord</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <div class="instel"><div class="t">Automatisch bijwerken<small>Elke nacht tussen 03:00 en 04:00 kijkt de lichtkrant of er een nieuwe versie is en zet die er zelf op. Lukt het niet, dan blijft de oude versie staan</small></div><label class="knop"><input type="checkbox" id="au" aria-label="Automatisch bijwerken"><span></span></label></div>
     <p class="mut" id="updInfo"></p>
     <button class="klein" id="updZoek">Nu op update controleren</button>
@@ -394,43 +494,22 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
       <button class="klein" id="otaWissel" style="margin-top:8px">Veranderen</button>
     </details>
   </div>
-
-  <div class="kaart">
-    <h2>Over deze lichtkrant</h2>
+</details>
+<details class="kaart sec" id="s-over">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></span><span class="st"><b>Over deze lichtkrant</b><small>Versie en opnieuw opstarten</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
     <p class="mut" id="over"></p>
     <button class="klein" id="herstart">Opnieuw opstarten</button>
   </div>
-</section>
-
-<!-- ============ WIFI ============ -->
-<section class="tab" id="t-wifi">
-  <div class="kaart" id="apUitleg" hidden>
-    <h2>Lichtkrant instellen</h2>
-    <p>Kies hieronder je eigen wifi en typ het wachtwoord. Daarna verbindt de lichtkrant zichzelf en zie je op het scherm het adres om deze pagina later terug te vinden.</p>
-  </div>
-  <div class="kaart">
-    <h2>Huidige verbinding</h2>
-    <p id="wifiNu"></p>
-  </div>
-  <div class="kaart">
-    <div class="kop"><h2 style="margin:0">Netwerken in de buurt</h2><button class="klein" id="zoek">Zoeken</button></div>
-    <div id="netwerken" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
-    <div id="wifiForm" hidden style="margin-top:12px">
-      <label class="veld" for="ssid">Netwerknaam</label><input type="text" id="ssid" autocapitalize="off" autocomplete="off" spellcheck="false">
-      <label class="veld" for="pw">Wachtwoord</label>
-      <div class="rij"><input type="password" id="pw" autocomplete="current-password"><button class="klein" id="toonPw" type="button">Toon</button></div>
-      <button class="hoofd" id="verbind">Verbinden</button>
-    </div>
-    <p id="wifiMelding" style="margin-top:10px"></p>
-  </div>
+</details>
 </section>
 </main>
-
 <nav>
   <button class="aan" data-tab="bericht"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>Bericht</button>
   <button data-tab="meldingen"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Meldingen</button>
-  <button data-tab="instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Instellingen</button>
-  <button data-tab="wifi"><svg viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></svg>Wifi</button>
+  <button data-tab="scherm"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Scherm</button>
+  <button data-tab="geluid"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Geluid</button>
+  <button data-tab="meer"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>Meer</button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1178,7 +1257,7 @@ function tekenAnim(rood,nu){
   const [s,st,n]=rood?["geen",2,false]:animKeuze();anim.kies(s,st,n);anim.teken(klokLed,nu);
   if(s==="sneeuw")for(let x=0;x<128;x++){klokLed.zet(x,63,"#aaaabe");if(x%9<4||x%13<2)klokLed.zet(x,62,"#aaaabe")}
 }
-function klokBeweegt(){return S&&!document.hidden&&$("t-instellingen").classList.contains("aan")&&(()=>{const r=$("klokVoorbeeld").getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})()}
+function klokBeweegt(){return S&&!document.hidden&&$("t-scherm").classList.contains("aan")&&(()=>{const r=$("klokVoorbeeld").getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})()}
 
 let jaarInfo=null;
 function bouwKlok(){
@@ -1493,15 +1572,39 @@ $("verbind").onclick=async()=>{
 };
 
 // ------------------------------------------------------------ tabs en verversen
+const OUDE_TAB={instellingen:"scherm",wifi:"meer"};
 function kiesTab(n){
+  if(n==="wifi"){const w=$("s-wifi");if(w)w.open=true}
+  n=OUDE_TAB[n]||n;if(!$("t-"+n))n="bericht";
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("aan",b.dataset.tab===n));
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("aan",t.id==="t-"+n));
   if(n==="meldingen"){laadLog();laadDag()}
-  if(n==="wifi"&&!$("netwerken").children.length)zoekNetwerken();
+  if(n==="meer"&&$("s-wifi").open&&!$("netwerken").children.length)zoekNetwerken();
+  zetAlles();
   try{sessionStorage.setItem("lk_tab",n)}catch(e){}
   window.scrollTo({top:0});
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>kiesTab(b.dataset.tab));
+
+// Inklapbare onderdelen: open/dicht wordt onthouden op de telefoon
+const OPEN_SLEUTEL="lk_open";
+function leesOpen(){try{return JSON.parse(localStorage.getItem(OPEN_SLEUTEL)||"{}")}catch(e){return{}}}
+function actieveSecs(){const t=document.querySelector(".tab.aan");return t?[...t.querySelectorAll("details.sec")]:[]}
+function zetAlles(){const k=document.querySelector(".tab.aan [data-alles]");if(k)k.textContent=actieveSecs().some(d=>d.open)?"Alles inklappen":"Alles uitklappen"}
+{
+  const o=leesOpen();
+  document.querySelectorAll("details.sec").forEach(d=>{
+    if(d.id in o)d.open=!!o[d.id];
+    d.addEventListener("toggle",()=>{
+      const n=leesOpen();n[d.id]=d.open;try{localStorage.setItem(OPEN_SLEUTEL,JSON.stringify(n))}catch(e){}
+      if(d.id==="s-wifi"&&d.open&&$("t-meer").classList.contains("aan")&&!$("netwerken").children.length)zoekNetwerken();
+      zetAlles();
+    });
+  });
+  document.querySelectorAll("[data-alles]").forEach(k=>k.onclick=()=>{
+    const s=actieveSecs(),open=s.some(d=>d.open);s.forEach(d=>d.open=!open);zetAlles();
+  });
+}
 
 let eersteKeer=true;
 // Op de echte lichtkrant komt deze pagina via http. Alleen elders (bijvoorbeeld als voorbeeld op internet of als
@@ -1567,7 +1670,7 @@ async function verversNu(){
     if(s.modus==="ap"){tab="wifi";$("apUitleg").hidden=false}
     kiesTab(tab);
   }
-  toonStatus(s);if($("t-instellingen").classList.contains("aan"))tekenKlok();
+  toonStatus(s);if($("t-scherm").classList.contains("aan"))tekenKlok();
   $("otaWaarschuwing").hidden=!s.otaStd;
   toonUpdate(s);
   const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -1598,7 +1701,7 @@ let klokTik=0;
 function frame(t){
   if($("t-bericht").classList.contains("aan")&&!document.hidden){
     const tekst=intern(schoon($("tekst").value));tekenBericht(led,tekst,gekozen.kleur,t);led.toon();
-  }else if($("t-instellingen").classList.contains("aan")&&!document.hidden&&voertuigZichtbaar())tekenStrip(t);
+  }else if($("t-scherm").classList.contains("aan")&&!document.hidden&&voertuigZichtbaar())tekenStrip(t);
   if(klokBeweegt()&&(anim.s&&anim.s!=="geen"||Math.floor(Date.now()/6000)!==klokTik)){klokTik=Math.floor(Date.now()/6000);tekenKlok(t)}
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
