@@ -88,7 +88,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.42 (17 dec)"
+#define VERSIE "5.43 (17 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -1301,6 +1301,17 @@ void feedTaak(void *) {
     vTaskDelay(pdMS_TO_TICKS(bezig < OPHAAL_MS ? OPHAAL_MS - bezig : 1000));
   }
 }
+
+// ---------- Wifi-herstel (5.43)
+// Zwakke wifi (-76 dBm) valt weleens weg. De wifi-bibliotheek probeert zelf opnieuw, maar blijft dan soms hangen. Daarom: stap 1
+// (na 10 s) opnieuw verbinden, stap 2 (40 s) loskoppelen en opnieuw beginnen, stap 3 (90 s en daarna elke 2 min) de wifi-chip
+// helemaal uit en aan. Het scherm toont intussen "GEEN WIFI" onderaan; klok en laatste meldingen blijven draaien.
+volatile uint32_t wifiVerloren = 0, wifiHersteld = 0, wifiLangsteUitval = 0;  // aantallen en langste uitval (s) sinds opstarten
+volatile uint8_t wifiLaatsteReden = 0;                                           // laatste "reden" van de router/chip (esp_wifi_types.h)
+volatile uint32_t wifiUit0 = 0;                                                  // sinds wanneer geen wifi (0 = wel wifi)
+uint8_t wifiTrap = 0;
+bool geenWifiScherm() { return wifiUit0 && millis() - wifiUit0 > 20000; }
+bool geenVerbindingScherm() { return geenVerbinding() || geenWifiScherm(); }
 
 bool geenVerbinding() {
   if (WiFi.status() != WL_CONNECTED) return millis() > GEEN_VERBINDING_MS;
@@ -3353,10 +3364,10 @@ void tekenRust() {
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
   if (metWeer) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
-  if (!rood && !geenVerbinding() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
+  if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
     scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
   }
-  if (geenVerbinding()) rolRegel(rolOnder, "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
+  if (geenVerbindingScherm()) rolRegel(rolOnder, geenWifiScherm() ? "GEEN WIFI" : "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else {
     char regels[14][24];
     bool rb[14];
@@ -3798,6 +3809,12 @@ String bouwStatus() {
   jsVeld(o, "ssid", apModus ? apNaam : WiFi.SSID().c_str(), true);
   jsVeld(o, "ip", apModus ? "192.168.4.1" : WiFi.localIP().toString().c_str(), true);
   jsGetal(o, "rssi", WiFi.RSSI(), true);
+  o += ",\"wf\":{\"n\":"; o += (unsigned long)wifiVerloren;
+  o += ",\"h\":"; o += (unsigned long)wifiHersteld;
+  o += ",\"r\":"; o += (unsigned)wifiLaatsteReden;
+  o += ",\"max\":"; o += (unsigned long)wifiLangsteUitval;
+  o += ",\"uit\":"; o += (unsigned long)(wifiUit0 ? (millis() - wifiUit0) / 1000 : 0);
+  o += '}';
   jsGetal(o, "bron", bron, true);
   jsGetal(o, "feed", geenVerbinding() ? 0 : 1, true);
   jsGetal(o, "nacht", isNacht() ? 1 : 0, true);
@@ -5137,8 +5154,45 @@ void stopInstelmodus() {
   Serial.println("Instelmodus uit.");
 }
 
+// 5.43: de eigen wifi (instelmodus) staat ook aan als het bewaarde netwerk even weg is (router uit, zwak signaal). Het
+// instelscherm vervangt dan de klok; dat is alleen nodig als er nog geen netwerk bewaard is of iemand op de eigen wifi zit.
+bool instelschermNodig() { return !wifiSsid.length() || WiFi.softAPgetStationNum() > 0 || (wifiPoging == WP_BEZIG && !pogingStil); }
+
 void wifiStap() {
   uint32_t nu = millis();
+  {  // 5.43: bijhouden en stap voor stap herstellen
+    bool wel = WiFi.status() == WL_CONNECTED;
+    if (wel) {
+      if (wifiUit0) {
+        uint32_t d = (nu - wifiUit0) / 1000;
+        wifiHersteld++;
+        if (d > wifiLangsteUitval) wifiLangsteUitval = d;
+        wifiUit0 = 0;
+        wifiTrap = 0;
+      }
+    } else {
+      if (!wifiUit0) { wifiUit0 = nu ? nu : 1; wifiTrap = 0; }
+      uint32_t d = nu - wifiUit0;
+      if (!apModus && wifiPoging != WP_BEZIG && wifiSsid.length()) {
+        if (wifiTrap == 0 && d > 10000) { wifiTrap = 1; Serial.println("Wifi weg: opnieuw verbinden"); WiFi.reconnect(); }
+        else if (wifiTrap == 1 && d > 40000) {
+          wifiTrap = 2; Serial.println("Wifi weg: loskoppelen en opnieuw beginnen");
+          WiFi.disconnect(false);
+          WiFi.begin(wifiSsid.c_str(), wifiPw.c_str());
+        } else if (wifiTrap >= 2 && d > 90000UL + (uint32_t)(wifiTrap - 2) * 120000UL) {
+          wifiTrap++; Serial.println("Wifi weg: wifi-chip uit en aan");
+          WiFi.disconnect(true);
+          WiFi.mode(WIFI_OFF);
+          delay(300);
+          WiFi.mode(WIFI_STA);
+          WiFi.setHostname("lichtkrant");
+          WiFi.setSleep(false);
+          WiFi.setAutoReconnect(true);
+          WiFi.begin(wifiSsid.c_str(), wifiPw.c_str());
+        }
+      }
+    }
+  }
   if (wifiPoging == WP_BEZIG) {
     if (WiFi.status() == WL_CONNECTED) {
       wifiSsid = nieuwSsid;
@@ -5171,7 +5225,7 @@ void wifiStap() {
     else if (!apUitOm && wifiPoging != WP_BEZIG && wifiSsid.length() && WiFi.softAPgetStationNum() == 0 &&
              (int32_t)(nu - apVolgendePoging) >= 0) {
       // niemand op de eigen wifi: stilletjes het bewaarde netwerk nog eens proberen (router weer aan?)
-      apVolgendePoging = nu + 180000;
+      apVolgendePoging = nu + 60000;  // 5.43: elke minuut (was 3)
       probeerWifi(wifiSsid, wifiPw, true);
     }
   }
@@ -5289,6 +5343,13 @@ void setup() {
 
   WiFi.persistent(false);  // wifi-gegevens alleen in onze eigen opslag bewaren
   WiFi.setHostname("lichtkrant");
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {  // loopt in de wifi-taak: alleen getallen zetten
+    wifiVerloren++;
+    wifiLaatsteReden = info.wifi_sta_disconnected.reason;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  // bij meerdere routers/versterkers met dezelfde naam: de sterkste kiezen (standaard is de eerst gevonden)
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.setSleep(false);  // wifi niet laten dutten: de app laadt dan veel sneller (hij hangt toch aan de stroom)
   bool verbonden = false;
   if (wifiSsid.length()) {
@@ -5495,6 +5556,7 @@ void bewaak() {
 uint32_t vorigeFrame = 0;
 int vorigeMinuut = -1;
 bool vorigeGeenVerbinding = false;
+bool vorigeGeenWifi = false;
 Inhoud vorigeInhoud = S_RUST;
 WifiPoging vorigePoging = WP_GEEN;
 
@@ -5563,7 +5625,7 @@ void loop() {
   controleerNood(nu);
   controleerDuur();
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > melding > instelmodus > eigen bericht > klok
-  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : apModus ? S_INSTELMODUS : feestTot ? S_FEEST
+  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : (apModus && instelschermNodig()) ? S_INSTELMODUS : feestTot ? S_FEEST
                 : bericht.actief ? S_BERICHT : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
@@ -5606,7 +5668,7 @@ void loop() {
         localtime_r(&t, &tt);
         minuut = tt.tm_hour * 60 + tt.tm_min;
       }
-      bool gv = geenVerbinding();
+      bool gv = geenVerbindingScherm();
       static uint32_t vorigeWissel = 0;
       static uint16_t vorigeWeer = 0;
       static bool vorigeRood = false;
@@ -5620,7 +5682,7 @@ void loop() {
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
       // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
-      if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
+      if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || geenWifiScherm() != vorigeGeenWifi || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
           rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase) {
         controleerTellerDag();
         if (fase != vorigeFase) rolReset = true;  // klok en overzicht wisselen: de letters rollen dan niet
@@ -5630,6 +5692,7 @@ void loop() {
         anim.stap(scherm, rustVrij, nu, true);
         vorigeMinuut = minuut;
         vorigeGeenVerbinding = gv;
+        vorigeGeenWifi = geenWifiScherm();
         vorigeWissel = wissel;
         vorigeWeer = weerVersie;
         vorigeRood = rood;
