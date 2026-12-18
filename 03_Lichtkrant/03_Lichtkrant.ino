@@ -90,7 +90,7 @@
 #include "WeerAnim.h"  // versie 5.2
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.49 (17 dec)"
+#define VERSIE "5.50 (18 dec)"
 
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
@@ -430,6 +430,7 @@ int minutenGeleden(const char *hhmm) {
 void laadInstellingen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   prefs.begin("lichtkrant", true);
+  diagBits = prefs.getUChar("dg", 0);
   inst.helderMelding = prefs.getUChar("hm", 96);
   inst.helderRust = prefs.getUChar("hr", 15);
   inst.nachtBegin = prefs.getUChar("nb", 23);
@@ -896,7 +897,13 @@ static bool verwerkRegel(int welke) {
 // dubbele administratie bijhoudt. Wij gebruiken alleen IPv4. Daarom zoeken we de naam hier eerst op met alleen IPv4: dat komt in de
 // DNS-cache van lwIP, en de zoekopdracht van de bibliotheek daarna wordt uit die cache beantwoord zonder nieuw DNS-verkeer.
 // (Dit is een maatregel op een sterk vermoeden, geen bewezen oplossing: zie status "crash" na de volgende crash.)
+// versie 5.50: diagnose-schakelaars om de crash in te kringen (bits, bewaard in NVS "dg", via /api/diag?set=N, herstart nodig voor bit 8):
+// 1 = noodmeldingen (AMBER/NL-Alert) niet ophalen, 2 = telefoon/tv-controle uit, 4 = lege verbindingen niet loslaten,
+// 8 = mDNS en OTA uit (app dan via IP-adres), 16 = DNS vooraf (dnsVoor) uit
+uint8_t diagBits = 0;
+
 void dnsVoor(const String &url) {
+  if (diagBits & 16) return;
   int a = url.indexOf("://");
   if (a < 0) return;
   a += 3;
@@ -1290,7 +1297,7 @@ void feedTaak(void *) {
         xSemaphoreGive(slot);
       }
       rtcFeed = 3;
-      haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
+      if (!(diagBits & 1)) haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
       // pushberichten versturen (buiten het slot: dat duurt even)
       xSemaphoreTake(slot, portMAX_DELAY);
       int np = nPush;
@@ -1320,7 +1327,7 @@ void feedTaak(void *) {
       if ((int32_t)(millis() - aanwezigVolgende) >= 0) {
         aanwezigVolgende = millis() + 60000;
         rtcFeed = 9;
-        controleerAanwezig();
+        if (!(diagBits & 2)) controleerAanwezig();
       }
       rtcFeed = 10;
     }
@@ -3864,6 +3871,7 @@ String bouwStatus() {
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
   jsVeld(o, "crash", crashInfo, true);
+  jsGetal(o, "dg", diagBits, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)((millis() - laatsteSucces) / 1000) : -1, true);
   jsGetal(o, "laatsteMelding", logN ? (long)logboek[(logPos - 1 + MAX_LOG) % MAX_LOG].wanneer : 0, true);
   jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
@@ -5052,6 +5060,17 @@ void apiOtaWachtwoord() {
   stuurOk();
 }
 
+void apiDiag() {  // GET /api/diag?set=N zet de diagnose-schakelaars (zie diagBits); zonder set: alleen lezen
+  if (server.hasArg("set")) {
+    diagBits = (uint8_t)(server.arg("set").toInt() & 31);
+    Preferences p;
+    p.begin("lichtkrant", false);
+    p.putUChar("dg", diagBits);
+    p.end();
+  }
+  stuurJson(String("{\"dg\":") + diagBits + "}");
+}
+
 void apiHerstart() {
   stuurOk();
   delay(300);
@@ -5150,8 +5169,10 @@ void netwerkKlaar() {
   });
   ArduinoOTA.onEnd([]() { inMidden("KLAAR", 40, 1, DATUM); });
   ArduinoOTA.onError([](ota_error_t) { herstartMet("ota-fout"); });
-  ArduinoOTA.begin();  // start ook de naam lichtkrant.local
-  MDNS.addService("http", "tcp", 80);
+  if (!(diagBits & 8)) {
+    ArduinoOTA.begin();  // start ook de naam lichtkrant.local
+    MDNS.addService("http", "tcp", 80);
+  }
   Serial.print("Telefoon-app: http://lichtkrant.local of http://");
   Serial.println(WiFi.localIP());
 }
@@ -5458,6 +5479,7 @@ void setup() {
   server.on("/api/nood/test", HTTP_POST, apiNoodTest);
   server.on("/api/nood/stop", HTTP_POST, apiNoodStop);
   server.on("/api/herstart", HTTP_POST, apiHerstart);
+  server.on("/api/diag", HTTP_GET, apiDiag);
   server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
   server.on("/api/wifi", HTTP_POST, apiWifi);
   server.on("/api/wifi/status", HTTP_GET, apiWifiStatus);
@@ -5652,11 +5674,11 @@ void meetLoop() {
 void loop() {
   uint32_t m0 = millis();
   rtcLus = 1;
-  ArduinoOTA.handle();
+  if (!(diagBits & 8)) ArduinoOTA.handle();
   if (otaBezig) return;
   uint32_t m1 = millis(); meetDeel(0, m1 - m0);
   rtcLus = 2;
-  server.laatLegeLos();
+  if (!(diagBits & 4)) server.laatLegeLos();
   rtcPad = 100;
   server.handleClient();
   rtcPad = 0;
