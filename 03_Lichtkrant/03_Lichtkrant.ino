@@ -92,6 +92,8 @@
 
 #define VERSIE "5.50 (18 dec)"
 
+uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
+
 // ---------- Automatisch bijwerken (versie 5.3) ----------
 // GitHub bouwt bij elke wijziging zelf een nieuwe versie en zet die hier neer. De lichtkrant kijkt elke nacht
 // tussen 03:00 en 04:00 (of als je in de app op "Nu op update controleren" drukt) of er een hoger bouwnummer is.
@@ -900,8 +902,6 @@ static bool verwerkRegel(int welke) {
 // versie 5.50: diagnose-schakelaars om de crash in te kringen (bits, bewaard in NVS "dg", via /api/diag?set=N, herstart nodig voor bit 8):
 // 1 = noodmeldingen (AMBER/NL-Alert) niet ophalen, 2 = telefoon/tv-controle uit, 4 = lege verbindingen niet loslaten,
 // 8 = mDNS en OTA uit (app dan via IP-adres), 16 = DNS vooraf (dnsVoor) uit
-uint8_t diagBits = 0;
-
 void dnsVoor(const String &url) {
   if (diagBits & 16) return;
   int a = url.indexOf("://");
