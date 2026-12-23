@@ -85,10 +85,11 @@ static void nepStart() {
   esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, [](void *, esp_event_base_t, int32_t id, void *d) {
     if (id == IP_EVENT_STA_GOT_IP || id == IP_EVENT_ETH_GOT_IP) { nepIp = ((ip_event_got_ip_t *)d)->ip_info.ip.addr; nepOp = true; }
   }, nullptr);
-  xTaskCreatePinnedToCore(nepLees, "nepnet", 4096, nullptr, 23, nullptr, 0);
   esp_netif_action_start(nepIf, nullptr, 0, nullptr);
   esp_netif_action_connected(nepIf, nullptr, 0, nullptr);
   esp_netif_set_default_netif(nepIf);
+  delay(50);
+  xTaskCreatePinnedToCore(nepLees, "nepnet", 4096, nullptr, 23, nullptr, 0);
 }
 class NepWiFi {
  public:

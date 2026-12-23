@@ -8,6 +8,7 @@ permissions:
 jobs:
   proef:
     runs-on: ubuntu-latest
+    strategy: {fail-fast: false, matrix: {core: ['4.0.0', '3.3.13']}}
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -15,7 +16,7 @@ jobs:
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
-          arduino-cli core install esp32:esp32@4.0.0
+          arduino-cli core install esp32:esp32@${{ matrix.core }}
           arduino-cli lib update-index
           arduino-cli lib install "ESP32 HUB75 LED MATRIX PANEL DMA Display@3.1.3" "Adafruit GFX Library@1.12.6"
       - run: |
@@ -23,4 +24,4 @@ jobs:
           python3 proef/net/maak.py 03_Lichtkrant bouw/Volledig
           arduino-cli compile --fqbn $F --output-dir uit/Volledig bouw/Volledig
       - uses: actions/upload-artifact@v4
-        with: {name: uit, path: uit, retention-days: 3}
+        with: {name: "uit-${{ matrix.core }}", path: uit, retention-days: 3}
