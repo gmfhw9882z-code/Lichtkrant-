@@ -5564,7 +5564,12 @@ void geheugenVol() {
   uint32_t nu = millis();
   if (nu - laatst > 1000) begin = nu;
   laatst = nu;
-  if (nu - begin > 8000) herstartMet("geheugen op");
+  if (nu - begin > 8000) {
+    static bool al = false;
+    if (al) ESP.restart();  // ook het bewaren van de reden lukt niet meer
+    al = true;
+    herstartMet("geheugen op");
+  }
   vTaskDelay(pdMS_TO_TICKS(20));
 }
 void leesCrashDump() {
