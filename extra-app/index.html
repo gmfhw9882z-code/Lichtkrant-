@@ -227,13 +227,15 @@ toonKeus();
   lamp(c,10,20,18,2,"#1ebe46");lamp(c,28,10,2,12,"#1ebe46");lamp(c,28,8,12,2,"#1ebe46");lamp(c,40,8,2,2,"#beff3c");lamp(c,50,18,2,2,"#ff281e");
 })();
 let stand0=null;
-async function kijkSpel(){
+async function kijkSpel(stil){
   try{
     const j=stand0=await api("/api/spel");
     $("bezig").hidden=!j.aan;
     if(j.aan)$("bezigT").textContent="Er staat al een spel aan: "+(j.soort?"Snake":j.spelers>1?"Pong voor twee":"Pong");
-  }catch(e){fout(e)}
+  }catch(e){if(stil!==true)fout(e)}
 }
+// Wie de keuzepagina al open heeft, ziet vanzelf dat iemand anders een spel start (speler 2), ook na een gemiste vraag.
+setInterval(()=>{if(!open&&document.visibilityState==="visible"&&!$("t-spel").hidden)kijkSpel(true)},3000);
 $("start").onclick=async e=>{
   const b=e.currentTarget;b.disabled=true;
   try{
