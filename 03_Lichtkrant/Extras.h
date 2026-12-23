@@ -12,7 +12,7 @@
 // Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
 int netMag() {
   if (diagBits) return -3;
-  return ESP.getMaxAllocHeap() < 45000 ? -2 : 0;
+  return ramVrij() < 30000 || ramBlok() < 17000 ? -2 : 0;  // 5.51: alleen bruikbaar geheugen tellen
 }
 
 // ===================================================================== buienalarm
@@ -830,7 +830,7 @@ void stopSpel() {
 }
 bool startSpel(int soort, int spelers, int niveau, bool muur, bool geluid) {
   stopSpel();
-  if (ESP.getMaxAllocHeap() < 20000) return false;
+  if (ramVrij() < 24000 || ramBlok() < 9000) return false;  // eerst kijken: ook "new (nothrow)" wacht anders en herstart
   spel = new (std::nothrow) Spel;
   spelWs = new (std::nothrow) WsServer<WiFiServer, WiFiClient>(SPEL_POORT);
   if (!spel || !spelWs) { delete spel; delete spelWs; spel = nullptr; spelWs = nullptr; return false; }

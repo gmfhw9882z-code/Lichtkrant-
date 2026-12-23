@@ -62,7 +62,7 @@ jobs:
 
       - name: Compileren (ESP32 Dev Module, Minimal SPIFFS)
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+          arduino-cli compile --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc" --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
             --warnings default --output-dir uit 03_Lichtkrant
           ls -l uit
 
