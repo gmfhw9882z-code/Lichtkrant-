@@ -1,0 +1,112 @@
+// Alleen voor de proef in de ESP32-simulator (QEMU). Vervangt de wifi door de netwerkkaart van QEMU (OpenCores MAC), met
+// instelbaar pakketverlies en vertraging. Alles erboven (esp_netif, lwIP, sockets, HTTPClient, WebServer, OTA, mDNS) is de echte bibliotheek.
+#pragma once
+#include <esp_netif.h>
+#include <esp_event.h>
+#include <esp_eth_netif_glue.h>
+#include <soc/soc.h>
+#include <esp_random.h>
+#include <esp_heap_caps.h>
+#define OE(r) (*(volatile uint32_t *)(0x3ff69000 + (r)))
+#define OED(i) ((volatile uint32_t *)(0x3ff69400 + 8 * (i)))
+static volatile int nepVerlies = 0;      // procent, beide richtingen
+static volatile bool nepOp = false;
+static volatile uint32_t nepRx = 0, nepTx = 0, nepWeg = 0;
+static uint32_t nepIp = 0;
+static esp_netif_t *nepIf = nullptr;
+struct NepDrv { esp_netif_driver_base_t base; } nepDrv;
+static const int NTX = 4, NRX = 16;
+static uint8_t *nepTxB[NTX], *nepRxB[NRX];
+static portMUX_TYPE nepMux = portMUX_INITIALIZER_UNLOCKED;
+static bool nepDrop() { return nepVerlies && (int)(esp_random() % 100) < nepVerlies; }
+static esp_err_t nepZend(void *, void *buf, size_t len) {
+  static int t = 0;
+  if (nepDrop()) { nepWeg = nepWeg + 1; return ESP_OK; }
+  portENTER_CRITICAL(&nepMux);
+  volatile uint32_t *d = OED(t);
+  if (!(d[0] & 0x8000)) {
+    memcpy(nepTxB[t], buf, len);
+    d[1] = (uint32_t)nepTxB[t];
+    d[0] = ((uint32_t)len << 16) | 0x8000 | 0x1800 | (t == NTX - 1 ? 0x2000 : 0);
+    t = (t + 1) % NTX;
+  }
+  portEXIT_CRITICAL(&nepMux);
+  nepTx = nepTx + 1;
+  return ESP_OK;
+}
+static esp_err_t nepZendWrap(void *h, void *b, size_t l, void *) { return nepZend(h, b, l); }
+static void nepVrij(void *, void *b) { free(b); }
+static esp_err_t nepAttach(esp_netif_t *n, void *a) {
+  NepDrv *d = (NepDrv *)a;
+  d->base.netif = n;
+  esp_netif_driver_ifconfig_t c = {};
+  c.handle = d; c.transmit = nepZend; c.transmit_wrap = nepZendWrap; c.driver_free_rx_buffer = nepVrij;
+  return esp_netif_set_driver_config(n, &c);
+}
+static void nepLees(void *) {
+  int r = 0;
+  for (;;) {
+    volatile uint32_t *d = OED(NTX + r);
+    uint32_t s = d[0];
+    if (s & 0x8000) { vTaskDelay(1); continue; }
+    uint32_t l = s >> 16;
+    if (l > 4) l -= 4;  // CRC
+    if (!nepDrop()) {
+      void *b = heap_caps_malloc(l, MALLOC_CAP_DMA);
+      if (b) { memcpy(b, nepRxB[r], l); nepRx = nepRx + 1; esp_netif_receive(nepIf, b, l, b); }
+    } else nepWeg = nepWeg + 1;
+    d[0] = 0xC000 | (r == NRX - 1 ? 0x2000 : 0);
+    r = (r + 1) % NRX;
+  }
+}
+static void nepStart() {
+  if (nepIf) return;
+  esp_netif_init();
+  esp_event_loop_create_default();
+  for (int i = 0; i < NTX; i++) { nepTxB[i] = (uint8_t *)heap_caps_malloc(1600, MALLOC_CAP_DMA); OED(i)[0] = 0; }
+  for (int i = 0; i < NRX; i++) {
+    nepRxB[i] = (uint8_t *)heap_caps_malloc(1600, MALLOC_CAP_DMA);
+    OED(NTX + i)[1] = (uint32_t)nepRxB[i];
+    OED(NTX + i)[0] = 0xC000 | (i == NRX - 1 ? 0x2000 : 0);
+  }
+  esp_netif_inherent_config_t ic = ESP_NETIF_INHERENT_DEFAULT_ETH();
+  ic.if_key = "WIFI_STA_DEF";
+  esp_netif_config_t c = {}; c.base = &ic; c.stack = ESP_NETIF_NETSTACK_DEFAULT_ETH;
+  nepIf = esp_netif_new(&c);
+  nepDrv.base.post_attach = nepAttach;
+  esp_netif_attach(nepIf, &nepDrv);
+  uint8_t mac[6] = {0x02, 0, 0, 0x12, 0x34, 0x56};
+  esp_netif_set_mac(nepIf, mac);
+  OE(0x44) = (mac[0] << 8) | mac[1];
+  OE(0x40) = ((uint32_t)mac[2] << 24) | (mac[3] << 16) | (mac[4] << 8) | mac[5];
+  OE(0x18) = (64 << 16) | 1536;
+  OE(0x20) = NTX;
+  OE(0x00) = 0xa000 | 3 | 32;
+  esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, [](void *, esp_event_base_t, int32_t id, void *d) {
+    if (id == IP_EVENT_STA_GOT_IP || id == IP_EVENT_ETH_GOT_IP) { nepIp = ((ip_event_got_ip_t *)d)->ip_info.ip.addr; nepOp = true; }
+  }, nullptr);
+  xTaskCreatePinnedToCore(nepLees, "nepnet", 4096, nullptr, 23, nullptr, 0);
+  esp_netif_action_start(nepIf, nullptr, 0, nullptr);
+  esp_netif_action_connected(nepIf, nullptr, 0, nullptr);
+  esp_netif_set_default_netif(nepIf);
+}
+class NepWiFi {
+ public:
+  template <class... A> bool begin(A...) { Network.begin(); nepStart(); return true; }
+  int status() { return nepOp ? WL_CONNECTED : WL_DISCONNECTED; }
+  IPAddress localIP() { return IPAddress(nepIp); }
+  IPAddress softAPIP() { return IPAddress(192, 168, 4, 1); }
+  template <class... A> int RSSI(A...) { return -70; }
+  template <class... A> String SSID(A...) { return "PROEF"; }
+  template <class... A> int encryptionType(A...) { return WIFI_AUTH_WPA2_PSK; }
+  int channel() { return 1; }
+  int softAPgetStationNum() { return 0; }
+  int getMode() { return WIFI_STA; }
+  int scanComplete() { return -1; }
+  void scanDelete() {}
+#define NEP(n) template <class... A> bool n(A...) { return true; }
+  NEP(mode) NEP(disconnect) NEP(reconnect) NEP(persistent) NEP(setHostname) NEP(setScanMethod) NEP(setSortMethod) NEP(setSleep) NEP(setAutoReconnect)
+  NEP(softAP) NEP(softAPConfig) NEP(softAPdisconnect) NEP(scanNetworks) NEP(setTxPower)
+  template <class F, class E> int onEvent(F, E) { return 0; }
+} nepWiFi;
+#define WiFi nepWiFi
