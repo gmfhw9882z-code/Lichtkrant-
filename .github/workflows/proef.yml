@@ -31,6 +31,9 @@ jobs:
           arduino-cli compile --fqbn $F --output-dir uit/Oud bouw/Oud &
           arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/Nieuw bouw/Nieuw
           wait %1
+          python3 proef/net/maak.py 03_Lichtkrant bouw/Speur snel
+          arduino-cli compile --fqbn $F --build-property "$W,--wrap=mem_malloc,--wrap=mem_free,--wrap=heap_caps_free,--wrap=pbuf_free" --output-dir uit/Speur bouw/Speur &
           arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/Volledig bouw/Volledig
+          wait
       - uses: actions/upload-artifact@v4
         with: {name: "uit-${{ matrix.core }}", path: uit, retention-days: 3}

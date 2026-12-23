@@ -13,18 +13,19 @@ static const int M = 400;
 static void *levend[M];
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 struct Spoor { void *p; uint32_t pc[5]; uint32_t t; char taak[8]; };
-static Spoor ring[80]; static uint32_t rn = 0;
+static Spoor ring[200]; static uint32_t rn = 0;
+struct pbufKop { void *next, *payload; uint16_t tot_len, len; uint8_t type, flags, ref, idx; };
 extern "C" {
 void *__real_mem_malloc(size_t n); void __real_mem_free(void *p); void __real_heap_caps_free(void *p);
 static inline int IRAM_ATTR zoek(void *p) { uint32_t h = ((uint32_t)p >> 2) % M; for (int i = 0; i < M; i++) { int k = (h + i) % M; if (levend[k] == p) return k; } return -1; }
 static void IRAM_ATTR meld(const char *wat, void *p) {
   esp_rom_printf("\nSPEUR %s %p taak %s kern %d\n", wat, p, pcTaskGetName(nullptr), xPortGetCoreID());
-  for (int i = 0; i < 80; i++) { Spoor &s = ring[(rn + i) % 80]; if (s.p == p) esp_rom_printf("SPEUR eerder vrij t%u %s Backtrace: %08x: %08x: %08x: %08x: %08x:\n", s.t, s.taak, s.pc[0], s.pc[1], s.pc[2], s.pc[3], s.pc[4]); }
+  for (int i = 0; i < 200; i++) { Spoor &s = ring[(rn + i) % 200]; if (s.p == p) esp_rom_printf("SPEUR eerder vrij t%u %s Backtrace: %08x: %08x: %08x: %08x: %08x:\n", s.t, s.taak, s.pc[0], s.pc[1], s.pc[2], s.pc[3], s.pc[4]); }
   esp_backtrace_print(20);
   abort();
 }
 static void IRAM_ATTR noteer(void *p) {
-  Spoor &s = ring[rn++ % 80]; s.p = p; s.t = xTaskGetTickCount(); strncpy(s.taak, pcTaskGetName(nullptr), 7);
+  Spoor &s = ring[rn++ % 200]; s.p = p; s.t = xTaskGetTickCount(); strncpy(s.taak, pcTaskGetName(nullptr), 7);
   esp_backtrace_frame_t f; esp_backtrace_get_start(&f.pc, &f.sp, &f.next_pc);
   for (int i = 0; i < 5; i++) { if (!esp_backtrace_get_next_frame(&f)) break; s.pc[i] = esp_cpu_process_stack_pc(f.pc); }
 }
@@ -44,6 +45,11 @@ void __wrap_mem_free(void *p) {
   noteer(p);
   __real_mem_free(p);
 }
+struct pbuf; uint8_t __real_pbuf_free(struct pbuf *p);
+uint8_t __wrap_pbuf_free(struct pbuf *p) {
+  if (p && ((struct pbufKop *)p)->ref == 0) meld("pbuf al vrij", p);
+  return __real_pbuf_free(p);
+}
 void IRAM_ATTR __wrap_heap_caps_free(void *p) {
   if (p && !xPortInIsrContext() && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
     int e; portENTER_CRITICAL(&mux); e = zoek(p); portEXIT_CRITICAL(&mux);
@@ -52,5 +58,3 @@ void IRAM_ATTR __wrap_heap_caps_free(void *p) {
   __real_heap_caps_free(p);
 }
 }
-// geheugen op bij "new": wachten in plaats van afbreken, zodat die (al bekende) crash deze proef niet verstoort
-__attribute__((constructor)) static void speurNieuw() { std::set_new_handler([]() { vTaskDelay(2); }); }
