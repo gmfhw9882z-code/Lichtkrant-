@@ -111,3 +111,6 @@ class NepWiFi {
   template <class F, class E> int onEvent(F, E) { return 0; }
 } nepWiFi;
 #define WiFi nepWiFi
+// De lichtsensor bestaat niet in de simulator (de echte analogRead blijft daar eeuwig wachten)
+#define analogRead(p) 800
+#define analogReadMilliVolts(p) 800
