@@ -22,6 +22,9 @@ jobs:
       - run: |
           F=esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashMode=dio,FlashFreq=40
           python3 proef/net/maak.py 03_Lichtkrant bouw/Volledig
-          arduino-cli compile --fqbn $F --output-dir uit/Volledig bouw/Volledig
+          arduino-cli compile --fqbn $F --output-dir uit/Volledig bouw/Volledig &
+          python3 proef/net/maak.py 03_Lichtkrant bouw/Speur snel
+          arduino-cli compile --fqbn $F --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=mem_malloc,--wrap=mem_free,--wrap=heap_caps_free" --output-dir uit/Speur bouw/Speur
+          wait %1
       - uses: actions/upload-artifact@v4
         with: {name: "uit-${{ matrix.core }}", path: uit, retention-days: 3}

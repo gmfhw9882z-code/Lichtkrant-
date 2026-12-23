@@ -28,4 +28,9 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
   });
   server.begin();
 ''')
+
+if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
+    shutil.copy(os.path.join(os.path.dirname(__file__), 'Speur.cpp'), doel)
+    ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
+    s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
 open(f'{doel}/{naam}.ino', 'w').write(s)
