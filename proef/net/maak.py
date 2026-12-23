@@ -35,4 +35,7 @@ if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
     ruil('    static void *hap[400];', '    if (server.hasArg("faal")) speurFaal = server.arg("faal").toInt();\n    static void *hap[400];')
     ruil('#include "NepNet.h"', '#include "NepNet.h"\nextern volatile int speurFaal;')
     s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
+if 'vaak' in sys.argv:  # zelfde programma, alleen veel vaker beveiligd verbinden (elke 3 s) en de feed elke 4 s
+    ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
+    s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
 open(f'{doel}/{naam}.ino', 'w').write(s)
