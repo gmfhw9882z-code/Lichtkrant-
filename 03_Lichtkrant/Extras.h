@@ -194,6 +194,15 @@ void laadSpotify() {
   p.end();
   spStand = muziekAan ? 5 : 0;
 }
+String spVeld(const String &j, const char *naam) {  // waarde van "naam" in het antwoord, met of zonder spaties na de dubbele punt
+  int p = j.indexOf(String("\"") + naam + "\"");
+  if (p < 0) return "";
+  p += strlen(naam) + 2;
+  while (p < (int)j.length() && (j[p] == ' ' || j[p] == ':' || j[p] == '"')) p++;
+  int e = p;
+  while (e < (int)j.length() && j[e] != '"' && j[e] != ',' && j[e] != '}' && j[e] != ' ') e++;
+  return j.substring(p, e);
+}
 // Nieuwe toegangssleutel ophalen. Spotify geeft daarbij vaak ook een nieuwe koppelsleutel: die meteen bewaren, de oude werkt dan niet meer.
 bool spVernieuw() {
   Preferences p;
@@ -220,11 +229,10 @@ bool spVernieuw() {
   }
   if (code == 400 && antw.indexOf("invalid_grant") >= 0) { spStand = 2; spFout = 400; return false; }  // koppeling verlopen (na 6 maanden) of ingetrokken
   if (code != 200) { spStand = 4; spFout = code; return false; }
-  String at = jsonTekst(antw, "access_token"), nieuw = jsonTekst(antw, "refresh_token");
-  float geldig = 3600;
-  jsonGetal(antw.c_str(), "expires_in", geldig);
+  String at = spVeld(antw, "access_token"), nieuw = spVeld(antw, "refresh_token");
+  long geldig = spVeld(antw, "expires_in").toInt();
   if (!at.length()) { spStand = 4; spFout = -4; return false; }
-  if (nieuw.length() && nieuw != rt && !spNieuw) {  // niet als er in de app net iets anders gekoppeld is
+  if (nieuw.length() > 20 && nieuw != rt && !spNieuw) {  // niet als er in de app net iets anders gekoppeld is
     p.begin("spot", false);
     if (!p.putString("rt", nieuw)) opslagFoutTotaal++;
     p.end();
@@ -658,6 +666,7 @@ void startTekening(int vak, long sec) {
   tekening.actief = true;
   tekening.vak = vak;
   tekening.start = millis();
+  if (info == I_VERBONDEN) info = I_GEEN;
   tekening.duurMs = sec > 0 ? (sec > 86400 ? 86400 : sec) * 1000UL : 0;
   schermOpnieuw = true;
 }
@@ -842,6 +851,7 @@ bool startSpel(int soort, int spelers, int niveau, bool muur, bool geluid) {
   spelMistSinds = 0;
   spelMelding = heeftHuidig ? huidig.volgnr : 0xFFFFFFFF;
   spelWs->begin(spelBericht, millis());
+  if (info == I_VERBONDEN) info = I_GEEN;  // net opgestart: meteen het spel laten zien
   schermOpnieuw = true;
   return true;
 }
@@ -886,12 +896,12 @@ void tekenSpel(uint32_t nu, bool alles) {
     spel->geluid = SG_NIETS;
   }
 }
-// Een melding tijdens een spel: de spelers zien op hun telefoon wat er is. Binnen het slot aanroepen.
+// Een melding tijdens een spel: de spelers zien op hun telefoon wat er is (1 = hij staat nu op de lichtkrant, het spel wacht). Binnen het slot aanroepen.
 void spelMeld() {
   if (!spel || !heeftHuidig || huidig.volgnr == spelMelding) return;
   spelMelding = huidig.volgnr;
   char b[90];
-  snprintf(b, sizeof(b), "m%s %s %s", DIENST_KORT[huidig.dienst], huidig.prio, huidig.plaats);
+  snprintf(b, sizeof(b), "m%d%s %s %s", spelErnstig() ? 1 : 0, DIENST_KORT[huidig.dienst], huidig.prio, huidig.plaats);
   spelWs->iedereen(b);
 }
 void apiSpelStatus() {

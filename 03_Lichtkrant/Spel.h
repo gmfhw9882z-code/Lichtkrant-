@@ -146,14 +146,7 @@ class Spel {
       if (d < -m) d = -m;
       doel_[1] = bat_[1] + d;
     }
-    for (int i = 0; i < 2; i++) {
-      float d = doel_[i] - bat_[i];
-      if (d > 5) d = 5;
-      if (d < -5) d = -5;
-      bat_[i] += d;
-      if (bat_[i] < 0) bat_[i] = 0;
-      if (bat_[i] > 64 - PONG_H) bat_[i] = 64 - PONG_H;
-    }
+    schuifBatjes();
     if (pauze_) { pauze_--; return; }
     float ox = bx_;
     bx_ += vx_;
@@ -164,6 +157,16 @@ class Spel {
     else if (vx_ > 0 && ox <= 120 && bx_ > 120) raak(1, 120);
     if (bx_ < -4) erbij(1);
     else if (bx_ > 129) erbij(0);
+  }
+  void schuifBatjes() {  // ook tijdens het aftellen, zodat je alvast voelt hoe het werkt
+    for (int i = 0; i < 2; i++) {
+      float d = doel_[i] - bat_[i];
+      if (d > 5) d = 5;
+      if (d < -5) d = -5;
+      bat_[i] += d;
+      if (bat_[i] < 0) bat_[i] = 0;
+      if (bat_[i] > 64 - PONG_H) bat_[i] = 64 - PONG_H;
+    }
   }
   void raak(int i, float x) {
     float d = by_ + 1.5f - bat_[i];
@@ -248,6 +251,7 @@ class Spel {
       return;
     }
     afMs_ = 0;
+    if (fase == SF_TEL && soort == SP_PONG) schuifBatjes();
     if (fase != SF_SPEEL) return;
     if (soort == SP_PONG) tikPong(); else tikSnake();
   }
