@@ -1,11 +1,14 @@
 // Speurhulp (alleen simulator): houdt bij welk geheugen van lwIP is en meldt wie het ten onrechte vrijgeeft of twee keer krijgt.
 // Werkt met de linkeroptie --wrap (zie proef.yml).
 #include <Arduino.h>
+#include <new>
+#include <esp_random.h>
 #include <esp_heap_caps.h>
 #include <esp_rom_sys.h>
 #include <esp_debug_helpers.h>
 #include <esp_attr.h>
 #include <esp_cpu_utils.h>
+volatile int speurFaal = 0; volatile uint32_t speurN = 0;
 static const int M = 400;
 static void *levend[M];
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -25,7 +28,9 @@ static void IRAM_ATTR noteer(void *p) {
   esp_backtrace_frame_t f; esp_backtrace_get_start(&f.pc, &f.sp, &f.next_pc);
   for (int i = 0; i < 5; i++) { if (!esp_backtrace_get_next_frame(&f)) break; s.pc[i] = esp_cpu_process_stack_pc(f.pc); }
 }
+  // zoveel op de 1000 aanvragen van lwIP laten mislukken (alsof het geheugen op is)
 void *__wrap_mem_malloc(size_t n) {
+  if (speurFaal && (int)(esp_random() % 1000) < speurFaal) { speurN = speurN + 1; return nullptr; }
   void *p = __real_mem_malloc(n); if (!p) return p;
   int e; portENTER_CRITICAL(&mux); e = zoek(p);
   if (e < 0) { uint32_t h = ((uint32_t)p >> 2) % M; for (int i = 0; i < M; i++) { int k = (h + i) % M; if (!levend[k]) { levend[k] = p; break; } } }
@@ -47,3 +52,5 @@ void IRAM_ATTR __wrap_heap_caps_free(void *p) {
   __real_heap_caps_free(p);
 }
 }
+// geheugen op bij "new": wachten in plaats van afbreken, zodat die (al bekende) crash deze proef niet verstoort
+__attribute__((constructor)) static void speurNieuw() { std::set_new_handler([]() { vTaskDelay(2); }); }
