@@ -23,17 +23,11 @@ jobs:
       - run: |
           F=esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashMode=dio,FlashFreq=40
           W='compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc'
-          git checkout -q 2c39b12 -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant && rm -f 03_Lichtkrant/Geheugen.none
-          rm -f /tmp/oud/Geheugen.*
+          git checkout -q 4cfc28b6255c009c6dc3d81ee4e83caa65287d51 -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant
           python3 proef/net/maak.py /tmp/oud bouw/Oud vaak
           python3 proef/net/maak.py 03_Lichtkrant bouw/Nieuw vaak
           python3 proef/net/maak.py 03_Lichtkrant bouw/Volledig
-          arduino-cli compile --fqbn $F --output-dir uit/Oud bouw/Oud &
-          arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/Nieuw bouw/Nieuw
-          wait %1
-          python3 proef/net/maak.py 03_Lichtkrant bouw/Speur snel
-          arduino-cli compile --fqbn $F --build-property "$W,--wrap=mem_malloc,--wrap=mem_free,--wrap=heap_caps_free,--wrap=pbuf_free" --output-dir uit/Speur bouw/Speur &
+          for d in Oud Nieuw; do arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/$d bouw/$d & done; wait
           arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/Volledig bouw/Volledig
-          wait
       - uses: actions/upload-artifact@v4
         with: {name: "uit-${{ matrix.core }}", path: uit, retention-days: 3}

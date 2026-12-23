@@ -2021,6 +2021,9 @@ bool haalWeer() {
   String s;
   weerFout = 0;
   for (int poging = 0; poging < 2; poging++) {
+    // 5.51: "gewoon" MOET voor h2 staan. h2 ruimt als laatste op en spreekt dan zijn verbinding nog aan; stond die
+    // verbinding in een kleiner blok, dan was hij al weg en werd er in vrijgegeven geheugen geschreven (crash pbuf_free).
+    WiFiClient gewoon;
     HTTPClient h2;
     h2.setTimeout(8000);
     String u = String(url);
@@ -2028,7 +2031,6 @@ bool haalWeer() {
     if (poging == 0) {
       u.replace("https://", "http://");
       dnsVoor(u);
-      WiFiClient gewoon;
       ok = h2.begin(gewoon, u);
       if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
       h2.end();
