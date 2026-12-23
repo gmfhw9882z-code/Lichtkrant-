@@ -218,10 +218,10 @@ struct Instellingen {
   uint8_t noodNl = 1;           // NL-Alert: 0 uit, 1 in mijn omgeving (binnen 10 km), 2 heel Nederland
   bool noodNacht = false;       // noodmeldingen laten 's nachts ook geluid horen
   // versie 5.52
-  bool buiAan = true;           // buienalarm
+  bool buiAan = false;          // buienalarm: standaard uit (extra netwerkverkeer) zolang de lwIP-crash niet is opgelost
   uint8_t buiVooraf = 15;       // zoveel minuten van tevoren een groot scherm (5-60)
   bool buiPiep = false;         // piepje bij een bui of een nieuwe weerwaarschuwing
-  bool codeAan = true;          // weerwaarschuwingen van het KNMI
+  bool codeAan = false;         // weerwaarschuwingen van het KNMI: standaard uit, om dezelfde reden
   uint8_t codeVanaf = 1;        // 1 vanaf geel, 2 vanaf oranje, 3 alleen rood
   bool reaAan = true;           // dagen zonder reanimatie in de wisselregel
   bool muziekLijn = true;       // Spotify-nummer onder de klok (werkt pas na koppelen)
@@ -474,10 +474,10 @@ void laadInstellingen() {
   inst.noodVermist = prefs.getUChar("nv", 1);
   inst.noodNl = prefs.getUChar("nn", 1);
   inst.noodNacht = prefs.getBool("nz", false);
-  inst.buiAan = prefs.getBool("br", true);
+  inst.buiAan = prefs.getBool("br", false);
   inst.buiVooraf = prefs.getUChar("bm", 15);
   inst.buiPiep = prefs.getBool("bp", false);
-  inst.codeAan = prefs.getBool("wc", true);
+  inst.codeAan = prefs.getBool("wc", false);
   inst.codeVanaf = prefs.getUChar("wg", 1);
   inst.reaAan = prefs.getBool("rt", true);
   inst.muziekLijn = prefs.getBool("mz", true);
