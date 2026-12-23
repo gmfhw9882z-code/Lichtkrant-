@@ -1018,7 +1018,7 @@ function lkLed() {
 
 /* ------------------------------------------------------------ onderdelen */
 const sw = (k, t, u) => `<label class="rij"><span class="l">${t}${u ? `<small>${u}</small>` : ""}</span><input type="checkbox" class="schak" data-k="${k}" ${lkInst()[k] ? "checked" : ""} aria-label="${esc(t)}"></label>`;
-const FMT = { hm: (v) => Math.round(v / 96 * 100) + "%", hr: (v) => Math.round(v / 96 * 100) + "%", vol: (v) => v, dl: (v) => v + " s", dk: (v) => v + " s", tw: (v) => v };
+const FMT = { hm: (v) => Math.round(v / 96 * 100) + "%", hr: (v) => Math.round(v / 96 * 100) + "%", vol: (v) => v, dl: (v) => v + " s", dk: (v) => v + " s", tw: (v) => v, bm: (v) => v + " min" };
 const rng = (k, t, min, max, step = 1) => { const v = +lkInst()[k] || min; return `<div class="schuif"><div class="kop2"><label for="r-${k}">${t}</label><span class="w" id="w-${k}">${FMT[k](v)}</span></div><input type="range" id="r-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`; };
 const uren = (k, v) => `<select data-k="${k}" aria-label="${k === "nb" ? "Stil vanaf" : "Stil tot"}" style="width:auto">${Array.from({ length: 24 }, (_, u) => `<option value="${u}" ${u === +v ? "selected" : ""}>${String(u).padStart(2, "0")}:00</option>`).join("")}</select>`;
 const acc = (id, t, inhoud, open) => `<details class="acc" id="acc-${id}" ${open ? "open" : ""}><summary>${t}</summary><div class="in">${inhoud}</div></details>`;
@@ -1059,11 +1059,19 @@ function paBericht() {
     ${concept.plan ? `<div class="vak3"><select id="c-modus" aria-label="Herhaling"><option value="1" ${concept.modus === "1" ? "selected" : ""}>Eenmalig</option><option value="2" ${concept.modus === "2" ? "selected" : ""}>Elke dag</option><option value="3" ${concept.modus === "3" ? "selected" : ""}>Elk jaar</option></select><input type="date" id="c-datum" value="${esc(concept.datum)}" ${concept.modus === "2" ? "disabled" : ""} aria-label="Datum"><input type="time" id="c-tijd" value="${esc(concept.tijd)}" aria-label="Tijd"></div>` : ""}
     <div class="vak2" style="margin-top:12px">${concept.plan ? knopje("inplannen", IC.plus + " Inplannen", "hoofd") : knopje("stuur", IC.verstuur + " Toon op lichtkrant", "hoofd")}${knopje("favoriet", IC.ster + " Bewaar als favoriet")}</div>
   </div>
+  ${spelBlok()}
   ${favs.length ? `<div class="blok"><h2>Favorieten</h2><div class="favs">${favs.map((f) => `<div class="fav"><i style="background:${f.k === "regenboog" ? "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" : esc(f.k)}"></i><span class="n">${esc(hart(f.t))}</span><button data-a="favstuur" data-v="${f.i}" aria-label="Toon ${esc(f.t)}">${IC.verstuur}</button><button data-a="favwis" data-v="${f.i}" aria-label="Haal ${esc(f.t)} uit favorieten">${IC.kruis}</button></div>`).join("")}</div></div>` : ""}
   ${plan ? `<div class="blok"><h2>Ingepland</h2>${plan}</div>` : ""}`;
 }
 function datumNL(d, zonderJaar) { const [j, m, dd] = String(d || "").split("-"); return +dd + " " + MAANDEN[+m - 1] + (j && !zonderJaar ? " " + j : ""); }
 
+// versie 5.52: spellen en tekenen staan op de lichtkrant zelf (alleen als die ze al kent)
+function spelBlok() {
+  if (lkInst().br === undefined) return "";
+  const hier = LK.modus === "direct" ? "" : "http://" + (inst.lkAdres || "lichtkrant.local").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return `<div class="blok"><h2>Spelen en tekenen</h2><p>Pong en Snake met je telefoon als controller, en zelf plaatjes tekenen. Werkt thuis, op dezelfde wifi.</p>
+    <div class="vak2"><a class="knop" href="${esc(hier)}/spel">Spelen</a><a class="knop" href="${esc(hier)}/teken">Tekenen</a></div></div>`;
+}
 function paStatus() {
   const s = LK.s;
   const rij = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
@@ -1117,7 +1125,12 @@ function paKlok() {
   const eigen = [12, 13, 14, 15].map((k) => { const o = themaVan(k); return o ? kn(k) + `` : `<button data-a="themanieuw" data-v="${k - 12}" aria-label="Eigen thema maken"><b>+</b><span>nieuw</span></button>`; }).join("");
   const weer = WEER_SOORT.map(([k, n]) => `<button class="chip" data-a="weertest" data-v="${k}">${n}</button>`).join("");
   const vj = String(i.vj || "01-01").split("-"), dagen = Array.from({ length: 31 }, (_, d) => `<option ${d + 1 === +vj[0] ? "selected" : ""}>${d + 1}</option>`).join(""), mnd = MAANDEN.map((m, n) => `<option value="${n + 1}" ${n + 1 === +vj[1] ? "selected" : ""}>${m}</option>`).join("");
-  return `<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>
+  // versie 5.52: buien, waarschuwingen, reanimatieteller en Spotify (alleen als de lichtkrant ze al kent)
+  const nieuw = i.br === undefined ? "" : `<div class="blok"><h2>Buien en waarschuwingen</h2>${sw("br", "Buienalarm", "Bui op komst onder de klok, en een groot scherm met een grafiek (Buienradar)")}${rng("bm", "Groot scherm zo lang van tevoren", 5, 60, 5)}
+    ${sw("wc", "Weerwaarschuwingen", "Code geel, oranje en rood van het KNMI (via MeteoAlarm)")}
+    <label class="veld" for="wg">Vanaf welke kleur</label><select id="wg" data-k="wg">${[[1, "Geel"], [2, "Oranje"], [3, "Alleen rood"]].map(([k, n]) => `<option value="${k}" ${(+i.wg || 1) === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+    ${sw("bp", "Piepje erbij", "Kort geluidje bij een bui of een nieuwe code; ’s nachts blijft het stil")}${sw("rt", "Dagen zonder reanimatie", "Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen")}${sw("mz", "Spotify onder de klok", "Welk nummer er speelt. Koppelen doe je thuis in de lichtkrant-app")}</div>`;
+  return `${nieuw}<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>
     ${kt === 6 ? `<div class="rij"><span class="l">Eigen kleur</span><input type="color" data-k="kk" data-str="1" value="${leesHex(i.kk) || "#ffaa3c"}" aria-label="Kleur van de klok"></div>` : ""}
     <h3>Versieringen</h3><div class="thema">${deco}</div>
     <h3>Cijfers</h3><div class="balk">${[["0", "Gewoon"], ["1", "Digitaal"]].map(([v, n]) => `<button class="chip" data-a="cijfers" data-v="${v}" aria-pressed="${(i.ks | 0) === +v}">${n}</button>`).join("")}</div>
@@ -1309,7 +1322,7 @@ function lkKoppel() {
   root.addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "c-deun") { concept.rtttl = t.value; bewaarConcept(); }
-    else if (t.dataset.k && t.tagName === "SELECT" && (t.id === "nv" || t.id === "nn")) lkZet(t.dataset.k, +t.value);
+    else if (t.dataset.k && t.tagName === "SELECT" && (t.id === "nv" || t.id === "nn" || t.id === "wg")) lkZet(t.dataset.k, +t.value);
     else if (t.id === "c-plan") { concept.plan = t.checked; bewaarConcept(); lkNu(); }
     else if (t.id === "c-modus") { concept.modus = t.value; bewaarConcept(); lkNu(); }
     else if (t.id === "c-datum") { concept.datum = t.value; bewaarConcept(); }

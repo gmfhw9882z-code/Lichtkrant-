@@ -89,6 +89,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .schuif{padding:8px 0 12px;border-top:1px solid var(--lijn)}
 .schuif .kop{font-size:15px}
 .knop{position:relative;width:52px;height:32px;flex:none}
+.doorlink{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:var(--kaart2);border:1px solid var(--lijn);color:var(--tekst);text-decoration:none;font-weight:500}
+input[type=number]{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:8px 12px;min-height:44px}
+#s-muziek a{color:var(--acc)}
 .knop input{opacity:0;width:0;height:0;position:absolute}
 .knop span{position:absolute;inset:0;background:#3a3f4b;border-radius:16px;transition:background-color .2s var(--ease)}
 .knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .2s var(--ease)}
@@ -214,6 +217,13 @@ nav button{min-width:0}
     <label class="veld">Hoe lang</label>
     <div class="seg" id="fxDuur"><button data-s="30" class="aan">30 s</button><button data-s="120">2 min</button><button data-s="0">Tot ik stop</button></div>
     <button class="klein" id="fxStop" style="width:100%;margin-top:10px">Stop het effect</button>
+  </div>
+</details>
+<details class="kaart sec" id="s-spel">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.500 14h.01"/></svg></span><span class="st"><b>Spelen en tekenen</b><small>Pong, Snake en je eigen plaatjes</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut">Je telefoon wordt de controller van Pong of Snake. Of teken zelf een plaatje voor op de lichtkrant.</p>
+    <div class="rij"><a class="doorlink" href="/spel">Spelen</a><a class="doorlink" href="/teken">Tekenen</a></div>
   </div>
 </details>
 </section>
@@ -348,6 +358,39 @@ nav button{min-width:0}
     <div class="rij" style="margin-bottom:8px"><button class="klein" id="weerTest">Laat een minuut zien op de lichtkrant</button></div>
   </div>
 </details>
+<details class="kaart sec" id="s-bui">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1-.5-8 5.5 5.500 0 0 1 10.6 1.2A3.400 3.400 0 0 1 17 15z"/><path d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/></svg></span><span class="st"><b>Buien en waarschuwingen</b><small>Buienalarm en code geel, oranje of rood</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Buienalarm<small>Bui op komst onder de klok, en een groot scherm met een grafiek van de komende 2 uur</small></div><label class="knop"><input type="checkbox" id="br" aria-label="Buienalarm"><span></span></label></div>
+    <div class="schuif"><div class="kop"><span>Groot scherm zo lang van tevoren</span><span class="waarde" id="v-bm"></span></div><input type="range" aria-label="Zoveel minuten van tevoren waarschuwen voor een bui" id="bm" min="5" max="60" step="5"></div>
+    <div class="instel"><div class="t">Weerwaarschuwingen<small>Code geel, oranje en rood van het KNMI voor Den Bosch. Een nieuwe code komt groot op het scherm</small></div><label class="knop"><input type="checkbox" id="wc" aria-label="Weerwaarschuwingen"><span></span></label></div>
+    <div class="instel"><div class="t"><label for="wg">Vanaf welke kleur</label></div><select id="wg" style="width:auto"><option value="1">Geel</option><option value="2">Oranje</option><option value="3">Alleen rood</option></select></div>
+    <div class="instel"><div class="t">Piepje erbij<small>Kort geluidje bij een bui of een nieuwe code. &rsquo;s Nachts blijft het stil</small></div><label class="knop"><input type="checkbox" id="bp" aria-label="Piepje erbij"><span></span></label></div>
+    <p class="mut" id="buiInfo" style="margin-top:8px"></p>
+    <div class="rij" style="flex-wrap:wrap"><button class="klein" id="buiTest">Test buienalarm</button><button class="klein" id="codeTest">Test code oranje</button></div>
+    <p class="mut" style="margin:10px 0 0;font-size:13px">Bron: Buienradar (buien) en KNMI via MeteoAlarm (waarschuwingen)</p>
+  </div>
+</details>
+<details class="kaart sec" id="s-muziek">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Welk nummer er speelt, onder de klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Nummer onder de klok<small>Als er niets speelt, staat daar gewoon de datumregel</small></div><label class="knop"><input type="checkbox" id="mz" aria-label="Nummer onder de klok"><span></span></label></div>
+    <p id="spStatus" style="margin:8px 0"></p>
+    <div id="spHulp">
+      <p class="mut">Eenmalig instellen, een paar minuten. Je hebt <b>Spotify Premium</b> nodig, en elke 6 maanden koppel je opnieuw.</p>
+      <ol class="mut" style="padding-left:20px;margin:0 0 8px">
+        <li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, log in en kies <b>Create app</b>. Naam: Lichtkrant.</li>
+        <li>Plak bij <b>Redirect URI</b> het adres hieronder en kies <b>Web API</b>.</li>
+        <li>Zet bij <b>User Management</b> je eigen naam en het e-mailadres van je Spotify.</li>
+        <li>Kopieer de <b>Client ID</b>, plak hem hieronder en tik op Koppelen.</li>
+      </ol>
+      <div class="rij"><input type="text" id="spUri" readonly aria-label="Redirect URI"><button class="klein" id="spKopie" type="button">Kopieer</button></div>
+      <label class="veld" for="spCi">Client ID</label><input type="text" id="spCi" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="32 letters en cijfers">
+    </div>
+    <button class="hoofd" id="spKoppel" type="button">Koppel met Spotify</button>
+    <button class="klein rood" id="spLos" type="button" style="width:100%;margin-top:8px" hidden>Ontkoppel Spotify</button>
+  </div>
+</details>
 <details class="kaart sec" id="s-klokx">
   <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span><span class="st"><b>Extra&rsquo;s op de klok</b><small>Jaarteller, nachtklok, vuurwerk en seizoen</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
@@ -357,6 +400,8 @@ nav button{min-width:0}
     <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
     <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
     <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
+    <div class="instel"><div class="t">Dagen zonder reanimatie<small>Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen</small></div><label class="knop"><input type="checkbox" id="rt" aria-label="Dagen zonder reanimatie"><span></span></label></div>
+    <div class="rij" style="margin:8px 0;flex-wrap:wrap"><label for="reaDagen" style="flex:1;min-width:180px" class="mut" id="reaInfo">Teller goedzetten: aantal dagen geleden</label><input type="number" id="reaDagen" min="0" max="3650" inputmode="numeric" style="width:90px"><button class="klein" id="reaZet" type="button">Zet</button></div>
     <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
   </div>
 </details>
@@ -611,10 +656,11 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
-  weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0
+  weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:""},spel:0,teken:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
@@ -652,6 +698,10 @@ function demoApi(pad,d){
     else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
     else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
+    else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
+    else if(pad==="/api/spotify"){demo.muz.st=1;res({ok:1})}
+    else if(pad==="/api/spotify/los"){demo.muz.st=0;res({ok:1})}
+    else if(pad==="/api/bui/test"||pad.startsWith("/api/code/test"))res({ok:1});
     else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
     else if(pad==="/api/tv/zoek"){demo.inst.tv=d.ip;res({ok:1,poort:8001})}
     else if(pad==="/api/eigen"&&!d)res(JSON.parse(JSON.stringify(demoEigen)));
@@ -988,6 +1038,7 @@ function toonStatus(s){
   r.push(["Helderheid",s.helder+" van 255 \u00b7 licht "+s.licht]);
   r.push(["Zoemer",s.nacht?"nacht: stil bij meldingen":s.inst.gl?"aan":"uit bij meldingen"]);
   if(s.inst.wa)r.push(["Weer",s.weerOk?s.temp+" \u00b0C"+(s.regen>=20?" \u00b7 regen "+s.regen+"%":""):"nog niet opgehaald"+(s.weerFout?" (fout "+s.weerFout+")":"")]);
+  if(s.inst.rt&&s.rea&&s.rea.d>=0)r.push(["Zonder reanimatie",s.rea.d+(s.rea.d===1?" dag":" dagen")+(s.rea.r?" \u00b7 langste "+s.rea.r:"")]);
   if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
   r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"+(s.heapMin?" \u00b7 laagste "+Math.round(s.heapMin/1024)+" kB \u00b7 groot blok "+Math.round(s.heapBlok/1024)+" kB":"")]);
@@ -1399,10 +1450,11 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt","cy","ra","x0","x1","x2","x3","x4"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("tw",x=>x);
-for(const id of ["nv","nn"])$(id).onchange=()=>zet(id,+$(id).value);
+bindSchuif("bm",x=>x+" min");
+for(const id of ["nv","nn","wg"])$(id).onchange=()=>zet(id,+$(id).value);
 $("noodTest").onclick=()=>api("/api/nood/test",{soort:"amber"}).then(()=>toast("Test AMBER Alert gestuurd"),()=>toast("Geen verbinding"));
 $("noodTestNl").onclick=()=>api("/api/nood/test",{soort:"nl"}).then(()=>toast("Test NL-Alert gestuurd"),()=>toast("Geen verbinding"));
 $("noodStop").onclick=()=>api("/api/nood/stop",{}).then(()=>toast("Gestopt"),()=>toast("Geen verbinding"));
@@ -1413,6 +1465,7 @@ $("vjDag").onchange=zetVj;$("vjMaand").onchange=zetVj;
 function vulExtra(i){
   for(const k of EXTRA_AAN)$(k).checked=!!i[k];
   $("tw").zetWaarde(i.tw||3);
+  $("bm").zetWaarde(i.bm||15);$("wg").value=String(i.wg||1);
   $("nv").value=String(i.nv===undefined?1:i.nv);$("nn").value=String(i.nn===undefined?1:i.nn);
   const vj=/^(\d\d)-(\d\d)$/.exec(i.vj||"");if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
   $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
@@ -1436,6 +1489,57 @@ knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en v
     b.onclick=()=>{fxEmoji=fxEmoji===i?-1:i;[...E.children].forEach((x,j)=>x.setAttribute("aria-pressed",j===fxEmoji?"true":"false"))};E.appendChild(b)});
   [...$("fxDuur").children].forEach(b=>b.onclick=()=>{fxDuur=+b.dataset.s;[...$("fxDuur").children].forEach(x=>x.classList.toggle("aan",x===b))});
   $("fxStop").onclick=async()=>{try{await api("/api/effect/stop",{x:1});toast("Effect gestopt")}catch(e){toast("Niet gelukt: "+e.message)}};
+}
+// ------------------------------------------------------------ versie 5.52: buien, waarschuwingen, reanimatieteller, Spotify, spellen
+knopApi("buiTest","/api/bui/test","Voorbeeld van een bui staat op het scherm");
+knopApi("codeTest","/api/code/test?k=2","Voorbeeld van code oranje staat op het scherm");
+$("reaZet").onclick=async()=>{const t=$("reaDagen").value.trim();if(!/^\d{1,4}$/.test(t)||+t>3650){toast("Vul een aantal dagen in, 0 tot 3650");return}
+  try{await api("/api/rea",{dagen:t});$("reaDagen").value="";toast("Teller staat op "+t+(t==="1"?" dag":" dagen"));ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+for(const a of document.querySelectorAll(".doorlink"))a.onclick=e=>{if(DEMO){e.preventDefault();toast("Dit werkt alleen op de lichtkrant zelf")}};
+// Spotify koppelen gaat via een pagina op GitHub (Spotify wil https). Die stuurt de sleutel terug in het stuk achter # van het adres,
+// dat nooit over het netwerk gaat.
+const SP_PAGINA="https://gmfhw9882z-code.github.io/Lichtkrant-/spotify.html";
+const lees=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},schrijf=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+$("spUri").value=SP_PAGINA;$("spCi").value=lees("lk_spci");
+$("spKopie").onclick=async()=>{try{await navigator.clipboard.writeText(SP_PAGINA);toast("Gekopieerd")}catch(e){$("spUri").select();toast("Kopieer hem zelf")}};
+$("spKoppel").onclick=()=>{
+  const ci=$("spCi").value.trim();
+  if(!/^[A-Za-z0-9]{32}$/.test(ci)){toast("De Client ID is 32 letters en cijfers");$("spHulp").hidden=false;$("spCi").focus();return}
+  if(DEMO){toast("Dit werkt alleen op de lichtkrant zelf");return}
+  const n=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
+  schrijf("lk_spci",ci);schrijf("lk_spn",n);
+  location.assign(SP_PAGINA+"?"+new URLSearchParams({ci,n,terug:location.origin}));
+};
+$("spLos").onclick=async()=>{try{await api("/api/spotify/los",{x:1});toast("Spotify ontkoppeld");ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+async function spTerug(){
+  if(!location.hash.startsWith("#sp="))return;
+  const q=new URLSearchParams(location.hash.slice(1)),rt=q.get("sp")||"",ci=q.get("ci")||"",n=q.get("n")||"";
+  history.replaceState(null,"",location.pathname+location.search);  // de sleutel niet in het adres laten staan
+  // niet hier begonnen (bijvoorbeeld vanaf het beginscherm gestart en in Safari teruggekomen): even vragen
+  if((!n||n!==lees("lk_spn"))&&!confirm("Dit Spotify-account aan de lichtkrant koppelen?"))return;
+  try{await api("/api/spotify",{ci,rt});schrijf("lk_spn","");schrijf("lk_spci",ci);$("spCi").value=ci;toast("Spotify is gekoppeld");kiesTab("scherm");$("s-muziek").open=true;ververs()}
+  catch(e){toast("Koppelen mislukt: "+e.message)}
+}
+function toonExtra(s){
+  const b=s.bui,c=s.code,m=s.muz,r=s.rea;
+  if(b&&c){
+    const d=[];
+    if(!s.inst.br)d.push("");else if(b.f===-3||c.f===-3)d.push("Staat even uit: de diagnose voor het zoeken naar crashes staat aan.");
+    else if(b.f===-2)d.push("Te weinig geheugen om buien op te halen, ik probeer het later weer.");
+    else d.push(b.g<0?"Buien: nog niet opgehaald"+(b.f?" (fout "+b.f+")":""):b.s===2?"Buien: het regent"+(b.m>=0?", droog over "+b.m+" min":""):b.s===1?"Buien: regen over "+b.m+" min":"Buien: de komende twee uur droog");
+    if(s.inst.wc&&c.f!==-3){
+      const k=["","geel","oranje","rood"],nu=Date.now()/1000,l=c.l.filter(x=>x.t>nu);
+      d.push(c.g<0?"Waarschuwingen: nog niet opgehaald"+(c.f?" (fout "+c.f+")":""):l.length?"Waarschuwingen: "+l.map(x=>"code "+k[x.k]+" "+x.s.toLowerCase()).join(", "):"Geen waarschuwingen voor Den Bosch");
+    }
+    $("buiInfo").textContent=d.filter(Boolean).join(" · ");
+  }
+  if(r&&r.d>=0)$("reaInfo").textContent="Nu "+r.d+(r.d===1?" dag":" dagen")+". Goedzetten: dagen geleden";
+  if(m){
+    const t=m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert: hiervoor is Premium nodig."
+      :m.st===4?"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer.":m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
+    $("spStatus").textContent=t;
+    const los=m.st>0;$("spLos").hidden=!los;$("spHulp").hidden=m.st===1||m.st===5;$("spKoppel").hidden=m.st===1||m.st===5;
+  }
 }
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
 knopApi("pushTest","/api/push/test","Testbericht verstuurd. Kijk op je iPhone");
@@ -1696,7 +1800,7 @@ async function verversNu(){
     if(s.modus==="ap"){tab="wifi";$("apUitleg").hidden=false}
     kiesTab(tab);
   }
-  toonStatus(s);if($("t-scherm").classList.contains("aan"))tekenKlok();
+  toonStatus(s);toonExtra(s);if($("t-scherm").classList.contains("aan"))tekenKlok();
   $("otaWaarschuwing").hidden=!s.otaStd;
   toonUpdate(s);
   const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -1732,7 +1836,7 @@ function frame(t){
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
-ververs().then(()=>requestAnimationFrame(frame));
+ververs().then(()=>{requestAnimationFrame(frame);spTerug()});
 // elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
 (function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});

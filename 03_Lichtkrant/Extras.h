@@ -1,0 +1,1076 @@
+// Extras.h - de zes functies van versie 5.52: buienalarm, weerwaarschuwing (code geel/oranje/rood), dagen zonder reanimatie,
+// Pong en Snake, eigen pixelplaatjes en het nummer dat op Spotify speelt.
+// Het rekenwerk staat in Buien.h, WeerCode.h, Muziek.h en Spel.h (los te testen); hier staat wat de lichtkrant ermee doet.
+// Dit bestand hoort bij 03_Lichtkrant.ino en wordt daar halverwege ingevoegd: het gebruikt de functies en gegevens die daarboven staan.
+//
+// Netwerk: alles gaat in de feed-taak, één verzoek tegelijk en alleen als er genoeg geheugen vrij is (netMag). Staat de diagnose
+// aan (/api/diag, voor het zoeken naar crashes), dan halen deze functies niets op.
+#pragma once
+#include <esp_partition.h>
+#include <new>
+
+// Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
+int netMag() {
+  if (diagBits) return -3;
+  return ramVrij() < 30000 || ramBlok() < 17000 ? -2 : 0;  // 5.51: alleen bruikbaar geheugen tellen
+}
+
+// ===================================================================== buienalarm
+Buien buien;
+bool buienOk = false;
+uint32_t buienWanneer = 0;
+int buienFout = 0;       // 0 = ok, anders http-code, -1 verbinding, -2 geheugen, -3 diagnose, -4 onleesbaar
+BuiAlarm buiAlarm;
+BuiSoort buiNu = BUI_DROOG;
+int buiMin = -1;
+uint8_t buiTop = 0;
+
+bool haalBuien() {
+  buienFout = netMag();
+  if (buienFout) return false;
+  char url[100], buf[420];
+  snprintf(url, sizeof(url), "https://gpsgadget.buienradar.nl/data/raintext/?lat=%s&lon=%s", WEER_LAT, WEER_LON);
+  if (noodHaal(url, buf, sizeof(buf), buienFout) < 0) return false;
+  Buien b;
+  if (!buiLees(buf, b)) { buienFout = -4; return false; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  buien = b;
+  buienWanneer = millis();
+  buienOk = true;
+  xSemaphoreGive(slot);
+  return true;
+}
+bool buienVers() { return buienOk && inst.buiAan && millis() - buienWanneer < 20UL * 60 * 1000; }
+bool buiKoud() { return weer.geldig && millis() - weer.wanneer < 2UL * 3600 * 1000 && weer.temp <= 1.0f; }
+
+// ===================================================================== weerwaarschuwing van het KNMI (via MeteoAlarm)
+WeerCode codes[WC_MAX];
+int nCodes = 0;
+uint32_t codesWanneer = 0;
+bool codesOk = false;
+int codesFout = 0;
+uint16_t codeGemeld[4] = {0, 0, 0, 0};  // per kleur: welke soorten al een keer groot op het scherm stonden
+uint32_t codeHerhaal = 0;
+
+bool haalCodes() {
+  codesFout = netMag();
+  if (codesFout) return false;
+  if (!tijdGeldig()) { codesFout = -1; return false; }
+  const char *url = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-netherlands";
+  WiFiClientSecure veilig;
+  veilig.setInsecure();  // openbare gegevens, we sturen niets geheims mee
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.useHTTP10(true);
+  http.setUserAgent("Lichtkrant");
+  dnsVoor(url);
+  if (!http.begin(veilig, url)) { codesFout = -1; return false; }
+  int code = http.GET();
+  if (code != 200) { codesFout = code ? code : -1; http.end(); return false; }
+  WiFiClient *st = http.getStreamPtr();
+  WeerCodeLezer l;
+  l.begin(atof(WEER_LAT), atof(WEER_LON), WEER_PROVINCIE, (uint32_t)time(nullptr));
+  uint8_t blok[256];
+  uint32_t t0 = millis(), data = t0, totaal = 0;
+  while (!l.compleet && millis() - t0 < 25000 && totaal < 1500000) {
+    int a = st->available();
+    if (a <= 0) {
+      if (!http.connected() || millis() - data > 5000) break;
+      vTaskDelay(pdMS_TO_TICKS(5));
+      continue;
+    }
+    int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
+    if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+    data = millis();
+    totaal += k;
+    l.lees(blok, k);
+    if ((totaal & 0x7FF) < (uint32_t)k) vTaskDelay(1);  // elke 2 kB even ruimte voor de rest van CPU 0
+  }
+  http.end();
+  if (!l.compleet) { codesFout = -4; return false; }
+  Serial.printf("Weercodes: %d in de feed, %d voor ons (%lu bytes)\n", l.gelezen, l.n, (unsigned long)totaal);
+  xSemaphoreTake(slot, portMAX_DELAY);
+  memcpy(codes, l.lijst, sizeof(codes));
+  nCodes = l.n;
+  codesWanneer = millis();
+  codesOk = true;
+  xSemaphoreGive(slot);
+  return true;
+}
+const uint32_t CODE_VOORUIT = 12UL * 3600;  // een waarschuwing die binnen 12 uur ingaat, tonen we al
+int codeNu() {  // plek in codes[] van wat we nu tonen, of -1
+  if (!inst.codeAan || !codesOk || millis() - codesWanneer > 3UL * 3600 * 1000 || !tijdGeldig()) return -1;
+  return wcKies(codes, nCodes, (uint32_t)time(nullptr), CODE_VOORUIT, inst.codeVanaf);
+}
+uint16_t codeKleur(uint8_t k) { return k == WC_ROOD ? rgb(255, 20, 10) : k == WC_ORANJE ? rgb(255, 100, 0) : rgb(255, 210, 0); }
+void codeUur(uint32_t t, char *b, size_t n) {
+  time_t tt = t;
+  struct tm l;
+  localtime_r(&tt, &l);
+  snprintf(b, n, "%02d:%02d", l.tm_hour, l.tm_min);
+}
+
+// ===================================================================== dagen zonder reanimatie
+// Telt de dagen sinds de laatste melding A0 of "reanimatie" in jouw plaatsen (dezelfde die meetelt als A0 in het dagoverzicht).
+struct { bool klaar; long laatst, sinds; uint16_t record; } rea = {false, 0, 0, 0};  // datums als 20261223, 0 = onbekend
+long dagNr(long d) {  // datum (jjjjmmdd) naar dagnummer, om het verschil in dagen te weten
+  if (d < 20200101L) return 0;
+  int j = d / 10000, m = d / 100 % 100, dg = d % 100;
+  if (m <= 2) { j--; m += 12; }
+  return 365L * j + j / 4 - j / 100 + j / 400 + (153L * (m - 3) + 2) / 5 + dg;
+}
+void bewaarRea() {
+  Preferences p;
+  p.begin("rea", false);
+  p.putInt("l", rea.laatst);
+  p.putInt("s", rea.sinds);
+  p.putUShort("r", rea.record);
+  p.end();
+}
+void laadRea() {  // pas als de datum bekend is
+  if (rea.klaar || !vandaagT.datum) return;
+  rea.klaar = true;
+  Preferences p;
+  p.begin("rea", true);
+  rea.laatst = p.getInt("l", 0);
+  rea.sinds = p.getInt("s", 0);
+  rea.record = p.getUShort("r", 0);
+  p.end();
+  if (rea.sinds) return;
+  // Eerste keer: kijken wat we al weten van de afgelopen week (dagtellingen) en uit het logboek van de laatste 50 meldingen
+  rea.sinds = vandaagT.datum;
+  if (vandaagT.a0) rea.laatst = vandaagT.datum;
+  DagTelling h[7];
+  memset(h, 0, sizeof(h));
+  p.begin("tel", true);
+  if (p.getBytesLength("h") == sizeof(h)) p.getBytes("h", h, sizeof(h));
+  p.end();
+  for (int i = 0; i < 7; i++) {
+    if (!h[i].datum) continue;
+    if (h[i].datum < rea.sinds) rea.sinds = h[i].datum;
+    if (h[i].a0 && h[i].datum > rea.laatst) rea.laatst = h[i].datum;
+  }
+  for (int i = 0; i < logN; i++) {
+    if (!logboek[i].wanneer || (strcmp(logboek[i].prio, "A0") && !bevatWoordGeenHoofd(logboek[i].omschrijving, "reanimat"))) continue;
+    time_t t = logboek[i].wanneer;
+    struct tm l;
+    localtime_r(&t, &l);
+    long d = (l.tm_year + 1900) * 10000L + (l.tm_mon + 1) * 100 + l.tm_mday;
+    if (d > rea.laatst && d <= vandaagT.datum) rea.laatst = d;
+  }
+  bewaarRea();
+}
+int reaDagen() {  // -1 = nog onbekend
+  if (!rea.klaar || !vandaagT.datum) return -1;
+  long d = dagNr(vandaagT.datum) - dagNr(rea.laatst ? rea.laatst : rea.sinds);
+  return d < 0 ? 0 : (int)d;
+}
+void reaGebeurt() {  // er is nu een reanimatie gemeld (binnen het slot, vanuit de feed-taak)
+  laadRea();
+  if (!rea.klaar) return;
+  int d = reaDagen();
+  if (rea.laatst == vandaagT.datum) return;
+  if (d > rea.record) rea.record = d;
+  rea.laatst = vandaagT.datum;
+  bewaarRea();
+}
+
+// ===================================================================== Spotify: welk nummer speelt er
+Muziek muziek;
+bool muziekAan = false;        // gekoppeld met een account
+uint8_t spStand = 0;           // 0 niet gekoppeld, 1 werkt, 2 opnieuw koppelen, 3 geen Premium, 4 fout (code in spFout), 5 nog niet geprobeerd
+int spFout = 0;
+uint16_t muziekVersie = 0;
+uint32_t muziekWanneer = 0;    // wanneer we muziek.plekMs hoorden
+uint32_t spVolgende = 0, spLaatstGespeeld = 0;
+String spToken;                // toegangssleutel, een uur geldig; alleen in het werkgeheugen
+uint32_t spTokenTot = 0;
+volatile bool spNieuw = false; // in de app net gekoppeld of ontkoppeld
+
+void laadSpotify() {
+  Preferences p;
+  p.begin("spot", true);
+  muziekAan = p.isKey("rt") && p.isKey("ci");
+  p.end();
+  spStand = muziekAan ? 5 : 0;
+}
+String spVeld(const String &j, const char *naam) {  // waarde van "naam" in het antwoord, met of zonder spaties na de dubbele punt
+  int p = j.indexOf(String("\"") + naam + "\"");
+  if (p < 0) return "";
+  p += strlen(naam) + 2;
+  while (p < (int)j.length() && (j[p] == ' ' || j[p] == ':' || j[p] == '"')) p++;
+  int e = p;
+  while (e < (int)j.length() && j[e] != '"' && j[e] != ',' && j[e] != '}' && j[e] != ' ') e++;
+  return j.substring(p, e);
+}
+// Nieuwe toegangssleutel ophalen. Spotify geeft daarbij vaak ook een nieuwe koppelsleutel: die meteen bewaren, de oude werkt dan niet meer.
+bool spVernieuw() {
+  Preferences p;
+  p.begin("spot", true);
+  String rt = p.getString("rt", ""), ci = p.getString("ci", "");
+  p.end();
+  if (!rt.length() || !ci.length()) { muziekAan = false; spStand = 0; return false; }
+  String antw;
+  int code;
+  {
+    WiFiClientSecure veilig;
+    veilig.useBuiltinCACertBundle();  // hier gaat een sleutel over de lijn: het certificaat wordt echt gecontroleerd
+    veilig.setTimeout(10);
+    HTTPClient http;
+    http.setTimeout(10000);
+    http.setUserAgent("Lichtkrant");
+    const char *url = "https://accounts.spotify.com/api/token";
+    dnsVoor(url);
+    if (!http.begin(veilig, url)) { spStand = 4; spFout = -1; return false; }
+    http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+    code = http.POST(String("grant_type=refresh_token&refresh_token=") + rt + "&client_id=" + ci);
+    if (code > 0) antw = http.getString();
+    http.end();
+  }
+  if (code == 400 && antw.indexOf("invalid_grant") >= 0) { spStand = 2; spFout = 400; return false; }  // koppeling verlopen (na 6 maanden) of ingetrokken
+  if (code != 200) { spStand = 4; spFout = code; return false; }
+  String at = spVeld(antw, "access_token"), nieuw = spVeld(antw, "refresh_token");
+  long geldig = spVeld(antw, "expires_in").toInt();
+  if (!at.length()) { spStand = 4; spFout = -4; return false; }
+  if (nieuw.length() > 20 && nieuw != rt && !spNieuw) {  // niet als er in de app net iets anders gekoppeld is
+    p.begin("spot", false);
+    if (!p.putString("rt", nieuw)) opslagFoutTotaal++;
+    p.end();
+  }
+  spToken = at;
+  spTokenTot = millis() + (uint32_t)(geldig > 120 ? geldig - 60 : 60) * 1000UL;
+  return true;
+}
+bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && spStand != 3 && (int32_t)(millis() - spVolgende) >= 0; }
+void haalMuziek() {  // in de feed-taak
+  if (spNieuw) { spNieuw = false; spToken = ""; spStand = muziekAan ? 5 : 0; }
+  if (!muziekMoet() || WiFi.status() != WL_CONNECTED) return;
+  int mag = netMag();
+  if (mag || !tijdGeldig()) { spFout = mag; spVolgende = millis() + 30000; return; }
+  rtcFeed = 13;
+  spVolgende = millis() + 60000;
+  if (!spToken.length() || (int32_t)(millis() - spTokenTot) >= 0) {
+    if (!spVernieuw()) { spVolgende = millis() + (spStand == 4 ? 120000 : 60000); return; }
+    if (netMag()) return;
+  }
+  Muziek nieuw;
+  int code;
+  {
+    WiFiClientSecure veilig;
+    veilig.useBuiltinCACertBundle();
+    veilig.setTimeout(10);
+    HTTPClient http;
+    http.setTimeout(8000);
+    http.useHTTP10(true);
+    http.setUserAgent("Lichtkrant");
+    const char *url = "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode";
+    dnsVoor(url);
+    if (!http.begin(veilig, url)) { spStand = 4; spFout = -1; return; }
+    http.addHeader("Authorization", String("Bearer ") + spToken);
+    code = http.GET();
+    if (code == 200) {
+      static MuziekLezer l;  // 350 bytes, niet op de stapel
+      l.begin();
+      WiFiClient *st = http.getStreamPtr();
+      uint8_t blok[256];
+      uint32_t t0 = millis(), data = t0;
+      while (!l.klaar && millis() - t0 < 10000) {
+        int a = st->available();
+        if (a <= 0) {
+          if (!http.connected() || millis() - data > 4000) break;
+          vTaskDelay(pdMS_TO_TICKS(5));
+          continue;
+        }
+        int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
+        if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+        data = millis();
+        l.lees(blok, k);
+      }
+      if (l.klaar) nieuw = l.m; else code = -4;
+    }
+    http.end();
+  }
+  static uint8_t geweigerd = 0;
+  if (code == 401) {  // sleutel verlopen: straks een nieuwe; blijft hij weigeren, dan rustig aan
+    spToken = "";
+    if (++geweigerd > 2) { spStand = 4; spFout = 401; }
+    spVolgende = millis() + (geweigerd > 2 ? 600000 : 5000);
+    return;
+  }
+  geweigerd = 0;
+  if (code == 403) { spStand = 3; spFout = 403; }                                     // Spotify wil dat het account van de app Premium heeft
+  else if (code == 429) { spStand = 4; spFout = 429; spVolgende = millis() + 600000; return; }  // te vaak gevraagd: 10 minuten rust
+  else if (code != 200 && code != 204) { spStand = 4; spFout = code; return; }
+  else { spStand = 1; spFout = 0; }
+  if (code == 200 && nieuw.speelt) {
+    spLaatstGespeeld = millis();
+    // volgende keer: na 30 seconden, of eerder als het nummer dan is afgelopen
+    uint32_t w = 30000;
+    if (nieuw.duurMs > nieuw.plekMs && nieuw.duurMs - nieuw.plekMs + 1500 < w) w = nieuw.duurMs - nieuw.plekMs + 1500;
+    spVolgende = millis() + (w < 5000 ? 5000 : w);
+  } else {
+    nieuw.speelt = false;
+    if (!spLaatstGespeeld || millis() - spLaatstGespeeld > 1800000UL) spVolgende = millis() + 120000;  // al een half uur stil: rustiger kijken
+  }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (nieuw.speelt != muziek.speelt || strcmp(nieuw.titel, muziek.titel) || strcmp(nieuw.artiest, muziek.artiest)) muziekVersie++;
+  muziek = nieuw;
+  muziekWanneer = millis();
+  xSemaphoreGive(slot);
+}
+bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het einde van een nummer blijft het staan)
+  if (!inst.muziekLijn || !muziekAan || !muziek.speelt || !muziek.titel[0]) return false;
+  uint32_t oud = millis() - muziekWanneer;
+  return oud < 180000UL && (!muziek.duurMs || muziek.plekMs + oud < muziek.duurMs + 45000UL);
+}
+
+// ---------- alles wat de feed-taak voor deze functies ophaalt; één keer per ronde
+void extrasNet() {
+  static uint32_t buiVolgende = 40000, codeVolgende = 60000;  // eerst rustig opstarten
+  if (inst.buiAan && (int32_t)(millis() - buiVolgende) >= 0) {
+    rtcFeed = 11;
+    buiVolgende = millis() + (haalBuien() ? 5UL * 60 * 1000 : 2UL * 60 * 1000);
+  }
+  if (inst.codeAan && (int32_t)(millis() - codeVolgende) >= 0) {
+    rtcFeed = 12;
+    codeVolgende = millis() + (haalCodes() ? 15UL * 60 * 1000 : 3UL * 60 * 1000);
+  }
+  if (spNieuw || muziekMoet()) haalMuziek();
+}
+// Wachten tot de volgende ronde van de feed-taak. Intussen kan er een nummer aflopen: dan meteen kijken wat er nu speelt.
+void wachtRonde(uint32_t ms) {
+  uint32_t t0 = millis();
+  while (millis() - t0 < ms) {
+    uint32_t rest = ms - (millis() - t0);
+    vTaskDelay(pdMS_TO_TICKS(rest > 1000 ? 1000 : rest + 1));
+    if (millis() > 60000 && !otaBezig && (spNieuw || muziekMoet())) { haalMuziek(); rtcFeed = 10; }
+  }
+}
+
+// ===================================================================== grote kaart op het scherm (bui of weercode)
+enum KaartSoort : uint8_t { KA_GEEN, KA_BUI, KA_CODE };
+uint8_t kaartNu = KA_GEEN;
+uint8_t kaartWacht = 0;      // bit 1 = bui, bit 2 = weercode: wacht tot het scherm vrij is
+bool kaartTest = false, kaartPiep = false;
+uint32_t kaartStart = 0, kaartDuur = 15000;
+WeerCode kaartCode = {0, 0, 0, 0};
+Buien kaartBui;
+char kaartTitel[24] = "";
+uint8_t kaartBalk[BUI_N];    // hoe hoog elke balk al getekend is
+int kaartNuMin = 0;
+
+int nuMinuut() { TijdNu t = tijdNu(); return t.ok ? t.uur * 60 + t.min : -1; }
+void extraPiep() {
+  if (!inst.buiPiep || !inst.geluid || isNacht() || niemandThuis() || speler.bezig()) return;
+  speler.volume(tvAan && inst.tvZachter && inst.tvVolume < inst.volume ? inst.tvVolume : inst.volume);
+  speler.speel("Weer:d=16,o=6,b=160:e,8p,b");
+}
+void startKaart(uint8_t s, uint32_t nu) {
+  kaartNu = s;
+  kaartStart = nu;
+  kaartDuur = s == KA_CODE && kaartCode.kleur >= WC_ORANJE ? 20000 : 15000;
+  memset(kaartBalk, 0, sizeof(kaartBalk));
+  schermOpnieuw = true;
+  if (kaartPiep) extraPiep();
+  kaartPiep = false;
+}
+void stopKaart() { kaartNu = KA_GEEN; kaartTest = false; schermOpnieuw = true; }
+
+// Waarschuwingsdriehoek, 25 breed en 22 hoog
+void tekenDriehoek(int16_t x, int16_t y, uint16_t k) {
+  for (int16_t r = 0; r < 22; r++) {
+    int16_t h = r * 12 / 21;
+    scherm->fillRect(x + 12 - h, y + r, 2 * h + 1, 1, k);
+  }
+  scherm->fillRect(x + 11, y + 7, 3, 7, ZWART);
+  scherm->fillRect(x + 11, y + 16, 3, 3, ZWART);
+}
+void tekenKaartCode(uint32_t nu, bool alles) {
+  const WeerCode &c = kaartCode;
+  uint16_t k = codeKleur(c.kleur);
+  if (alles) {
+    scherm->fillScreen(ZWART);
+    tekenDriehoek(7, 6, k);
+    tekst("CODE", 40, 6, 1, WIT);
+    tekst(WC_KLEURNAAM[c.kleur], 40, 16, 2, k);
+    inMidden(WC_GEVAAR[c.soort], 34, 2, WIT);
+    char b[24], u[8];
+    uint32_t nuT = (uint32_t)time(nullptr);
+    bool later = c.van > nuT;
+    uint32_t t = later ? c.van : c.tot;
+    codeUur(t, u, sizeof(u));
+    TijdNu tn = tijdNu();
+    time_t tt = t;
+    struct tm l;
+    localtime_r(&tt, &l);
+    bool vandaag = tn.ok && l.tm_mday == tn.dag;
+    snprintf(b, sizeof(b), vandaag ? "%s %s" : "%s %s %s", later ? "VANAF" : "TOT", vandaag ? u : DAGEN[l.tm_wday], u);
+    tekst(b, 5, 54, 1, k);
+    tekst("KNMI", 100, 54, 1, rgb(120, 120, 120));
+  }
+  uint16_t r = c.kleur == WC_ROOD && ((nu / 350) & 1) ? ZWART : k;  // bij rood knippert de rand
+  scherm->drawRect(0, 0, 128, 64, r);
+  scherm->drawRect(1, 1, 126, 62, r);
+}
+// Buienkaart: titel, een grafiek van de komende twee uur (24 balkjes van 5 minuten) en de bron
+void tekenKaartBui(uint32_t nu, bool alles) {
+  const int16_t X0 = 4, YB = 44, HM = 29;
+  if (alles) {
+    memset(kaartBalk, 0, sizeof(kaartBalk));
+    scherm->fillScreen(ZWART);
+    inMidden(kaartTitel, 3, 1, WIT);
+    for (int16_t x = X0; x < X0 + 120; x++) scherm->drawPixel(x, YB + 1, rgb(90, 90, 90));
+    // streepjes op nu, 1 uur en 2 uur
+    for (int i = 0; i < 3; i++) scherm->fillRect(i == 2 ? X0 + 119 : X0 + i * 60, YB + 2, 1, 2, rgb(90, 90, 90));
+    tekst("NU", X0, YB + 5, 1, rgb(150, 150, 150));
+    tekst("1 UUR", X0 + 46, YB + 5, 1, rgb(150, 150, 150));
+    tekst("2 UUR", X0 + 91, YB + 5, 1, rgb(150, 150, 150));
+    const char *bronT = "BUIENRADAR";
+    tekst(bronT, 128 - 4 - tekstBreedte(bronT, 1), 57, 1, rgb(70, 70, 70));
+    char t[8];
+    int m = nuMinuut();
+    if (m >= 0) { snprintf(t, sizeof(t), "%02d:%02d", m / 60, m % 60); tekst(t, X0, 57, 1, rgb(110, 110, 110)); }
+  }
+  // de balken groeien in een halve seconde, van links naar rechts
+  for (int i = 0; i < kaartBui.n; i++) {
+    int plek = buiOver(kaartBui, i, kaartNuMin) / 5;
+    if (plek < 0 || plek > 23 || !kaartBui.v[i]) continue;
+    // hoogte: 0,1 mm/u is een laag balkje, 30 mm/u en meer is vol (de schaal van Buienradar loopt gelijkmatig op)
+    int h = kaartBui.v[i] < 60 ? 0 : (kaartBui.v[i] - 60) * HM / 96;
+    if (h > HM) h = HM;
+    int32_t dt = (int32_t)(nu - kaartStart) - plek * 25;
+    int nuH = dt <= 0 ? 0 : dt >= 400 ? h : h * dt / 400;
+    if (nuH <= kaartBalk[plek]) continue;
+    uint8_t v = kaartBui.v[i];
+    uint16_t k = v >= BUI_ZWAAR ? rgb(255, 40, 30) : v >= 125 ? rgb(255, 170, 0) : v >= BUI_MATIG ? rgb(30, 110, 255) : rgb(90, 190, 255);
+    scherm->fillRect(X0 + plek * 5, YB - nuH + 1, 4, nuH - kaartBalk[plek], k);
+    kaartBalk[plek] = nuH;
+  }
+}
+void tekenKaart(uint32_t nu, bool alles) { if (kaartNu == KA_CODE) tekenKaartCode(nu, alles); else tekenKaartBui(nu, alles); }
+
+// Elke ronde van loop(), binnen het slot. vrij = er staat nu niets belangrijkers op het scherm.
+void extrasStap(uint32_t nu, bool vrij) {
+  static uint32_t vorige = 0;
+  if (kaartNu && nu - kaartStart >= kaartDuur) stopKaart();
+  if (nu - vorige >= 1000) {
+    vorige = nu;
+    laadRea();
+    int m = nuMinuut();
+    if (buienVers() && m >= 0) {
+      buiNu = buiStand(buien, m, buiMin, buiTop);
+      // melden vanaf 1 vak (5 minuten) eerder dan ingesteld: "regen over 10 min" komt dan ook echt op tijd
+      if (buiAlarm.stap(buiNu, buiMin, inst.buiVooraf, nu) && !isNacht()) kaartWacht |= 1;
+      if ((kaartWacht & 1) && (buiNu != BUI_KOMT || buiMin > 30)) kaartWacht &= ~1;  // moest te lang wachten: niet meer zinvol
+    } else { buiNu = BUI_DROOG; buiMin = -1; kaartWacht &= ~1; }
+    int c = codeNu();
+    if (c >= 0) {
+      uint8_t kl = codes[c].kleur;
+      bool nieuw = !(codeGemeld[kl] & (1 << codes[c].soort));
+      bool herhaal = !nieuw && kl >= WC_ORANJE && codes[c].van <= (uint32_t)time(nullptr) && nu - codeHerhaal >= 30UL * 60 * 1000;
+      if ((nieuw || herhaal) && (!isNacht() || kl == WC_ROOD)) {
+        codeGemeld[kl] |= 1 << codes[c].soort;
+        codeHerhaal = nu;
+        kaartWacht |= 2;
+        if (nieuw) kaartPiep = true;
+      }
+    } else kaartWacht &= ~2;
+    // een soort die niet meer in de lijst staat, mag later opnieuw gemeld worden
+    if (codesOk) for (int k = 1; k < 4; k++) {
+      uint16_t er = 0;
+      for (int i = 0; i < nCodes; i++) if (codes[i].kleur == k) er |= 1 << codes[i].soort;
+      codeGemeld[k] &= er;
+    }
+  }
+  if (!vrij || kaartNu || !kaartWacht) return;
+  if (kaartWacht & 2) {
+    kaartWacht &= ~2;
+    int c = codeNu();
+    if (c >= 0) { kaartCode = codes[c]; startKaart(KA_CODE, nu); }
+  } else {
+    kaartWacht &= ~1;
+    kaartBui = buien;
+    kaartNuMin = nuMinuut();
+    if (buiTekst(buiNu, buiMin, buiTop, buiKoud(), kaartTitel, sizeof(kaartTitel))) { kaartPiep = true; startKaart(KA_BUI, nu); }
+  }
+}
+
+// ---------- regels onder de klok
+// Dringend (bui op komst of weercode): komt om de 18 seconden een keer langs, tussen de gewone regels door.
+bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur) {
+  if (wissel % 3) return false;
+  char bt[24];
+  bool bui = buienVers() && (buiNu == BUI_NU || (buiNu == BUI_KOMT && buiMin <= 60)) && buiTekst(buiNu, buiMin, buiTop, buiKoud(), bt, sizeof(bt));
+  int c = codeNu();
+  if (!bui && c < 0) return false;
+  if (bui && (c < 0 || (wissel / 3) % 2)) {
+    kopie(b, bt, n);
+    kleur = rgb(70, 160, 255);
+    return true;
+  }
+  if (codes[c].van > (uint32_t)time(nullptr)) {
+    char u[8];
+    codeUur(codes[c].van, u, sizeof(u));
+    snprintf(b, n, "CODE %s OM %s", WC_KLEURNAAM[codes[c].kleur], u);
+  } else snprintf(b, n, "CODE %s %s", WC_KLEURNAAM[codes[c].kleur], WC_GEVAAR[codes[c].soort]);
+  kleur = codeKleur(codes[c].kleur);
+  return true;
+}
+bool reaRegel(char *b, size_t n) {
+  if (!inst.reaAan) return false;
+  int d = reaDagen();
+  if (d < 1) return false;  // vandaag was er een: dan staat er niets
+  snprintf(b, n, d < 100 ? "%dD ZONDER REANIMATIE" : "%dD GEEN REANIMATIE", d);
+  return true;
+}
+
+// ---------- muziekregel onder de klok: noot, lopende tekst en een streepje dat laat zien hoe ver het nummer is
+// Alleen de puntjes die veranderen worden getekend; daardoor kost het geen buffer en knippert het niet.
+#define MZ_X0 11
+#define MZ_B 115
+char mzTekst[200] = "";
+uint8_t mzKolom[MZ_B];        // wat er nu staat: per kolom 7 puntjes
+bool mzToon = false;          // de muziekregel is aan de beurt (anders een gewone regel)
+bool mzStaat = false;         // hij staat ook echt op het scherm
+int16_t mzY = 52;
+uint16_t mzKleur = 0;
+bool mzRood = false;
+uint32_t mzStart = 0, mzPauze = 0;
+int16_t mzPlek = -999, mzBalk = -1;
+uint16_t mzVersie = 0;
+void maakMuziekTekst() {
+  char a[100], t[100];
+  schoonTekst(t, muziek.titel, sizeof(t));
+  schoonTekst(a, muziek.artiest, sizeof(a));
+  snprintf(mzTekst, sizeof(mzTekst), "%s%s%s", t[0] ? t : "ONBEKEND NUMMER", a[0] ? " - " : "", a);
+  for (char *p = mzTekst; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
+}
+uint8_t mzLetterKolom(int x) {  // kolom x van de hele tekst (6 breed per letter)
+  static GFXcanvas1 vel(6, 8);
+  static int in = -1;
+  int n = strlen(mzTekst);
+  if (x < 0 || x >= n * 6) return 0;
+  if (!vel.getBuffer()) return 0;
+  char c = mzTekst[x / 6];
+  if (in != c) { vel.fillScreen(0); vel.drawChar(0, 0, c, 1, 0, 1); in = c; }
+  uint8_t k = 0;
+  for (int y = 0; y < 7; y++) if (vel.getPixel(x % 6, y)) k |= 1 << y;
+  return k;
+}
+// Beslist of nu de muziekregel of een gewone regel aan de beurt is. true = er moet opnieuw getekend worden.
+bool muziekBeurt(uint32_t nu) {
+  bool speelt = muziekSpeelt();
+  if (!speelt) { bool was = mzToon; mzToon = false; mzPauze = 0; return was; }
+  if (mzVersie != muziekVersie) {  // ander nummer: meteen tonen
+    mzVersie = muziekVersie;
+    maakMuziekTekst();
+    mzToon = true;
+    mzStart = nu;
+    mzPlek = -999;
+    return true;
+  }
+  if (mzToon) {
+    int b = (int)strlen(mzTekst) * 6;
+    uint32_t duur = b <= MZ_B ? 18000 : 1500 + (uint32_t)(b + 30) * 40;  // tot de hele tekst voorbij is geweest
+    if (nu - mzStart < (duur < 18000 ? 18000 : duur)) return false;
+    mzToon = false;
+    mzPauze = nu;
+    return true;
+  }
+  if (nu - mzPauze < 6000) return false;
+  mzToon = true;
+  mzStart = nu;
+  mzPlek = -999;
+  return true;
+}
+void tekenMuziekRegel(int16_t y, uint32_t nu, bool alles, uint16_t kleur, bool rood) {
+  static const uint8_t NOOT[7] = {0x30, 0x78, 0x78, 0x3F, 0x01, 0x03, 0x06};  // per kolom, onderste bit = bovenste rij
+  int b = (int)strlen(mzTekst) * 6;
+  if (alles) {
+    memset(mzKolom, 0, sizeof(mzKolom));
+    mzPlek = -999;
+    mzBalk = -1;
+    uint16_t kn = rood ? kleur : rgb(30, 215, 96);
+    for (int x = 0; x < 7; x++) for (int r = 0; r < 7; r++) if (NOOT[x] >> r & 1) scherm->drawPixel(2 + x, y + r, kn);
+  }
+  // korte tekst staat stil; lange tekst wacht anderhalve seconde en loopt dan met 25 puntjes per seconde, met 30 leeg ertussen
+  int16_t plek = b <= MZ_B ? 0 : nu - mzStart < 1500 ? 0 : (int16_t)(((nu - mzStart - 1500) / 40) % (b + 30));
+  if (plek != mzPlek) {
+    mzPlek = plek;
+    for (int x = 0; x < MZ_B; x++) {
+      int t = x + plek;
+      if (b > MZ_B && t >= b + 30) t -= b + 30;
+      uint8_t k = mzLetterKolom(t), v = k ^ mzKolom[x];
+      if (!v) continue;
+      for (int r = 0; r < 7; r++) if (v >> r & 1) scherm->drawPixel(MZ_X0 + x, y + r, (k >> r & 1) ? kleur : ZWART);
+      mzKolom[x] = k;
+    }
+  }
+  if (muziek.duurMs) {
+    uint32_t p = muziek.plekMs + (millis() - muziekWanneer);
+    if (p > muziek.duurMs) p = muziek.duurMs;
+    int16_t w = (int16_t)((uint64_t)p * 124 / muziek.duurMs);
+    if (w != mzBalk) {
+      uint16_t vol = rood ? rgb(90, 0, 0) : rgb(20, 130, 60), leeg = rood ? rgb(30, 0, 0) : rgb(28, 28, 28);
+      for (int16_t x = 0; x < 124; x++) if (mzBalk < 0 || (x < w) != (x < mzBalk)) scherm->drawPixel(2 + x, y + 8, x < w ? vol : leeg);
+      mzBalk = w;
+    }
+  }
+}
+void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, bool strook) {  // vanuit tekenRust
+  neemVakOp(0, y, 128, 9);  // hier geen regen of sneeuw doorheen
+  mzY = y;
+  mzKleur = kleur;
+  mzRood = rood;
+  mzStaat = true;
+  if (!strook) tekenMuziekRegel(y, millis(), true, kleur, rood);  // strook: alleen de klok rolt, deze regel staat er nog
+}
+
+// ===================================================================== eigen pixelplaatjes (pagina /teken)
+// Ze staan in een stuk flashgeheugen dat de lichtkrant nog niet gebruikte (de partitie "spiffs", 128 kB), dus ze kosten geen plek bij
+// de instellingen en geen werkgeheugen. Elk plaatje is 4224 bytes: een kop van 128 (naam en 16 kleuren) en 128x64 puntjes van een halve byte.
+#define TK_VAKKEN 9        // 0 = het laatst getoonde schetsje, 1-8 = bewaard
+#define TK_KOP 128
+#define TK_PIX 4096
+struct TekenKop { char magie[4]; char naam[24]; uint8_t palet[16][3]; uint32_t som; uint8_t vrij[48]; };
+static_assert(sizeof(TekenKop) == TK_KOP, "kop van een plaatje moet 128 bytes zijn");
+struct { bool actief; uint8_t vak; uint32_t start, duurMs; } tekening = {false, 0, 0, 0};
+uint8_t *tkBuf = nullptr;
+size_t tkBinnen = 0;
+const char *tkFout = nullptr;
+
+const esp_partition_t *tkDeel() {
+  static const esp_partition_t *p = nullptr;
+  if (!p) p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+  return p && p->size >= TK_VAKKEN * 8192UL ? p : nullptr;
+}
+bool tkLeesKop(int vak, TekenKop &k) {
+  const esp_partition_t *p = tkDeel();
+  if (!p || vak < 0 || vak >= TK_VAKKEN || esp_partition_read(p, vak * 8192UL, &k, sizeof(k)) != ESP_OK) return false;
+  k.naam[sizeof(k.naam) - 1] = 0;
+  return !memcmp(k.magie, "TK01", 4);
+}
+uint32_t tkSom(const uint8_t *d, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *d++) * 16777619u; return h; }
+bool tkBewaar(int vak, const uint8_t *d) {  // d = kop + puntjes
+  const esp_partition_t *p = tkDeel();
+  if (!p) return false;
+  TekenKop k;
+  memcpy(&k, d, sizeof(k));
+  k.naam[sizeof(k.naam) - 1] = 0;
+  k.som = tkSom(d + TK_KOP, TK_PIX);
+  // eerst de puntjes, dan pas de kop: valt de stroom weg, dan is het vak leeg in plaats van half
+  return esp_partition_erase_range(p, vak * 8192UL, 8192) == ESP_OK && esp_partition_write(p, vak * 8192UL + 4096, d + TK_KOP, TK_PIX) == ESP_OK &&
+         esp_partition_write(p, vak * 8192UL, &k, sizeof(k)) == ESP_OK;
+}
+void startTekening(int vak, long sec) {
+  tekening.actief = true;
+  tekening.vak = vak;
+  tekening.start = millis();
+  if (info == I_VERBONDEN) info = I_GEEN;
+  tekening.duurMs = sec > 0 ? (sec > 86400 ? 86400 : sec) * 1000UL : 0;
+  schermOpnieuw = true;
+}
+void tekenTekening(bool alles) {
+  if (!alles) return;
+  scherm->fillScreen(ZWART);
+  TekenKop k;
+  if (!tkLeesKop(tekening.vak, k)) { tekening.actief = false; schermOpnieuw = true; return; }
+  uint16_t pal[16];
+  for (int i = 0; i < 16; i++) pal[i] = rgb(k.palet[i][0], k.palet[i][1], k.palet[i][2]);
+  uint8_t rij[64];
+  for (int y = 0; y < 64; y++) {
+    if (esp_partition_read(tkDeel(), tekening.vak * 8192UL + 4096 + y * 64, rij, 64) != ESP_OK) return;
+    for (int x = 0; x < 128; x++) {
+      uint16_t c = pal[(x & 1) ? rij[x / 2] & 15 : rij[x / 2] >> 4];
+      if (c) scherm->drawPixel(x, y, c);
+    }
+  }
+}
+// Staan er een eigen bericht en een plaatje aan, dan wint het nieuwste
+bool tekeningVoor() { return tekening.actief && (!bericht.actief || (int32_t)(tekening.start - bericht.start) >= 0); }
+
+void tekenDeelIn() {  // POST /api/teken: het bestand komt in stukjes binnen
+  HTTPUpload &u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    free(tkBuf);
+    tkBuf = (uint8_t *)malloc(TK_KOP + TK_PIX);
+    tkBinnen = 0;
+    tkFout = tkBuf ? nullptr : "geen geheugen vrij";
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (tkFout) return;
+    if (tkBinnen + u.currentSize > TK_KOP + TK_PIX) { tkFout = "bestand te groot"; return; }
+    memcpy(tkBuf + tkBinnen, u.buf, u.currentSize);
+    tkBinnen += u.currentSize;
+  } else if (u.status == UPLOAD_FILE_ABORTED) { free(tkBuf); tkBuf = nullptr; tkBinnen = 0; tkFout = "afgebroken"; }
+}
+void apiTeken() {
+  int vak = argGetal("i", 0, TK_VAKKEN - 1, 0);
+  if (!tkFout && (!tkBuf || tkBinnen != TK_KOP + TK_PIX || memcmp(tkBuf, "TK01", 4))) tkFout = "geen goed plaatje";
+  if (!tkFout && !tkDeel()) tkFout = "geen opslag voor plaatjes";
+  if (!tkFout && !tkBewaar(vak, tkBuf)) tkFout = "opslaan mislukt";
+  free(tkBuf);
+  tkBuf = nullptr;
+  tkBinnen = 0;
+  if (tkFout) { stuurFout(tkFout); tkFout = nullptr; return; }
+  if (argGetal("toon", 0, 1, 0)) startTekening(vak, argGetal("duur", 0, 86400, 600));
+  else if (tekening.actief && tekening.vak == vak) schermOpnieuw = true;
+  stuurOk();
+}
+void apiTekenHaal() {  // GET /api/teken?i=3: het plaatje terug naar de telefoon
+  int vak = argGetal("i", 0, TK_VAKKEN - 1, 0);
+  TekenKop k;
+  if (!tkLeesKop(vak, k)) { stuurFout("leeg"); return; }
+  server.sendHeader("Cache-Control", "no-store");
+  server.setContentLength(TK_KOP + TK_PIX);
+  server.send(200, "application/octet-stream", "");
+  WiFiClient &c = server.client();
+  uint8_t b[256];
+  uint32_t t0 = millis();
+  for (size_t p = 0; p < TK_KOP + TK_PIX && c.connected() && millis() - t0 < 6000;) {
+    size_t n = p < TK_KOP ? TK_KOP - p : TK_KOP + TK_PIX - p;
+    if (n > sizeof(b)) n = sizeof(b);
+    if (p < TK_KOP) memcpy(b, (uint8_t *)&k + p, n);
+    else if (esp_partition_read(tkDeel(), vak * 8192UL + 4096 + (p - TK_KOP), b, n) != ESP_OK) return;
+    size_t w = c.write(b, n);
+    if (w) { p += w; t0 = millis(); } else delay(5);
+  }
+}
+void apiTekenLijst() {
+  String o = "{\"vakken\":[";
+  bool eerste = true;
+  for (int i = 0; i < TK_VAKKEN; i++) {
+    TekenKop k;
+    if (!tkLeesKop(i, k)) continue;
+    if (!eerste) o += ',';
+    eerste = false;
+    o += '{';
+    jsGetal(o, "i", i, false);
+    jsVeld(o, "n", k.naam, true);
+    jsGetal(o, "s", (long)(k.som & 0x7FFFFFFF), true);
+    o += '}';
+  }
+  o += ']';
+  jsGetal(o, "nu", tekening.actief ? tekening.vak : -1, true);
+  jsGetal(o, "kan", tkDeel() ? 1 : 0, true);
+  o += '}';
+  stuurJson(o);
+}
+void apiTekenToon() {
+  int vak = argGetal("i", 0, TK_VAKKEN - 1, 0);
+  TekenKop k;
+  if (!tkLeesKop(vak, k)) { stuurFout("dit vak is leeg"); return; }
+  startTekening(vak, argGetal("duur", 0, 86400, 600));
+  stuurOk();
+}
+void apiTekenStop() { tekening.actief = false; schermOpnieuw = true; stuurOk(); }
+void apiTekenWis() {
+  int vak = argGetal("i", 0, TK_VAKKEN - 1, 0);
+  if (tkDeel()) esp_partition_erase_range(tkDeel(), vak * 8192UL, 4096);
+  if (tekening.actief && tekening.vak == vak) { tekening.actief = false; schermOpnieuw = true; }
+  stuurOk();
+}
+
+// ===================================================================== Pong en Snake (pagina /spel)
+#define SPEL_POORT 81
+Spel *spel = nullptr;
+WsServer<WiFiServer, WiFiClient> *spelWs = nullptr;
+char spelIds[2][10];              // welke telefoon is speler 1 en 2 (de pagina stuurt een eigen naam, zo vindt hij na wegvallen zijn plek terug)
+int8_t spelWie[WS_MAX];           // welke speler zit op deze verbinding (-1 = kijkt mee)
+bool spelStil = false;            // even niet verder rekenen: iemand is weg of er staat een belangrijke melding
+bool spelStop = false, spelGeluidAan = true;
+uint32_t spelLeegSinds = 0, spelInvoerMs = 0, spelMistSinds = 0, spelMelding = 0xFFFFFFFF;
+
+bool spelErnstig() { return heeftHuidig && huidig.rang <= 2; }  // A0/reanimatie, Lifeliner en GRIP gaan voor een spel; de rest niet
+void spelStuur(int i) {
+  char b[60];
+  snprintf(b, sizeof(b), "s%d;%d;%d;%d;%d;%d;%d;%d;%d", i >= 0 && i < WS_MAX ? spelWie[i] : -1, (int)spel->fase, spel->punt[0], spel->punt[1], spel->score, spel->record,
+           spel->nieuwRecord ? 1 : 0, spel->winnaar, spelStil ? 1 : 0);
+  spelWs->stuur(i, b);
+}
+void spelIedereen() { for (int i = 0; i < WS_MAX; i++) if (spelWs->er(i)) spelStuur(i); }
+bool spelErIs(int speler) { for (int i = 0; i < WS_MAX; i++) if (spelWs->er(i) && spelWie[i] == speler) return true; return false; }
+bool spelCompleet() { return spelErIs(0) && (spel->spelers < 2 || spelErIs(1)); }
+void spelRecordSleutel(char *k) { k[0] = 'r'; k[1] = '0' + spel->niveau; k[2] = spel->doorMuur ? 'm' : 'v'; k[3] = 0; }
+void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
+  if (!spel) return;
+  if (!t) { spelWie[i] = -1; return; }        // verbinding weg
+  if (!t[0]) { spelWie[i] = -1; return; }     // net verbonden: eerst de naam afwachten
+  uint32_t nu = millis();
+  int wie = spelWie[i];
+  switch (t[0]) {
+    case 'i': {
+      int p = -1;
+      for (int s = 0; s < spel->spelers && p < 0; s++) if (!strncmp(spelIds[s], t + 1, sizeof(spelIds[s]) - 1)) p = s;
+      for (int s = 0; s < spel->spelers && p < 0; s++) if (!spelIds[s][0] || !spelErIs(s)) p = s;  // vrije plek
+      if (p >= 0) {
+        kopie(spelIds[p], t + 1, sizeof(spelIds[p]));
+        for (int j = 0; j < WS_MAX; j++) if (spelWie[j] == p) spelWie[j] = -1;  // oude verbinding van dezelfde telefoon
+      }
+      spelWie[i] = p;
+      spelInvoerMs = nu;
+      spelStuur(i);
+      break;
+    }
+    case 'p': if (wie >= 0) { spel->batje(wie, atoi(t + 1)); spelInvoerMs = nu; } break;
+    case 'r': if (wie == 0) { spel->richting(t[1]); spelInvoerMs = nu; } break;
+    case 's': if (wie >= 0 && (spel->fase == SF_KLAAR || spel->fase == SF_WACHT) && spelCompleet()) { spel->start(nu); spelInvoerMs = nu; } break;
+    case 'x': if (wie >= 0) spelStop = true; break;
+    default: break;  // 'k' = teken van leven
+  }
+}
+void stopSpel() {
+  if (!spel) return;
+  spelWs->iedereen("x");
+  delete spelWs;
+  spelWs = nullptr;
+  delete spel;
+  spel = nullptr;
+  spelStop = false;
+  schermOpnieuw = true;
+}
+bool startSpel(int soort, int spelers, int niveau, bool muur, bool geluid) {
+  stopSpel();
+  if (ramVrij() < 24000 || ramBlok() < 9000) return false;  // eerst kijken: ook "new (nothrow)" wacht anders en herstart
+  spel = new (std::nothrow) Spel;
+  spelWs = new (std::nothrow) WsServer<WiFiServer, WiFiClient>(SPEL_POORT);
+  if (!spel || !spelWs) { delete spel; delete spelWs; spel = nullptr; spelWs = nullptr; return false; }
+  spel->begin(soort, soort == SP_SNAKE ? 1 : spelers, niveau, muur, 0, esp_random());
+  if (soort == SP_SNAKE) {
+    char k[4];
+    spelRecordSleutel(k);
+    Preferences p;
+    p.begin("spel", true);
+    spel->record = p.getUShort(k, 0);
+    p.end();
+  }
+  memset(spelIds, 0, sizeof(spelIds));
+  for (int i = 0; i < WS_MAX; i++) spelWie[i] = -1;
+  spelStil = spelStop = false;
+  spelGeluidAan = geluid;
+  spelLeegSinds = spelInvoerMs = millis();
+  spelMistSinds = 0;
+  spelMelding = heeftHuidig ? huidig.volgnr : 0xFFFFFFFF;
+  spelWs->begin(spelBericht, millis());
+  if (info == I_VERBONDEN) info = I_GEEN;  // net opgestart: meteen het spel laten zien
+  schermOpnieuw = true;
+  return true;
+}
+void spelLus() {  // elke ronde van loop(): berichten van de telefoons meteen verwerken
+  if (!spel) return;
+  uint32_t nu = millis();
+  spelWs->stap(nu);
+  if (spelWs->aantal()) spelLeegSinds = nu;
+  bool weg = nu - spelLeegSinds > 60000;                                                     // al een minuut geen telefoon meer
+  bool lang = nu - spelInvoerMs > (spel->fase == SF_KLAAR || spel->fase == SF_WACHT ? 120000UL : 180000UL);  // niemand doet iets
+  if (spelStop || weg || lang) stopSpel();
+}
+void tekenSpel(uint32_t nu, bool alles) {
+  // iedereen er? Dan beginnen of verder; anders wachten, en na een halve minuut terug naar het beginscherm
+  bool er = spelCompleet();
+  if (!er) {
+    if (!spelMistSinds) spelMistSinds = nu ? nu : 1;
+    if (!spelStil && nu - spelMistSinds > 300) { spelStil = true; spelIedereen(); }
+    if (spel->fase != SF_WACHT && nu - spelMistSinds > 30000) { spel->wacht(); spelStil = false; }
+  } else {
+    spelMistSinds = 0;
+    if (spelStil) { spelStil = false; spel->hervat(nu); alles = true; spelIedereen(); }
+    else if (alles && spel->fase != SF_WACHT) spel->hervat(nu);  // terug van een belangrijke melding: opnieuw aftellen
+    if (spel->fase == SF_WACHT) spel->start(nu);
+  }
+  if (!spelStil || alles || spel->fase == SF_WACHT) spel->stap(scherm, nu, alles);
+  if (spel->veranderd) {
+    spel->veranderd = false;
+    spelIedereen();
+    if (spel->soort == SP_SNAKE && spel->fase == SF_AF && spel->nieuwRecord) {
+      char k[4];
+      spelRecordSleutel(k);
+      Preferences p;
+      p.begin("spel", false);
+      p.putUShort(k, spel->record);
+      p.end();
+    }
+  }
+  if (spel->geluid) {
+    static const char *const TOON[6] = {"", "T:d=32,o=6,b=200:c", "P:d=16,o=5,b=180:g", "H:d=32,o=6,b=200:e,a", "A:d=8,o=5,b=180:g,e,c", "W:d=16,o=6,b=180:c,e,g,8c7"};
+    if (spelGeluidAan && inst.geluid && !isNacht() && spel->geluid < 6) { speler.volume(inst.volume); speler.speel(TOON[spel->geluid]); }
+    spel->geluid = SG_NIETS;
+  }
+}
+// Een melding tijdens een spel: de spelers zien op hun telefoon wat er is (1 = hij staat nu op de lichtkrant, het spel wacht). Binnen het slot aanroepen.
+void spelMeld() {
+  if (!spel || !heeftHuidig || huidig.volgnr == spelMelding) return;
+  spelMelding = huidig.volgnr;
+  char b[90];
+  snprintf(b, sizeof(b), "m%d%s %s %s", spelErnstig() ? 1 : 0, DIENST_KORT[huidig.dienst], huidig.prio, huidig.plaats);
+  spelWs->iedereen(b);
+}
+void apiSpelStatus() {
+  String o = "{";
+  jsGetal(o, "aan", spel ? 1 : 0, false);
+  if (spel) {
+    jsGetal(o, "soort", spel->soort, true);
+    jsGetal(o, "spelers", spel->spelers, true);
+    jsGetal(o, "er", spelWs->aantal(), true);
+  }
+  jsVeld(o, "ip", WiFi.localIP().toString().c_str(), true);
+  jsGetal(o, "poort", SPEL_POORT, true);
+  o += '}';
+  stuurJson(o);
+}
+void apiSpelStart() {
+  if (WiFi.status() != WL_CONNECTED) { stuurFout("de lichtkrant heeft geen wifi"); return; }
+  if (!startSpel(argGetal("soort", 0, 1, 0), argGetal("spelers", 1, 2, 1), argGetal("niveau", 0, 2, 1), argGetal("muur", 0, 1, 0), argGetal("geluid", 0, 1, 1))) {
+    stuurFout("geen geheugen vrij");
+    return;
+  }
+  apiSpelStatus();
+}
+void apiSpelStop() { spelStop = true; stuurOk(); }
+
+// ===================================================================== web-API van de rest
+void paginaExtra() {  // /spel en /teken: dezelfde pagina, die kijkt zelf welk adres je opende
+  if (server.header("If-None-Match") == EXTRA_ETAG) {
+    server.sendHeader("ETag", EXTRA_ETAG);
+    server.sendHeader("Cache-Control", "max-age=300");
+    server.send(304);
+    return;
+  }
+  server.sendHeader("Content-Encoding", "gzip");
+  server.sendHeader("ETag", EXTRA_ETAG);
+  server.sendHeader("Cache-Control", "max-age=300");
+  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)EXTRA_GZ, EXTRA_GZ_LEN);
+}
+void apiBuiTest() {  // voorbeeld van een bui, om te zien hoe het eruitziet
+  static const uint8_t V[BUI_N] = {0, 0, 0, 92, 108, 122, 134, 146, 139, 126, 117, 104, 90, 0, 0, 0, 0, 84, 96, 101, 88, 0, 0, 0};
+  int m = nuMinuut();
+  if (m < 0) m = 720;
+  xSemaphoreTake(slot, portMAX_DELAY);
+  kaartBui.n = BUI_N;
+  kaartBui.t0 = m;
+  memcpy(kaartBui.v, V, BUI_N);
+  kaartNuMin = m;
+  strcpy(kaartTitel, "REGEN OVER 15 MIN");
+  kaartTest = kaartPiep = true;
+  startKaart(KA_BUI, millis());
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiCodeTest() {
+  uint32_t nu = tijdGeldig() ? (uint32_t)time(nullptr) : 1798000000u;
+  xSemaphoreTake(slot, portMAX_DELAY);
+  kaartCode = {(uint8_t)argGetal("k", 1, 3, 2), (uint8_t)argGetal("s", 1, 11, WG_WIND), nu - 60, nu + 6 * 3600};
+  kaartTest = kaartPiep = true;
+  startKaart(KA_CODE, millis());
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiRea() {  // de teller goedzetten: dagen = hoeveel dagen geleden was de laatste
+  if (!server.hasArg("dagen")) { stuurFout("geen aantal"); return; }
+  long d = server.arg("dagen").toInt();
+  if (d < 0 || d > 3650) { stuurFout("kies 0 tot 3650 dagen"); return; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  bool ok = rea.klaar && tijdGeldig();
+  if (ok) {
+    time_t t = time(nullptr);
+    struct tm l;
+    localtime_r(&t, &l);
+    l.tm_hour = 12;
+    l.tm_mday -= d;
+    l.tm_isdst = -1;
+    mktime(&l);
+    rea.laatst = (l.tm_year + 1900) * 10000L + (l.tm_mon + 1) * 100 + l.tm_mday;
+    bewaarRea();
+  }
+  schermOpnieuw = true;
+  xSemaphoreGive(slot);
+  if (ok) stuurOk(); else stuurFout("de lichtkrant weet nog niet hoe laat het is");
+}
+// Koppelen: ci = Client ID van je eigen Spotify-app, rt = de sleutel die de koppelpagina op GitHub Pages teruggeeft. Alleen thuis te gebruiken.
+void apiSpotify() {
+  String ci = server.arg("ci"), rt = server.arg("rt");
+  bool ok = ci.length() == 32 && rt.length() >= 20 && rt.length() < 1000;
+  for (size_t i = 0; i < ci.length() && ok; i++) ok = isalnum((unsigned char)ci[i]);
+  for (size_t i = 0; i < rt.length() && ok; i++) ok = isalnum((unsigned char)rt[i]) || rt[i] == '-' || rt[i] == '_' || rt[i] == '.' || rt[i] == '~';
+  if (!ok) { stuurFout("de gegevens van Spotify kloppen niet"); return; }
+  Preferences p;
+  p.begin("spot", false);
+  ok = p.putString("ci", ci) && p.putString("rt", rt);
+  p.end();
+  if (!ok) { stuurFout("opslaan mislukt: het geheugen van de lichtkrant is vol"); return; }
+  muziekAan = true;
+  spStand = 5;
+  spFout = 0;
+  spVolgende = millis();
+  spNieuw = true;
+  if (!inst.muziekLijn) { inst.muziekLijn = true; bewaarInstellingen(); }
+  stuurOk();
+}
+void apiSpotifyLos() {
+  Preferences p;
+  p.begin("spot", false);
+  p.clear();
+  p.end();
+  muziekAan = false;
+  spStand = 0;
+  spNieuw = true;
+  xSemaphoreTake(slot, portMAX_DELAY);
+  muziek.speelt = false;
+  xSemaphoreGive(slot);
+  schermOpnieuw = true;
+  stuurOk();
+}
+// Stukje voor /api/status
+void extrasStatus(String &o) {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  o += ",\"bui\":{";
+  jsGetal(o, "f", buienFout, false);
+  jsGetal(o, "g", buienOk ? (long)((millis() - buienWanneer) / 1000) : -1, true);
+  jsGetal(o, "s", buiNu, true);
+  jsGetal(o, "m", buiMin, true);
+  o += "},\"code\":{";
+  jsGetal(o, "f", codesFout, false);
+  jsGetal(o, "g", codesOk ? (long)((millis() - codesWanneer) / 1000) : -1, true);
+  o += ",\"l\":[";
+  for (int i = 0; i < nCodes; i++) {
+    if (i) o += ',';
+    o += '{';
+    jsGetal(o, "k", codes[i].kleur, false);
+    jsVeld(o, "s", WC_GEVAAR[codes[i].soort], true);
+    jsGetal(o, "v", codes[i].van, true);
+    jsGetal(o, "t", codes[i].tot, true);
+    o += '}';
+  }
+  o += "]},\"rea\":{";
+  jsGetal(o, "d", reaDagen(), false);
+  jsGetal(o, "l", rea.laatst, true);
+  jsGetal(o, "s", rea.sinds, true);
+  jsGetal(o, "r", rea.record, true);
+  o += "},\"muz\":{";
+  jsGetal(o, "st", spStand, false);
+  jsGetal(o, "f", spFout, true);
+  jsGetal(o, "p", muziekSpeelt() ? 1 : 0, true);
+  jsVeld(o, "ti", muziek.titel, true);
+  jsVeld(o, "ar", muziek.artiest, true);
+  o += '}';
+  xSemaphoreGive(slot);
+  jsGetal(o, "spel", spel ? 1 : 0, true);
+  jsGetal(o, "teken", tekening.actief ? tekening.vak : -1, true);
+}
+void extrasRoutes() {
+  server.on("/spel", HTTP_GET, paginaExtra);
+  server.on("/teken", HTTP_GET, paginaExtra);
+  server.on("/api/spel", HTTP_GET, apiSpelStatus);
+  server.on("/api/spel/start", HTTP_POST, apiSpelStart);
+  server.on("/api/spel/stop", HTTP_POST, apiSpelStop);
+  server.on("/api/teken", HTTP_GET, apiTekenHaal);
+  server.on("/api/teken", HTTP_POST, apiTeken, tekenDeelIn);
+  server.on("/api/teken/lijst", HTTP_GET, apiTekenLijst);
+  server.on("/api/teken/toon", HTTP_POST, apiTekenToon);
+  server.on("/api/teken/stop", HTTP_POST, apiTekenStop);
+  server.on("/api/teken/wis", HTTP_POST, apiTekenWis);
+  server.on("/api/bui/test", HTTP_POST, apiBuiTest);
+  server.on("/api/code/test", HTTP_POST, apiCodeTest);
+  server.on("/api/rea", HTTP_POST, apiRea);
+  server.on("/api/spotify", HTTP_POST, apiSpotify);
+  server.on("/api/spotify/los", HTTP_POST, apiSpotifyLos);
+}
