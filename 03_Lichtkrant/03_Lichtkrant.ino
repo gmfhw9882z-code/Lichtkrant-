@@ -88,9 +88,11 @@
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
+#include "Geheugen.h"
+#include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.50 (18 dec)"
+#define VERSIE "5.51 (23 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -2019,6 +2021,9 @@ bool haalWeer() {
   String s;
   weerFout = 0;
   for (int poging = 0; poging < 2; poging++) {
+    // 5.51: "gewoon" MOET voor h2 staan. h2 ruimt als laatste op en spreekt dan zijn verbinding nog aan; stond die
+    // verbinding in een kleiner blok, dan was hij al weg en werd er in vrijgegeven geheugen geschreven (crash pbuf_free).
+    WiFiClient gewoon;
     HTTPClient h2;
     h2.setTimeout(8000);
     String u = String(url);
@@ -2026,7 +2031,6 @@ bool haalWeer() {
     if (poging == 0) {
       u.replace("https://", "http://");
       dnsVoor(u);
-      WiFiClient gewoon;
       ok = h2.begin(gewoon, u);
       if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
       h2.end();
@@ -2574,7 +2578,7 @@ void stopEffect() {
 bool startEffect(uint8_t soort, uint32_t seconden, uint8_t emo) {
   if (soort >= EF_AANTAL) return false;
   effEff.eind();
-  if (ESP.getMaxAllocHeap() < 14000 || !effEff.begin(soort, 64, emo)) { effectAan = false; return false; }
+  if (ramVrij() < 24000 || ramBlok() < 9000 || !effEff.begin(soort, 64, emo)) { effectAan = false; return false; }
   effectAan = true;
   effectSoort = soort;
   effectTot = seconden ? millis() + seconden * 1000UL : 0;
@@ -3294,7 +3298,7 @@ void tekenMelding(uint32_t nu, bool alles);
 void tekenBericht(uint32_t nu, bool alles);
 bool inrolStap(uint32_t start, uint32_t nu, bool melding) {
   static bool bezig = false;
-  if (!bezig && ESP.getMaxAllocHeap() < 40000) return false;  // geheugen is krap (buffer is 16 kB): meteen tonen
+  if (!bezig && (ramVrij() < 28000 || ramBlok() < 17000)) return false;  // geheugen is krap (buffer is 16 kB): meteen tonen
   if (!start) { bezig = false; return false; }
   uint32_t duur = nu - start;
   if (duur > ROL_MS) {
@@ -3849,6 +3853,10 @@ String bouwStatus() {
   jsGetal(o, "heap", ESP.getFreeHeap(), true);
   jsGetal(o, "heapMin", ESP.getMinFreeHeap(), true);
   jsGetal(o, "heapBlok", ESP.getMaxAllocHeap(), true);
+  jsGetal(o, "ram", ramVrij(), true);  // 5.51: alleen bruikbaar geheugen
+  jsGetal(o, "ramMin", ramMin(), true);
+  jsGetal(o, "ramBlok", ramBlok(), true);
+  jsGetal(o, "tlsWeg", tlsGeweigerd, true);
   {
     nvs_stats_t ns;
     if (nvs_get_stats(nullptr, &ns) == ESP_OK) {
@@ -4826,6 +4834,7 @@ bool githubAdres(const String &u) {
   return h == "github.com" || h.endsWith(".github.com") || h.endsWith(".githubusercontent.com");
 }
 int haalGithub(String url, String &eind, String *body) {
+  struct TlsVol { TlsVol() { tlsAlles = true; } ~TlsVol() { tlsAlles = false; } } vol;  // bijwerken gaat voor
   int mislukt = 0;
   for (int stap = 0; stap < 5; stap++) {
     WiFiClientSecure veilig;
@@ -4985,7 +4994,9 @@ void autoBijwerken() {
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
   dnsVoor(binAdres);
+  tlsAlles = true;
   t_httpUpdate_return r = httpUpdate.update(veilig, binAdres);
+  tlsAlles = false;
   feedHartslag = millis();
   if (r == HTTP_UPDATE_OK) {
     snprintf(t, sizeof(t), "bouw %d erop gezet, herstart", nr);
@@ -5357,6 +5368,7 @@ void romNaarSerial() {
 }
 
 void setup() {
+  std::set_new_handler(geheugenVol);  // 5.51
   Serial.begin(115200);
   delay(300);
   Serial.println("\nP2000-lichtkrant start, versie " VERSIE);
@@ -5545,6 +5557,21 @@ void herstartMet(const char *reden) {
 // 5.42: de chip schrijft bij een crash een coredump in de eigen partitie (min_spiffs heeft 64 kB "coredump"). Hier lezen we
 // daaruit het adres waar het misging (pc), de terugkeeradressen (bt) en de taak. Met lichtkrant.elf van dezelfde bouw
 // (staat bij de release) is dat met addr2line om te zetten in regels code: tools/crash-decode.sh.
+// 5.51: "new" kreeg geen geheugen. Vroeger brak de chip dan meteen af (crash). Meestal houdt een beveiligde verbinding het
+// geheugen maar even bezet: wachten en opnieuw proberen. Lukt het na 8 s nog niet, dan netjes herstarten met een reden.
+void geheugenVol() {
+  static uint32_t begin = 0, laatst = 0;
+  uint32_t nu = millis();
+  if (nu - laatst > 1000) begin = nu;
+  laatst = nu;
+  if (nu - begin > 8000) {
+    static bool al = false;
+    if (al) ESP.restart();  // ook het bewaren van de reden lukt niet meer
+    al = true;
+    herstartMet("geheugen op");
+  }
+  vTaskDelay(pdMS_TO_TICKS(20));
+}
 void leesCrashDump() {
   Preferences hp;
   hp.begin("herstart", false);
@@ -5554,7 +5581,7 @@ void leesCrashDump() {
       memset(sm, 0, sizeof(*sm));
       if (esp_core_dump_get_summary(sm) == ESP_OK) {
         char b[220];
-        int n = snprintf(b, sizeof(b), "b%d %.15s pc=%08x", (int)BOUW, sm->exc_task, (unsigned)sm->exc_pc);
+        int n = snprintf(b, sizeof(b), "b%d %.15s e=%.8s pc=%08x", (int)BOUW, sm->exc_task, (const char *)sm->app_elf_sha256, (unsigned)sm->exc_pc);
 #ifdef __XTENSA__
         n += snprintf(b + n, sizeof(b) - n, " c=%u v=%08x", (unsigned)sm->ex_info.exc_cause, (unsigned)sm->ex_info.exc_vaddr);
 #endif
@@ -5637,7 +5664,10 @@ void bewaak() {
     if (!wifiWegSinds) wifiWegSinds = nu;
     if (nu - wifiWegSinds > WIFI_WEG_MS) { Serial.println("Wifi al 10 minuten weg: herstart"); herstartMet("wifi 10 min weg"); }
   } else wifiWegSinds = 0;
-  if (ESP.getFreeHeap() < 15000) { Serial.println("Geheugen bijna op: herstart"); herstartMet("geheugen op"); }
+  static uint32_t krapSinds = 0;  // 5.51: een hele minuut bijna geen bruikbaar geheugen: herstarten
+  if (ramVrij() >= 4000) krapSinds = 0;
+  else if (!krapSinds) krapSinds = nu | 1;
+  else if (nu - krapSinds > 60000) { Serial.println("Geheugen bijna op: herstart"); herstartMet("geheugen op"); }
 }
 
 // ===================================================================== hoofdlus
