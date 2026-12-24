@@ -98,7 +98,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.52 (24 dec)"
+#define VERSIE "5.53 (24 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
