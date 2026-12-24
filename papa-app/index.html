@@ -33,10 +33,10 @@ button.stil{background:#4a4a4e;color:var(--tekst);margin-top:16px;border:3px sol
 #geluid.uit{background:#ff5a50;color:#000}
 #nu{margin:0 0 18px;word-break:break-word;font-size:32px}
 #nu b{color:var(--amber)}
-.kleuren{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 22px}
-.kleuren button{min-height:110px;height:110px;padding:0;border-radius:24px;border:5px solid #000;background:var(--c);font-size:25px;color:#000;display:flex;align-items:center;justify-content:center}
+.kleuren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 22px}
+.kleuren button{min-height:110px;height:110px;padding:0;border-radius:24px;border:5px solid #000;background:var(--c);font-size:28px;color:#000;display:flex;align-items:center;justify-content:center}
 .kleuren button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 6px #000 inset,0 0 0 4px #fff}
-.kleuren .rb{background:conic-gradient(#f33,#fd0,#3e6,#49f,#c5f,#f33)}
+.kleuren .rb{grid-column:1/-1;background:conic-gradient(#f33,#fd0,#3e6,#49f,#c5f,#f33)}
 details{margin:0 0 20px}
 summary{font-size:34px;font-weight:800;padding:20px 8px;cursor:pointer;min-height:90px;background:#4a4a4e;border-radius:20px;border:3px solid #888}
 details[open] summary{margin-bottom:16px}
@@ -44,10 +44,10 @@ details[open] summary{margin-bottom:16px}
 .emo button{font-size:60px;min-height:110px;padding:0;background:#4a4a4e;border-radius:20px}
 .emo button[aria-pressed=true]{background:#fff;outline:6px solid var(--amber)}
 .fx{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:20px}
-.fx button{font-size:34px;min-width:0;min-height:130px;padding:12px;background:#4a4a4e;color:#fff;border:3px solid #fff;display:flex;align-items:center;gap:20px;text-align:left}
+.fx button{font-size:min(34px,7.4vw);min-width:0;min-height:130px;padding:12px;background:#4a4a4e;color:#fff;border:3px solid #fff;display:flex;align-items:center;gap:12px;text-align:left;overflow-wrap:anywhere}
 .fx button b{font-size:64px;display:block;line-height:1;font-weight:400}
 #melding{min-height:60px;font-size:34px;margin-top:6px;text-align:center;position:sticky;bottom:10px;background:#000;border-radius:16px;padding:6px}
-.goed{color:var(--groen)}.fout{color:var(--rood)}
+.goed{color:var(--groen)}#melding:empty{min-height:0;padding:0;background:none}.fout{color:var(--rood)}
 </style>
 </head>
 <body>
@@ -140,7 +140,7 @@ function status(){
     gl=s.geluid?1:0;toonGeluid();
     var n=$('nu');n.textContent='';
     var fe=s.effect?' Animatie: '+s.effect+'.':'';
-    if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst;n.appendChild(b);n.appendChild(document.createTextNode('.'+fe))}
+    if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst.trim();n.appendChild(b);n.appendChild(document.createTextNode((/[.!?…]$/.test(b.textContent)?'':'.')+fe))}
     else n.textContent='Er staat nu geen bericht van jou op de lichtkrant.'+fe;
   }).catch(function(){$('nu').textContent='Geen verbinding met de lichtkrant. Zit je telefoon op de wifi thuis?'});
 }

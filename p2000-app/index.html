@@ -120,7 +120,7 @@ pre.code{background:var(--vlak2);border:1px solid var(--lijn);border-radius:var(
 .nuop[hidden]{display:none}.nuop .l{flex:1;min-width:0}.nuop small{color:var(--stil);display:block;font-size:13px}.nuop b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .segm{display:flex;background:var(--vlak);border-radius:var(--r2);padding:3px;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;position:sticky;top:-8px;z-index:5}
 .segm::-webkit-scrollbar{display:none}
-.segm button{flex:1 0 auto;min-height:40px;padding:6px 14px;border-radius:var(--r1);color:var(--zacht);font-weight:500;font-size:15px;white-space:nowrap;transition:background .15s,color .15s}
+.segm button{flex:1 0 auto;min-height:40px;padding:6px 8px;border-radius:var(--r1);color:var(--zacht);font-weight:500;font-size:15px;white-space:nowrap;transition:background .15s,color .15s}
 .segm button[aria-selected=true]{background:var(--vlak3);color:var(--tekst);box-shadow:inset 0 0 0 1px var(--lijn2)}
 .paneel{display:none}.paneel.aan{display:block;animation:in .2s var(--ease)}
 .kleurkies{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -209,7 +209,8 @@ a{color:var(--accent)}
 
 /* leesbare badges: donkere tekst op de heldere dienstkleuren van het donkere thema */
 .d-brw,.d-pol{color:#10131a}
-@media (prefers-color-scheme:light){:root:not([data-thema=donker]) .d-brw,:root:not([data-thema=donker]) .d-pol,:root:not([data-thema=donker]) .d-mmt{color:#fff}}
+@media (prefers-color-scheme:light){:root:not([data-thema=donker]) .d-brw,:root:not([data-thema=donker]) .d-pol,:root:not([data-thema=donker]) .d-mmt,:root:not([data-thema=donker]) .d-meld{color:#fff}}
+:root[data-thema=licht] .d-mmt,:root[data-thema=licht] .d-meld{color:#fff}
 :root[data-thema=licht] .d-brw,:root[data-thema=licht] .d-pol,:root[data-thema=licht] .d-mmt{color:#fff}
 .knop.gevaar{background:var(--vlak2)}
 /* gekoppelde meldingen, verloop, route */
@@ -285,7 +286,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 
 <section class="sectie aan" id="s-lijst">
   <div class="balk" id="profielbalk"></div>
-  <div class="zoek"><input type="search" id="zoek" placeholder="Zoek in meldingen" autocomplete="off"><button class="knop" id="filterknop" aria-label="Filters">Filters</button></div>
+  <div class="zoek"><input type="search" id="zoek" aria-label="Zoek in meldingen" placeholder="Zoek in meldingen" autocomplete="off"><button class="knop" id="filterknop" aria-label="Filters">Filters</button></div>
   <div class="balk" id="dienstbalk"></div>
   <div class="melding fout" id="storing" role="status" hidden></div>
   <div id="lijst"></div>
@@ -2229,7 +2230,7 @@ function actueelTeken() {
     if (!n) h += `<div class="leeg">${act.fout || "Nieuws laden…"}</div>`;
     else if (!lijst.length) h += `<div class="leeg">${inst.nieuwsStraal ? "Geen nieuws binnen " + inst.nieuwsStraal + " km. Kies een grotere afstand." : "Geen nieuws gevonden."}</div>`;
     else h += `<div class="groep">${lijst.slice(0, 60).map((x) => { const c = plaatsCo(x.p), d = mijn && c ? kmTekst(afstandKm(mijn, c)) : ""; return `<a class="nieuws" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b>${x.s ? `<span class="ns">${esc(x.s)}</span>` : ""}<small>${[x.p, x.b, leeftijd(x.w * 1000), d].filter(Boolean).map(esc).join(", ")}</small></a>`; }).join("")}</div>`;
-    h += `<p class="nepo">${n ? "Bijgewerkt " + leeftijd(n.t * 1000) + ". " : ""}Kopen en koppen van 10 regionale 112-nieuwssites; tik op een artikel om het bij de bron te lezen. Nieuws van andere regio's is er (nog) niet.</p>`;
+    h += `<p class="nepo">${n ? "Bijgewerkt " + leeftijd(n.t * 1000) + ". " : ""}Koppen van 10 regionale 112-nieuwssites; tik op een artikel om het bij de bron te lezen. Nieuws van andere regio's is er (nog) niet.</p>`;
   } else {
     if (!w) h += `<div class="leeg">${act.fout || "Waarschuwingen laden…"}</div>`;
     else if (!w.items.length) h += `<div class="blok"><b>Geen weerwaarschuwingen voor Nederland.</b><p>Bron: MeteoAlarm (KNMI), bijgewerkt ${leeftijd(w.t * 1000)}.</p></div>`;
