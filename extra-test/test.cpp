@@ -20,6 +20,10 @@ static void testTijd() {
   CHECK(verstreken(1000, 1003) == 0);                                    // gaf eerst 4294967293 ms: valse herstart, AMBER Alert weg
   CHECK(verstreken(300001, 0) > 300000 && verstreken(86400001u, 0) > 86400000u);
   CHECK(verstreken(5, 0xFFFFFFF0u) == 21);                               // na 49 dagen begint de teller opnieuw: blijft goed gaan
+  // 'volgende' is een moment hooguit een uur vooruit; het onderdeel kan weken uit gestaan hebben
+  CHECK(isTijd(1000, 1000) && isTijd(1001, 1000) && !isTijd(1000, 1001) && !isTijd(0, 900000));
+  CHECK(!isTijd(0xFFFFFF00u, 500) && isTijd(600, 500));                  // over de 49 dagen heen
+  CHECK(isTijd(30u * 86400000u, 1000));                                  // 30 dagen uit geweest: gaf eerst "nog niet"
   CHECK(minutenSinds(12 * 60 + 5, "12:01") == 4 && minutenSinds(720, "12:00") == 0);
   CHECK(minutenSinds(719, "12:00") == 0 && minutenSinds(715, "12:00") == 0);  // klok van de feed loopt voor
   CHECK(minutenSinds(2, "23:59") == 3 && minutenSinds(1439, "00:01") == 0);   // rond middernacht
@@ -27,6 +31,24 @@ static void testTijd() {
   CHECK(minutenSinds(600, "") == -1 && minutenSinds(600, "onzin") == -1 && minutenSinds(600, nullptr) == -1);
 }
 
+static bool heleUtf8(const char *t) {  // geen halve letters
+  for (const unsigned char *b = (const unsigned char *)t; *b;) {
+    int n = *b < 0x80 ? 0 : *b >= 0xF0 ? 3 : *b >= 0xE0 ? 2 : *b >= 0xC0 ? 1 : -1;
+    if (n < 0) return false;
+    for (b++; n; n--, b++) if ((*b & 0xC0) != 0x80) return false;
+  }
+  return true;
+}
+static void testAfkappen() {  // pushbericht dat niet past
+  for (int voor = 0; voor < 8; voor++) {
+    std::string lang(voor, 'x');
+    while (lang.size() < 60) lang += "\xC3\xA9\xF0\x9F\x9A\x92";  // e met accent en een brandweerauto
+    char b[40];
+    if (snprintf(b, sizeof(b), "%s", lang.c_str()) >= (int)sizeof(b)) netjesAfkappen(b, sizeof(b));
+    size_t l = strlen(b);
+    CHECK(heleUtf8(b) && l < sizeof(b) && l > 32 && !strcmp(b + l - 3, "..."));
+  }
+}
 static Melding uitFeed(const char *titel) {  // één item door de echte lezer en het filter
   static Filter f;
   kopie(f.plaatsen, "'s-Hertogenbosch\nDen Bosch\nRosmalen", sizeof(f.plaatsen));
@@ -303,6 +325,7 @@ static void testSpel() {
 }
 int main(int argc, char **argv) {
   testTijd();
+  testAfkappen();
   testMeldingen();
   testBuien();
   testCodes(argc > 1 ? argv[1] : nullptr);

@@ -12,6 +12,13 @@ inline uint32_t verstreken(uint32_t nu, uint32_t toen) {
   return d > 0xFFFF0000UL ? 0 : d;  // tot ruim een minuut in de toekomst
 }
 
+// Is het moment 'volgende' (hooguit een uur vooruit gezet) aangebroken? Bij een onderdeel dat weken uit stond, werd het verschil zo groot
+// dat 'nu - volgende' onder nul uitkwam: na 25 dagen bleef weer, buien of Spotify dan nog eens 25 dagen stil (5.54).
+inline bool isTijd(uint32_t nu, uint32_t volgende) {
+  uint32_t nog = volgende - nu;
+  return !nog || nog > 3600000UL;
+}
+
 // Hoeveel minuten is "hh:mm" geleden, als het nu nuMin minuten na middernacht is? Loopt de klok van de feed een paar minuten voor, dan is
 // dat 0. Een tijd die verder in de toekomst ligt, is van gisteren. -1 = geen leesbare tijd.
 inline int minutenSinds(int nuMin, const char *hhmm) {

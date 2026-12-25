@@ -253,7 +253,7 @@ bool spVernieuw() {
   spTokenTot = millis() + (uint32_t)(geldig > 120 ? geldig - 60 : 60) * 1000UL;
   return true;
 }
-bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && spStand != 3 && (int32_t)(millis() - spVolgende) >= 0; }
+bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && spStand != 3 && isTijd(millis(), spVolgende); }
 void haalMuziek() {  // in de feed-taak
   if (spNieuw) { spNieuw = false; spToken = ""; spStand = muziekAan ? 5 : 0; }
   if (!muziekMoet() || WiFi.status() != WL_CONNECTED) return;
@@ -339,11 +339,11 @@ bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het 
 // ---------- alles wat de feed-taak voor deze functies ophaalt; één keer per ronde
 void extrasNet() {
   static uint32_t buiVolgende = 40000, codeVolgende = 60000;  // eerst rustig opstarten
-  if (inst.buiAan && (int32_t)(millis() - buiVolgende) >= 0) {
+  if (inst.buiAan && isTijd(millis(), buiVolgende)) {
     rtcFeed = 11;
     buiVolgende = millis() + (haalBuien() ? 5UL * 60 * 1000 : 2UL * 60 * 1000);
   }
-  if (inst.codeAan && (int32_t)(millis() - codeVolgende) >= 0) {
+  if (inst.codeAan && isTijd(millis(), codeVolgende)) {
     rtcFeed = 12;
     codeVolgende = millis() + (haalCodes() ? 15UL * 60 * 1000 : 3UL * 60 * 1000);
   }

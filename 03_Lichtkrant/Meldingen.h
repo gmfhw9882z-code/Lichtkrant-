@@ -71,6 +71,15 @@ static void kopie(char *doel, const char *bron, size_t n) {
   doel[i] = 0;
 }
 
+// Een tekst die niet paste (doel is vol, n bytes) netjes laten eindigen op "...": een letter met accent of een emoji wordt niet doormidden
+// geknipt. ntfy maakt van een bericht met een halve letter een bijlage in plaats van tekst (5.54).
+static void netjesAfkappen(char *doel, size_t n) {
+  if (n < 5) return;
+  size_t i = n - 4;
+  while (i && ((unsigned char)doel[i] & 0xC0) == 0x80) i--;  // terug naar het begin van het teken
+  memcpy(doel + i, "...", 4);
+}
+
 static void plak(char *doel, const char *bron, size_t n) {
   size_t l = strlen(doel);
   if (l + 1 < n) kopie(doel + l, bron, n - l);

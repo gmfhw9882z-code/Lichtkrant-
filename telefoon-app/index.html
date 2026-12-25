@@ -845,7 +845,7 @@ function bewaarRecent(h){try{localStorage.setItem("lk_recent",JSON.stringify([h,
 // Kiezer: vlak voor verzadiging/helderheid, schuif voor de tint, hexveld. opKleur(hex) bij elke verandering.
 function maakKiezer(start,opKleur,opKlaar){
   let [h,s,v]=rgbNaarHsv(...hexNaarRgb(leesHex(start)||"#ffc800")),hex=leesHex(start)||"#ffc800";
-  const greep=el("i",{className:"greep"}),sv=el("div",{className:"sv",role:"slider",ariaLabel:"Verzadiging en helderheid"},greep);
+  const greep=el("i",{className:"greep"}),sv=el("div",{className:"sv",role:"img",ariaLabel:"Verzadiging en helderheid"},greep);
   const tint=el("input",{type:"range",className:"tint",min:0,max:359,ariaLabel:"Tint"});
   const staal=el("span",{className:"staal"});
   const veld=el("input",{type:"text",className:"hex",maxLength:7,spellcheck:false,autocomplete:"off",ariaLabel:"Hex-kleurcode"});veld.setAttribute("autocapitalize","characters");
@@ -959,7 +959,7 @@ async function laadFavs(){
     const r=el("div",{className:"fav"});
     const dot=el("i");dot.style.background=f.k==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":f.k;
     const naam=el("div",{className:"naam",textContent:hart(f.t)});naam.style.cursor="pointer";
-    naam.onclick=()=>{$("tekst").value=f.t;tekstVeranderd();gekozen.kleur=f.k;gekozen.deuntje=f.r;gekozen.duur=f.d;bewaarKeuze();bouwBericht();toast("Staat klaar om aan te passen")};
+    alsKnop(naam,()=>{$("tekst").value=f.t;tekstVeranderd();gekozen.kleur=f.k;gekozen.deuntje=f.r;gekozen.duur=f.d;bewaarKeuze();bouwBericht();toast("Staat klaar om aan te passen")});
     const stuur=el("button",{className:"klein acc",textContent:"Stuur"});
     stuur.onclick=async()=>{try{await api("/api/bericht",{tekst:f.t,kleur:f.k,rtttl:f.r,duur:f.d});toast("Staat op de lichtkrant");if(navigator.vibrate)navigator.vibrate(30);ververs()}catch(e){toast("Niet gelukt")}};
     const x=el("button",{className:"klein",innerHTML:ICO.kruis,ariaLabel:"Uit favorieten"});
@@ -1000,7 +1000,8 @@ $("nuStop").onclick=async()=>{try{await api("/api/bericht/stop",{});toast("Beric
 // ------------------------------------------------------------ tab: meldingen
 function dagNaam(w){
   if(!w)return"Eerder";
-  const d=new Date(w*1000),n=new Date(),g=new Date(n.getTime()-864e5);
+  const d=new Date(w*1000),n=new Date(),g=new Date();g.setDate(g.getDate()-1);  // niet 24 uur terug: de klok gaat twee keer per jaar om
+
   const zelfde=(a,b)=>a.toDateString()===b.toDateString();
   if(zelfde(d,n))return"Vandaag";if(zelfde(d,g))return"Gisteren";
   return d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"});
@@ -1059,7 +1060,11 @@ let wachtend={},opslaanTimer;
 function zet(k,v){wachtend[k]=v;if(S)S.inst[k]=v;clearTimeout(opslaanTimer);opslaanTimer=setTimeout(slaOp,350)}
 // net opgeslagen keuzes even onthouden: een status die al onderweg was, mag ze niet terugzetten (13 dec)
 let netOpgeslagen={},netOpgeslagenTimer;
-async function slaOp(){const d=wachtend;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
+let slaatOp=null;
+async function slaOp(){  // één tegelijk: mislukte de eerste nadat de tweede al gelukt was, dan werd de oude waarde nog een keer gestuurd (5.54)
+  while(slaatOp)await slaatOp;
+  slaatOp=slaOpEcht();try{await slaatOp}finally{slaatOp=null}}
+async function slaOpEcht(){const d=wachtend;if(!Object.keys(d).length)return;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
   try{await api("/api/inst",d);opslaanPogingen=0;toast("Opgeslagen")}
   catch(e){
     // Terugzetten en opnieuw proberen: een keuze mag niet verloren gaan omdat de lichtkrant even niet antwoordde (16 dec)
@@ -1203,7 +1208,9 @@ function tekenTijd(l,s,y,sz,o,stijl){
 }
 // Weerplaatjes 9x7 (zelfde als WEER_ICO op de ESP32): zon, maan, zon+wolk, wolk, regen, sneeuw, onweer, mist
 const WEER_ICO=[["....Z....",".Z.....Z.","...ZZZ...","Z.ZZZZZ.Z","...ZZZ...",".Z.....Z.","....Z...."],["...MMM...","..MM.....",".MM......",".MM......",".MM......","..MM...M.","...MMMM.."],[".Z.......","..ZZ.....",".ZZ.WW...","ZZ.WWWWW.","..WWWWWWW","..WWWWWWW","...WWWWW."],["...WW....","..WWWWW..",".WWWWWWW.","WWWWWWWWW","WWWWWWWWW",".WWWWWWW.","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".D..D..D.","D..D..D..","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".S..S..S.","...S..S..",".S......."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.","....ZZ...","...ZZ....","....Z...."],["WWWWWWW..",".........","..WWWWWWW",".........","WWWWWWW..",".........","..WWWWWWW"]];
-function weerSoort(c,uur){const n=uur<7||uur>=19;if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
+// Is de zon onder? De lichtkrant geeft de tijden zelf mee (minuten na middernacht); zelfde als zonIsOnder() op de ESP32
+function zonIsOnder(){const n=new Date(),m=n.getHours()*60+n.getMinutes();return S&&S.zonOp>0&&S.zonOnder>0?m<S.zonOp||m>=S.zonOnder:m<420||m>=1140}
+function weerSoort(c){const n=zonIsOnder();if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
 function regenboogKleur(i,nu){const h=(i*25+Math.floor(nu/10))%360;return hsv(h)}
 let vakken=[];const vrij=(x,y)=>!vakken.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h);
 const neemVak=(x,y,w,h)=>vakken.push([x-1,y-1,w+2,h+2]);
@@ -1249,7 +1256,7 @@ function tekenKlok(nu){
     const y=g?42:39,tmp=String(S.temp),regen=S.regen>=20?"REGEN "+S.regen+"%":"";
     const ww=9+4+tw(tmp,1)+1+3+1+tw("C",1)+(regen?6+tw(regen,1):0);let x=Math.floor((128-ww)/2);
     neemVak(x,y,9,7);neemVak(x+13,y,tw(tmp,1),7);neemVak(x+13+tw(tmp,1)+5,y,tw("C",1),7);if(regen)neemVak(x+13+tw(tmp,1)+5+tw("C",1)+6,y,tw(regen,1),7);
-    const ico=WEER_ICO[weerSoort(S.weerCode,n.getHours())];
+    const ico=WEER_ICO[weerSoort(S.weerCode)];
     for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch===".")continue;
       klokLed.zet(x+c,y+r,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}
     x+=13;klokLed.teken(tmp,x,y,1,dk);x+=tw(tmp,1)+1;
@@ -1279,7 +1286,7 @@ function weerAnimVan(c,nacht){
 let weerBekijk="echt";
 function animKeuze(){
   if(weerBekijk!=="echt")return[weerBekijk,2,weerBekijk==="sterren"];
-  const i=S.inst,u=new Date().getHours(),nacht=u<7||u>=19;
+  const i=S.inst,nacht=zonIsOnder();
   if(i.wn&&S.weerOk){const [a,b]=weerAnimVan(S.weerCode,nacht);return[a,b,nacht]}
   if(i.wn)return["geen",2,false]; // weer op de achtergrond aan maar geen weer: leeg, geen nep-sneeuw
   if(i.sz&&new Date().getMonth()===11)return["sneeuw",2,false];
@@ -1473,6 +1480,20 @@ function vulExtra(i){
   $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
   laadJaar();
 }
+// Een instelling is ergens anders veranderd (Seinpost, een andere telefoon) terwijl deze pagina open stond: laten zien. Anders bleef hier de
+// oude stand staan, en zette "Filter opslaan" oude plaatsen terug (5.54). Een veld waar je net iets in typte blijft zoals het is.
+function werkBij(i,oud){
+  const a=k=>i[k]!==undefined&&i[k]!==oud[k],nu=document.activeElement;
+  for(const k of ["hm","hr","vol","dl","dk","tw","bm"])if(a(k)&&$(k)!==nu)$(k).zetWaarde(i[k]);
+  for(const k of ["ls","gl","kg","st","am",...EXTRA_AAN])if(a(k))$(k).checked=!!i[k];
+  for(const k of ["nb","ne","nv","nn","wg"])if(a(k)&&$(k)!==nu)$(k).value=String(i[k]);
+  for(const k of ["pl","rg","ll","vn","pt","tv"])if(a(k)&&$(k).value===(oud[k]||""))$(k).value=i[k];
+  const vj=a("vj")&&/^(\d\d)-(\d\d)$/.exec(i.vj);if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
+  if(a("pl"))bouwPlaatsen();
+  if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
+  if(["kt","kk","ks","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
+  if(["st","am","vt","hk"].some(a))tekenStrip();
+}
 $("vn").onchange=()=>{const v=schoon($("vn").value).toUpperCase().slice(0,20);$("vn").value=v;zet("vn",v);tekenKlok()};
 $("pt").onchange=()=>{const v=$("pt").value.trim();if(!/^[A-Za-z0-9_-]{6,47}$/.test(v)){toast("Alleen letters, cijfers, - en _ (minstens 6)");$("pt").value=S.inst.pt;return}zet("pt",v)};
 $("ptKopie").onclick=async()=>{try{await navigator.clipboard.writeText($("pt").value);toast("Gekopieerd")}catch(e){$("pt").select();toast("Kopieer hem zelf")}};
@@ -1665,6 +1686,7 @@ async function zetTerug(t){
 // ------------------------------------------------------------ tab: wifi
 function balk(rssi){const n=rssi>-55?4:rssi>-65?3:rssi>-75?2:1;return'<span class="balk">'+[6,9,12,15].map((h,i)=>`<i style="height:${h}px" class="${i<n?"v":""}"></i>`).join("")+"</span>"}
 $("zoek").onclick=zoekNetwerken;
+function alsKnop(e,doe){e.setAttribute("role","button");e.tabIndex=0;e.onclick=doe;e.onkeydown=t=>{if(t.key==="Enter"||t.key===" "){t.preventDefault();doe()}};return e}
 async function zoekNetwerken(){
   const lijst=$("netwerken");lijst.innerHTML='<p class="mut"><span class="draai"></span> Zoeken&hellip;</p>';
   try{
@@ -1675,11 +1697,11 @@ async function zoekNetwerken(){
     for(const n of nets){
       const w=el("div",{className:"wifi"});
       w.innerHTML=`<span class="naam">${esc(n.s)}</span>${n.o?'<span class="mut">open</span>':'<span class="mut">'+ICO.slot.replace('<svg ','<svg role="img" aria-label="beveiligd" ')+'</span>'} ${balk(n.r)}`;
-      w.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value=n.s;$("pw").value="";if(n.o)$("verbind").focus();else $("pw").focus()};
+      alsKnop(w,()=>{$("wifiForm").hidden=false;$("ssid").value=n.s;$("pw").value="";if(n.o)$("verbind").focus();else $("pw").focus()});
       lijst.append(w);
     }
     const ander=el("div",{className:"wifi"},el("span",{className:"naam mut",textContent:"Ander netwerk (verborgen)…"}));
-    ander.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value="";$("ssid").focus()};
+    alsKnop(ander,()=>{$("wifiForm").hidden=false;$("ssid").value="";$("ssid").focus()});
     lijst.append(ander);
   }catch(e){lijst.innerHTML='<p class="fout">Zoeken lukte niet.</p>'}
 }
@@ -1777,7 +1799,9 @@ async function verversNu(){
   if(echt)mislukt=0;
   const nieuwEcht=echt&&uitCache&&!eersteKeer;  // de lichtkrant antwoordt weer: waarden van de oude stand vervangen
   Object.assign(s.inst,netOpgeslagen,wachtend); // nog niet (of net) opgeslagen keuzes niet overschrijven
+  const vorige=S&&S.inst;
   S=s;toonChips(echt?s:null);
+  if(vorige&&!eersteKeer&&!nieuwEcht)werkBij(s.inst,vorige);
   const b=s.bericht;
   $("nuKaart").hidden=!b.actief;
   if(b.actief){$("nuTekst").textContent=hart(b.tekst);$("nuLabel").textContent=(s.melding?"Wacht op melding · ":"Nu op het scherm · ")+(b.rest<0?"tot je stopt":b.rest>=3600?"nog "+Math.round(b.rest/3600)+" uur":b.rest>=60?"nog "+Math.round(b.rest/60)+" min":"nog "+b.rest+" s")}
@@ -1840,10 +1864,15 @@ function frame(t){
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
-ververs().then(()=>{requestAnimationFrame(frame);spTerug()});
+ververs().catch(e=>console.error(e)).then(()=>{requestAnimationFrame(frame);spTerug()});
 // elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
-(function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});
+// Gaat er onderweg iets mis, dan toch doorgaan: anders ververste de pagina nooit meer (5.54)
+(function lus(){setTimeout(async()=>{try{if(!document.hidden)await ververs()}catch(e){console.error(e)}lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
+let wegSinds=0;
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){wegSinds=Date.now();return}
+  const lang=Date.now()-wegSinds>60000;
+  ververs().then(()=>{if(lang&&!eersteKeer&&!mislukt){laadPlan();laadFavs()}}).catch(e=>console.error(e))});  // de planning kan intussen veranderd zijn
 </script>
 </body>
 </html>

@@ -92,7 +92,7 @@ details[open] summary{margin-bottom:16px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var duur=600,gl=null,kl=0,emR=-1;
+var duur=600,gl=null,kl=0,emR=-1,tik=0;
 var EM=["❤", "😀", "😂", "😍", "😎", "😢", "😡", "😮", "😉", "👍", "🎉", "🎂", "🎁", "🎄", "⭐", "☀", "🌧", "❄", "⚡", "🔥", "🚑", "🚒", "🚓", "🚁", "🔔", "⛄", "🍕", "⚽", "🐶", "🎵", "🌙", "🌈"];
 var KL=[['Wit','#ffffff'],['Rood','#ff3030'],['Oranje','#ff8000'],['Geel','#ffd000'],['Groen','#30e060'],['Blauw','#4090ff'],['Paars','#c050ff'],['Roze','#ff60b0'],['Regenboog','']];
 var FX=[['\uD83C\uDF86','Vuurwerk',0],['\uD83C\uDF8A','Confetti',1],['\uD83C\uDF88','Ballonnen',2],['\uD83D\uDE0E','Emoji-regen',3],['\u2764\uFE0F','Hartjesregen',3,0],['\u2728','Sterrenhemel',4],['\uD83E\uDEA9','Disco',5],['\uD83E\uDEE7','Bubbels',6],['\u2744\uFE0F','Sneeuw',7],['\uD83C\uDF46','Vliegende piemel',8]];
@@ -101,10 +101,10 @@ function kleurKnoppen(){var d=$('kleuren');KL.forEach(function(k,i){var b=docume
 function emojiKnoppen(){
   var a=$('emoB'),r=$('emoR');
   EM.forEach(function(e,i){
-    var b=document.createElement('button');b.type='button';b.textContent=e;b.setAttribute('aria-label','Emoji '+(i+1));
+    var b=document.createElement('button');b.type='button';b.textContent=e;
     b.addEventListener('click',function(){var t=$('tekst'),v=Array.from(t.value);if(v.length+1>100)return;var s=t.selectionStart==null?t.value.length:t.selectionStart;t.value=t.value.slice(0,s)+e+t.value.slice(s);t.selectionStart=t.selectionEnd=s+e.length;$('tel').textContent=tel(t.value)});
     a.appendChild(b);
-    var c=document.createElement('button');c.type='button';c.textContent=e;c.setAttribute('aria-pressed','false');c.setAttribute('aria-label','Emoji '+(i+1));
+    var c=document.createElement('button');c.type='button';c.textContent=e;c.setAttribute('aria-pressed','false');
     c.addEventListener('click',function(){emR=emR===i?-1:i;Array.prototype.forEach.call(r.children,function(x,j){x.setAttribute('aria-pressed',j===emR?'true':'false')})});
     r.appendChild(c);
   });
@@ -136,8 +136,9 @@ function toonGeluid(){
   b.textContent=gl?'Geluid staat AAN \u2014 tik om uit te zetten':'Geluid staat UIT \u2014 tik om aan te zetten';
 }
 function status(){
+  var n0=tik;
   vraag('/api/papa/status').then(function(s){
-    gl=s.geluid?1:0;toonGeluid();
+    if(n0===tik){gl=s.geluid?1:0;toonGeluid()}  // een antwoord van voor je tik op Geluid zette de knop even terug
     var n=$('nu');n.textContent='';
     var fe=s.effect?' Animatie: '+s.effect+'.':'';
     if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst.trim();n.appendChild(b);n.appendChild(document.createTextNode((/[.!?…]$/.test(b.textContent)?'':'.')+fe))}
@@ -160,9 +161,9 @@ $('weg').addEventListener('click',function(){
 });
 $('geluid').addEventListener('click',function(){
   if(gl===null){status();return}
-  var nieuw=gl?0:1;
+  var nieuw=gl?0:1;tik++;
   vraag('/api/papa/geluid','gl='+nieuw).then(function(r){
-    if(r.ok){gl=nieuw;toonGeluid();mld(nieuw?'Geluid staat aan.':'Geluid staat uit.',true)}else mld('Dat lukte niet.',false)
+    tik++;if(r.ok){gl=nieuw;toonGeluid();mld(nieuw?'Geluid staat aan.':'Geluid staat uit.',true)}else mld('Dat lukte niet.',false)
   }).catch(function(){mld('Geen verbinding met de lichtkrant.',false)});
 });
 status();setInterval(status,15000);

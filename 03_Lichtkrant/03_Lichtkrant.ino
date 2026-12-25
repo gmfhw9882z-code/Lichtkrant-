@@ -570,6 +570,7 @@ bool bewaarTekst(Preferences &p, const char *sleutel, const String &w) {
   opslagFoutTotaal++;
   return false;
 }
+inline void opslagTekst(Preferences &p, const char *sleutel, const String &w) { if (!bewaarTekst(p, sleutel, w)) opslagFoutNu++; }  // telt mee (5.54)
 // Hooguit n bytes, zonder een letter met accent of een emoji doormidden te knippen
 String kortUtf8(const String &s, unsigned n) {
   if (s.length() <= n) return s;
@@ -606,17 +607,17 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("mz", inst.muziekLijn));
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
-    prefs.putString(k, inst.eigenThema[i]);
+    opslagTekst(prefs, k, inst.eigenThema[i]);
   }
   opslagCheck(prefs.putBool("kg", inst.klokGroot));
   opslagCheck(prefs.putBool("st", inst.striping));
   opslagCheck(prefs.putBool("am", inst.ambuRijdt));
-  prefs.putString("kk", inst.klokEigen);
+  opslagTekst(prefs, "kk", inst.klokEigen);
   opslagCheck(prefs.putBool("va", inst.vjAan));
-  prefs.putString("vj", inst.vjDatum);
-  prefs.putString("vn", inst.vjNaam);
+  opslagTekst(prefs, "vj", inst.vjDatum);
+  opslagTekst(prefs, "vn", inst.vjNaam);
   opslagCheck(prefs.putBool("pa", inst.pushAan));
-  prefs.putString("pt", inst.pushTopic);
+  opslagTekst(prefs, "pt", inst.pushTopic);
   opslagCheck(prefs.putBool("p0", inst.pushA0));
   opslagCheck(prefs.putBool("p1", inst.pushMmt));
   opslagCheck(prefs.putBool("p2", inst.pushA1));
@@ -638,20 +639,20 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("hk", inst.heli));
   opslagCheck(prefs.putBool("vw", inst.vuurwerk));
   opslagCheck(prefs.putBool("sa", inst.stilAfwezig));
-  prefs.putString("ti", inst.telIp);
+  opslagTekst(prefs, "ti", inst.telIp);
   opslagCheck(prefs.putBool("tz", inst.tvZachter));
-  prefs.putString("tv", inst.tvIp);
+  opslagTekst(prefs, "tv", inst.tvIp);
   opslagCheck(prefs.putUShort("tp", inst.tvPoort));
   opslagCheck(prefs.putUChar("tw", inst.tvVolume));
-  prefs.putString("op", inst.otaPw);
+  opslagTekst(prefs, "op", inst.otaPw);
   char sleutel[4];
   for (int i = 0; i < 4; i++) {
     snprintf(sleutel, sizeof(sleutel), "s%d", i);
-    prefs.putString(sleutel, inst.geluidSoort[i]);
+    opslagTekst(prefs, sleutel, inst.geluidSoort[i]);
   }
-  prefs.putString("pl", filter.plaatsen);
-  prefs.putString("rg", filter.regio);
-  prefs.putString("ll", filter.llcaps);
+  opslagTekst(prefs, "pl", filter.plaatsen);
+  opslagTekst(prefs, "rg", filter.regio);
+  opslagTekst(prefs, "ll", filter.llcaps);
   prefs.end();
 }
 
@@ -1095,6 +1096,7 @@ struct NoodActief {
   uint32_t sinds;         // millis bij binnenkomst
   uint32_t volgendeKeer;  // millis waarop hij opnieuw even getoond wordt (alleen AMBER en Vermist Kind)
   uint8_t leeg;           // aantal keer achter elkaar dat hij niet meer in de feed stond
+  bool nog;               // werd verdrongen door een andere melding terwijl hij in beeld stond: straks alsnog laten zien (5.54)
 };
 NoodActief nood[NOOD_MAX + 1];
 int noodToon = -1;
@@ -1168,6 +1170,8 @@ int noodStart(const NoodMelding &m, bool metGeluid) {
     utf8NaarIntern(m.titel, strlen(m.titel), n.titel, sizeof(n.titel));
     utf8NaarIntern(m.tekst, strlen(m.tekst), n.tekst, sizeof(n.tekst));
   }
+  // Staat er nog een andere melding in beeld, dan komt die hierna terug. Een NL-Alert die net begon was anders voorgoed weg (5.54).
+  if (noodToon >= 0 && noodToon < NOOD_MAX && noodToon != s && nood[noodToon].aan) nood[noodToon].nog = true;
   noodToon = s;
   noodToonStart = millis();
   noodToonTot = millis() + duur;
@@ -1179,8 +1183,8 @@ int noodStart(const NoodMelding &m, bool metGeluid) {
   if (!m.test && !m.intrek && m.soort != N_EXTRA && inst.pushAan && inst.pushTopic[0] && nPush < 4) {  // pushbericht (alleen als push aan staat)
     Push &p = pushRij[nPush++];
     kopie(p.titel, m.soort == N_AMBER ? "AMBER Alert" : m.soort == N_VERMIST ? "Vermist Kind Alert" : "NL-Alert", sizeof(p.titel));
-    if (m.titel[0]) snprintf(p.tekst, sizeof(p.tekst), "%s: %s", m.titel, m.tekst);
-    else kopie(p.tekst, m.tekst, sizeof(p.tekst));
+    if (snprintf(p.tekst, sizeof(p.tekst), "%s%s%s", m.titel, m.titel[0] ? ": " : "", m.tekst) >= (int)sizeof(p.tekst))
+      netjesAfkappen(p.tekst, sizeof(p.tekst));
     p.prio = 5;
     kopie(p.tags, "rotating_light", sizeof(p.tags));
   }
@@ -1212,13 +1216,14 @@ void controleerNood(uint32_t nu) {
       if (noodToon == i) { noodToon = -1; schermOpnieuw = true; }
     }
   }
-  if (noodToon < 0)  // AMBER en Vermist Kind: elke 10 minuten opnieuw 30 seconden, zonder geluid
+  if (noodToon < 0)  // AMBER en Vermist Kind: elke 10 minuten opnieuw 30 seconden, zonder geluid. Een verdrongen melding meteen, een minuut
     for (int i = 0; i < NOOD_MAX; i++)
-      if (nood[i].aan && nood[i].soort <= N_VERMIST && (int32_t)(nu - nood[i].volgendeKeer) >= 0) {
+      if (nood[i].aan && (nood[i].nog || (nood[i].soort <= N_VERMIST && (int32_t)(nu - nood[i].volgendeKeer) >= 0))) {
         nood[i].volgendeKeer = nu + 600000UL;
         noodToon = i;
         noodToonStart = nu;
-        noodToonTot = nu + 30000;
+        noodToonTot = nu + (nood[i].nog ? 60000 : 30000);
+        nood[i].nog = false;
         noodMetGeluid = false;
         noodLayout();
         schermOpnieuw = true;
@@ -1284,7 +1289,7 @@ void noodVerwerk(NoodMelding *l, int n, bool amber) {  // nieuwste staat bovenaa
 void haalNood() {
   static uint32_t volgende = 0;
   static uint8_t ronde = 0;
-  if ((int32_t)(millis() - volgende) < 0) return;
+  if (!isTijd(millis(), volgende)) return;
   if (volgende == 0 && millis() < 20000) return;  // eerst de rest rustig opstarten
   volgende = millis() + 60000UL;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -1294,7 +1299,7 @@ void haalNood() {
   NoodMelding *l = (NoodMelding *)malloc(sizeof(NoodMelding) * 6);
   if (!buf || !l) { free(buf); free(l); return; }
   if (inst.noodAmber || inst.noodVermist) {
-    int len = noodHaal(NOOD_AMBER_URL, buf, 6000, noodFoutAmber);
+    int len = noodHaal(NOOD_AMBER_URL, buf, 12000, noodFoutAmber);
     if (len >= 0) {
       noodLaatsteAmber = millis() ? millis() : 1;
       noodVerwerk(l, noodLeesAmber(buf, l, 6, lat, lon, inst.noodVermist), true);
@@ -1374,7 +1379,7 @@ void feedTaak(void *) {
       autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
       static uint32_t weerVolgende = 0;
-      if ((inst.weerAan || inst.weerAnim) && (int32_t)(millis() - weerVolgende) >= 0) {  // ook voor de achtergrond (5.2)
+      if ((inst.weerAan || inst.weerAnim) && isTijd(millis(), weerVolgende)) {  // ook voor de achtergrond (5.2)
         rtcFeed = 8;
         bool wOk = haalWeer();
         Serial.printf("Weer: %s\n", wOk ? "ok" : "mislukt");
@@ -1383,7 +1388,7 @@ void feedTaak(void *) {
       }
       // telefoon thuis? tv aan? elke minuut
       static uint32_t aanwezigVolgende = 0;
-      if ((int32_t)(millis() - aanwezigVolgende) >= 0) {
+      if (isTijd(millis(), aanwezigVolgende)) {
         aanwezigVolgende = millis() + 60000;
         rtcFeed = 9;
         if (!(diagBits & 2)) controleerAanwezig();
@@ -1903,9 +1908,9 @@ extern const char *WEER_LON;
 struct PlaatsPos { const char *naam; float lat, lon; };
 const PlaatsPos PLAATSEN[] = {
     {"DEN BOSCH", 51.699f, 5.304f}, {"HERTOGENBOSCH", 51.699f, 5.304f}, {"ROSMALEN", 51.717f, 5.367f}, {"VUGHT", 51.655f, 5.287f},
-    {"HEESWIJK", 51.647f, 5.400f}, {"DINTHER", 51.630f, 5.470f}, {"SCHIJNDEL", 51.617f, 5.433f}, {"GESTEL", 51.640f, 5.352f},
-    {"BERLICUM", 51.693f, 5.475f}, {"DEN DUNGEN", 51.683f, 5.433f}, {"ENGELEN", 51.714f, 5.276f}, {"BOKHOVEN", 51.725f, 5.233f},
-    {"OIRSCHOT", 51.503f, 5.317f}, {"BOXTEL", 51.590f, 5.325f}, {"ESCH", 51.630f, 5.250f}, {"HAAREN", 51.605f, 5.220f},
+    {"HEESWIJK", 51.649f, 5.474f}, {"DINTHER", 51.649f, 5.474f}, {"SCHIJNDEL", 51.617f, 5.433f}, {"GESTEL", 51.640f, 5.352f},
+    {"BERLICUM", 51.678f, 5.399f}, {"DEN DUNGEN", 51.666f, 5.371f}, {"ENGELEN", 51.714f, 5.276f}, {"BOKHOVEN", 51.737f, 5.234f},
+    {"OIRSCHOT", 51.503f, 5.317f}, {"BOXTEL", 51.590f, 5.325f}, {"ESCH", 51.612f, 5.292f}, {"HAAREN", 51.605f, 5.220f},
     {"UDEN", 51.660f, 5.617f}, {"VEGHEL", 51.617f, 5.542f}, {"OSS", 51.767f, 5.517f}, {"HEUSDEN", 51.733f, 5.133f},
     {"DRUNEN", 51.683f, 5.133f}, {"WAALWIJK", 51.683f, 5.067f}, {"TILBURG", 51.561f, 5.092f}, {"EINDHOVEN", 51.442f, 5.470f},
     {"OEDENRODE", 51.567f, 5.467f}, {"HELMOND", 51.479f, 5.657f}, {"EMPEL", 51.733f, 5.317f}, {"MEERWIJK", 51.717f, 5.317f},
@@ -2159,8 +2164,7 @@ const char *WEER_ICO[8][7] = {
     {"..WWWW...", ".WWWWWWW.", "WWWWWWWWW", ".WWWWWWW.", ".S..S..S.", "...S..S..", ".S......."},
     {"..WWWW...", ".WWWWWWW.", "WWWWWWWWW", ".WWWWWWW.", "....ZZ...", "...ZZ....", "....Z...."},
     {"WWWWWWW..", ".........", "..WWWWWWW", ".........", "WWWWWWW..", ".........", "..WWWWWWW"}};
-int weerSoort(int code, int uur) {
-  bool nacht = uur < 7 || uur >= 19;
+int weerSoort(int code, bool nacht) {
   if (code <= 1) return nacht ? 1 : 0;
   if (code == 2) return nacht ? 3 : 2;
   if (code == 3) return 3;
@@ -2193,6 +2197,14 @@ void berekenZon(const TijdNu &t) {
   float midden = 720 - 4 * lon - eqt + tz;
   zonOpMin = (int)(midden - 4 * ha);
   zonOnderMin = (int)(midden + 4 * ha);
+}
+// Is de zon onder? Voor maan of zon op het weerplaatje en in de lucht. Dit was altijd "voor 7 of na 19 uur": 's winters scheen er om half
+// zes 's middags een zon in het donker, en in juni stond er een maan terwijl het nog uren licht was (5.54).
+bool zonIsOnder(const TijdNu &t) {
+  if (!t.ok) return false;
+  berekenZon(t);
+  int m = t.uur * 60 + t.min;
+  return m < zonOpMin || m >= zonOnderMin;
 }
 // 1 = dag, 0.3 = nacht; een uur lang geleidelijk rond zonsopkomst en -ondergang
 float zonFactor() {
@@ -2357,7 +2369,7 @@ void voerAfstandUit(const String &msg) {
 }
 void pollAfstand() {
   if (!inst.pushAan || strlen(inst.pushTopic) < 16 || strlen(inst.pushTopic) > 40 || WiFi.status() != WL_CONNECTED) return;
-  if ((int32_t)(millis() - afstandVolgende) < 0) return;
+  if (!isTijd(millis(), afstandVolgende)) return;
   afstandVolgende = millis() + 15000;
   if (ESP.getMaxAllocHeap() < 45000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
   String body;
@@ -2395,7 +2407,8 @@ void zetPushInRij(const Melding &m) {
         (brw && inst.pushBrw))) return;
   Push &p = pushRij[nPush++];
   snprintf(p.titel, sizeof(p.titel), "%s%s %s %s", m.update ? "UPDATE " : "", DIENST_KORT[m.dienst], m.prio, m.plaats);
-  snprintf(p.tekst, sizeof(p.tekst), "%s %s\n%s\n%s", m.tijd, m.plaats, m.omschrijving, m.eenheden);
+  if (snprintf(p.tekst, sizeof(p.tekst), "%s %s\n%s\n%s", m.tijd, m.plaats, m.omschrijving, m.eenheden) >= (int)sizeof(p.tekst))
+    netjesAfkappen(p.tekst, sizeof(p.tekst));
   p.prio = a0 ? 5 : (mmt || m.grip) ? 4 : 3;
   kopie(p.tags, mmt ? "helicopter" : m.dienst == D_BRW ? "fire_engine" : "rotating_light", sizeof(p.tags));
 }
@@ -2423,7 +2436,7 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   if (ws.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", ws.kans);
   int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
   int16_t x = (128 - w) / 2;
-  int soort = weerSoort(ws.code, t.ok ? t.uur : 12);
+  int soort = weerSoort(ws.code, zonIsOnder(t));
   if (vakOpnemen) neemVakOp(x, y, 9, 7);
   for (int r = 0; r < 7; r++)
     for (int c = 0; c < 9; c++) {
@@ -3096,9 +3109,7 @@ uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
     weerTestTot = 0;
   }
   if (inst.weerAnim && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000) {
-    TijdNu t = tijdNu();
-    int uur = t.ok ? t.uur : 12;
-    nacht = uur < 7 || uur >= 19;  // zelfde als het weerplaatje
+    nacht = zonIsOnder(tijdNu());  // zelfde als het weerplaatje
     uint8_t s;
     weerAnimVan(weer.code, nacht, s, sterkte);
     return s;
@@ -4207,8 +4218,10 @@ void apiInstellingen() {
   inst.voertuigen = argGetal("vt", 0, 1, inst.voertuigen);
   inst.heli = argGetal("hk", 0, 1, inst.heli);
   inst.vuurwerk = argGetal("vw", 0, 1, inst.vuurwerk);
+  bool stilWas = inst.stilAfwezig;
   inst.stilAfwezig = argGetal("sa", 0, 1, inst.stilAfwezig);
-  if (inst.stilAfwezig) thuisLaatst = millis();  // net aangezet: eerst 20 minuten kijken
+  // Net aangezet: eerst 20 minuten kijken. Alleen dan (5.54): anders zette elke andere instelling het geluid weer aan terwijl je weg bent.
+  if (inst.stilAfwezig && !stilWas) thuisLaatst = millis();
   inst.tvZachter = argGetal("tz", 0, 1, inst.tvZachter);
   if (server.hasArg("tv")) {
     IPAddress a;
@@ -4701,6 +4714,8 @@ bool doeHerhaal() {
   xSemaphoreTake(slot, portMAX_DELAY);
   Melding m = laatsteMelding;
   if (heeftHuidig && huidig.sleutel != m.sleutel) inWachtrij(huidig);  // staat hij er nog, dan begint hij gewoon opnieuw (kwam eerst dubbel, 5.54)
+  for (int i = 0; i < nWacht; i++)  // wacht hij nog in de rij, dan kwam hij straks nog een keer (5.54)
+    if (wacht[i].sleutel == m.sleutel) { wacht[i--] = wacht[--nWacht]; }
   start(m);
   xSemaphoreGive(slot);
   piep(m);
@@ -4828,6 +4843,7 @@ void apiTelefoon() {
   kopie(inst.telIp, ip.c_str(), sizeof(inst.telIp));
   thuisLaatst = millis();
   bewaarInstellingen();
+  if (opslagFoutNu) { stuurFout(GEHEUGEN_VOL); return; }
   String o = "{\"ok\":1";
   jsVeld(o, "ip", inst.telIp, true);
   o += '}';
@@ -4847,6 +4863,7 @@ void apiTvZoek() {
   inst.tvPoort = gevonden;
   bewaarInstellingen();
   if (!gevonden) { stuurFout("geen antwoord van de tv"); return; }
+  if (opslagFoutNu) { stuurFout(GEHEUGEN_VOL); return; }
   tvAan = true;
   String o = "{\"ok\":1";
   jsGetal(o, "poort", gevonden, true);
@@ -5114,8 +5131,6 @@ void autoBijwerken() {
   WiFiClientSecure veilig;
   veilig.useBuiltinCACertBundle();  // 5.44: certificaat controleren (tijd is al gecontroleerd door haalGithub hierboven)
   veilig.setTimeout(20);
-  updBewaar("pog", nr);  // voor de herstart bewaren welke bouw we proberen
-  updBewaar("van", BOUW);
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress(updVoortgang);
@@ -5125,13 +5140,16 @@ void autoBijwerken() {
   tlsAlles = false;
   feedHartslag = millis();
   if (r == HTTP_UPDATE_OK) {
+    // Nu pas bewaren welke bouw we proberen (5.54). Dat gebeurde voor het downloaden: viel de stroom dan uit, dan leek de nieuwe versie
+    // teruggedraaid en haalde hij hem nooit meer vanzelf op.
+    updBewaar("van", BOUW);
+    updBewaar("pog", nr);
     snprintf(t, sizeof(t), "bouw %d erop gezet, herstart", nr);
     updZet(t);
     updateScherm("KLAAR, HERSTART", 100);
     vTaskDelay(pdMS_TO_TICKS(800));
     herstartMet("update");
   }
-  updBewaar("pog", 0);
   snprintf(t, sizeof(t), "mislukt (%d), oude versie blijft", httpUpdate.getLastError());
   updZet(t);
   Serial.println(httpUpdate.getLastErrorString());
@@ -5194,6 +5212,7 @@ void apiOtaWachtwoord() {
   if (n.length() < 6 || n.length() >= sizeof(inst.otaPw)) { stuurFout("kies 6 tot 32 tekens"); return; }
   kopie(inst.otaPw, n.c_str(), sizeof(inst.otaPw));
   bewaarInstellingen();
+  if (opslagFoutNu) { stuurFout(GEHEUGEN_VOL); return; }
   stuurOk();
 }
 
@@ -5396,7 +5415,8 @@ void wifiStap() {
     }
   }
   if (wifiPoging == WP_BEZIG) {
-    if (WiFi.status() == WL_CONNECTED) {
+    // De eerste tel telt niet: dan kan de verbinding met het OUDE netwerk nog 'verbonden' geven, en werd een fout wachtwoord bewaard (5.54)
+    if (WiFi.status() == WL_CONNECTED && nu - pogingStart > 1000) {
       wifiSsid = nieuwSsid;
       wifiPw = nieuwPw;
       bewaarWifi();
