@@ -4891,7 +4891,8 @@ void updateDeel() {
     updateMag = server.arg("pw") == inst.otaPw;
     updateFout = "";
     if (!updateMag) { updateFout = "verkeerd wachtwoord"; return; }
-    if (updBezig || otaBezig) { updateMag = false; updateFout = "de lichtkrant is zelf al aan het bijwerken, probeer het over een paar minuten opnieuw"; return; }
+    if (updateEigen) Update.abort();  // een eerdere upload die nooit is afgemaakt: deze mag gewoon
+    else if (updBezig || otaBezig) { updateMag = false; updateFout = "de lichtkrant is zelf al aan het bijwerken, probeer het over een paar minuten opnieuw"; return; }
     updateEigen = otaBezig = true;
     speler.stop();
     updateScherm("UPDATE...", 0);
