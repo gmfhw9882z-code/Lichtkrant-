@@ -2326,6 +2326,7 @@ function actueelTeken() {
     const lijst = n ? n.items.filter((x) => nieuwsDichtbij(x)) : [];
     h += chips + loc;
     if (!n) h += `<div class="leeg">${act.fout || "Nieuws laden…"}</div>`;
+    else if (loc) h += "";  // zonder locatie is "geen nieuws binnen 50 km" niet waar
     else if (!lijst.length) h += `<div class="leeg">${inst.nieuwsStraal ? "Geen nieuws binnen " + inst.nieuwsStraal + " km. Kies een grotere afstand." : "Geen nieuws gevonden."}</div>`;
     else h += `<div class="groep">${lijst.slice(0, 60).map((x) => { const c = plaatsCo(x.p), d = mijn && c ? kmTekst(afstandKm(mijn, c)) : ""; return `<a class="nieuws" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b>${x.s ? `<span class="ns">${esc(x.s)}</span>` : ""}<small>${[x.p, x.b, leeftijd(x.w * 1000), d].filter(Boolean).map(esc).join(", ")}</small></a>`; }).join("")}</div>`;
     h += `<p class="nepo">${n ? "Bijgewerkt " + leeftijd(n.t * 1000) + ". " : ""}Koppen van 10 regionale 112-nieuwssites; tik op een artikel om het bij de bron te lezen. Nieuws van andere regio's is er (nog) niet.</p>`;
