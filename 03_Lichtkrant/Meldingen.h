@@ -123,21 +123,32 @@ static void normaal(const char *in, char *uit, size_t n) {
   uit[j] = 0;
 }
 
-// XML/HTML-tekens terugzetten: &#39; &amp; &quot; &lt; &gt; &apos;
+// XML/HTML-tekens terugzetten: &#39; &#233; &#x2019; &amp; &quot; &lt; &gt; &apos; &nbsp; (letters met een accent worden UTF-8, zoals in de rest van de feed)
 static void ontsnap(char *s) {
   char *r = s, *w = s;
   while (*r) {
     if (*r == '&') {
       const char *sc = strchr(r, ';');
-      if (sc && sc - r <= 6) {
-        char c = 0;
-        if (!strncmp(r, "&#39;", 5) || !strncmp(r, "&apos;", 6)) c = '\'';
+      if (sc && sc - r <= 8) {
+        unsigned long c = 0;
+        if (!strncmp(r, "&apos;", 6)) c = '\'';
         else if (!strncmp(r, "&amp;", 5)) c = '&';
         else if (!strncmp(r, "&quot;", 6)) c = '"';
         else if (!strncmp(r, "&lt;", 4)) c = '<';
         else if (!strncmp(r, "&gt;", 4)) c = '>';
-        else if (r[1] == '#') c = (char)atoi(r + 2);
-        if (c) { *w++ = c; r = (char *)sc + 1; continue; }
+        else if (!strncmp(r, "&nbsp;", 6)) c = ' ';
+        else if (r[1] == '#') c = (r[2] == 'x' || r[2] == 'X') ? strtoul(r + 3, nullptr, 16) : strtoul(r + 2, nullptr, 10);
+        if (c == 0x2018 || c == 0x2019) c = '\'';
+        else if (c == 0x201C || c == 0x201D || c == 0x201E) c = '"';
+        else if (c == 0x2013 || c == 0x2014) c = '-';
+        else if (c == 0xA0) c = ' ';
+        if (c) {  // de tekst wordt nooit langer: "&#233;" is 6 tekens, de letter 2
+          if (c < 0x80) *w++ = (char)c;
+          else if (c < 0x800) { *w++ = (char)(0xC0 | (c >> 6)); *w++ = (char)(0x80 | (c & 63)); }
+          else *w++ = ' ';  // kent het scherm niet
+          r = (char *)sc + 1;
+          continue;
+        }
       }
     }
     *w++ = *r++;
@@ -199,6 +210,15 @@ static bool bevatWoordGeenHoofd(const char *tekst, const char *woord) {
     while (i < lw && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)woord[i])) i++;
     if (i == lw) return true;
   }
+  return false;
+}
+
+// Staat 'woord' (mag ook uit meer woorden bestaan) als geheel in de tekst? "ESCH" niet in "HEESCH", "OSS" niet in "ROSSUM".
+static bool heelWoord(const char *tekst, const char *woord) {
+  size_t l = strlen(woord);
+  if (!l) return false;
+  for (const char *p = tekst; (p = strstr(p, woord)); p++)
+    if ((p == tekst || !isalnum((unsigned char)p[-1])) && !isalnum((unsigned char)p[l])) return true;
   return false;
 }
 
@@ -646,7 +666,8 @@ static bool beoordeel(const Ruw &r, const Filter &f, Melding &m, char *waarom, s
   else if (m.prio[0] == 'P') dienst = D_BRW;
   else if (r.hint == 'A' || bevatWoordGeenHoofd(r.tekst, "ambu")) dienst = D_AMBU;
   else if (r.hint == 'B') dienst = D_BRW;
-  if (r.hint == 'P' || bevatWoordGeenHoofd(r.tekst, "politie")) dienst = D_POL;
+  // "politie" in de tekst telt alleen zonder prioriteit (5.54): "P 1 Assistentie politie" is een brandweerrit, de politie heeft zelf geen A, B of P
+  if (r.hint == 'P' || (!m.prio[0] && bevatWoordGeenHoofd(r.tekst, "politie"))) dienst = D_POL;
   // Capcodes 113xxxx zijn politie (o.a. 1130999 Persinformatie Brabant-Noord); test 10 dec.
   if (!m.prio[0]) for (int i = 0; i < r.ncaps; i++) if (!strncmp(r.caps[i], "113", 3)) dienst = D_POL;
 

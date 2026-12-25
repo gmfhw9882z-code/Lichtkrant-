@@ -40,8 +40,8 @@ bool haalBuien() {
   xSemaphoreGive(slot);
   return true;
 }
-bool buienVers() { return buienOk && inst.buiAan && millis() - buienWanneer < 20UL * 60 * 1000; }
-bool buiKoud() { return weer.geldig && millis() - weer.wanneer < 2UL * 3600 * 1000 && weer.temp <= 1.0f; }
+bool buienVers() { return buienOk && inst.buiAan && verstreken(millis(), buienWanneer) < 20UL * 60 * 1000; }
+bool buiKoud() { return weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000 && weer.temp <= 1.0f; }
 
 // ===================================================================== weerwaarschuwing van het KNMI (via MeteoAlarm)
 WeerCode codes[WC_MAX];
@@ -49,7 +49,7 @@ int nCodes = 0;
 uint32_t codesWanneer = 0;
 bool codesOk = false;
 int codesFout = 0;
-uint16_t codeGemeld[4] = {0, 0, 0, 0};  // per kleur: welke soorten al een keer groot op het scherm stonden
+WeerCodeGemeld codeGemeld;  // wat al een keer groot op het scherm stond
 uint32_t codeHerhaal = 0;
 
 bool haalCodes() {
@@ -98,9 +98,21 @@ bool haalCodes() {
   return true;
 }
 const uint32_t CODE_VOORUIT = 12UL * 3600;  // een waarschuwing die binnen 12 uur ingaat, tonen we al
-int codeNu() {  // plek in codes[] van wat we nu tonen, of -1
-  if (!inst.codeAan || !codesOk || millis() - codesWanneer > 3UL * 3600 * 1000 || !tijdGeldig()) return -1;
-  return wcKies(codes, nCodes, (uint32_t)time(nullptr), CODE_VOORUIT, inst.codeVanaf);
+bool codesVers() { return inst.codeAan && codesOk && verstreken(millis(), codesWanneer) <= 3UL * 3600 * 1000 && tijdGeldig(); }
+int codeNu() {  // plek in codes[] van de belangrijkste waarschuwing, of -1
+  return codesVers() ? wcKies(codes, nCodes, (uint32_t)time(nullptr), CODE_VOORUIT, inst.codeVanaf) : -1;
+}
+// Welke waarschuwing moet nu een eigen kaart krijgen? Elke waarschuwing één keer, de ergste eerst; daarna komt oranje of rood dat nu geldt
+// elk half uur terug. 's Nachts alleen rood. -1 = geen.
+int codeKaart(uint32_t nu, bool &nieuw) {
+  nieuw = false;
+  if (!codesVers()) return -1;
+  uint32_t t = (uint32_t)time(nullptr);
+  uint8_t vanaf = isNacht() ? (uint8_t)WC_ROOD : inst.codeVanaf;
+  int c = codeGemeld.nieuw(codes, nCodes, t, CODE_VOORUIT, vanaf);
+  if (c >= 0) { nieuw = true; return c; }
+  if (verstreken(nu, codeHerhaal) < 30UL * 60 * 1000) return -1;
+  return wcKies(codes, nCodes, t, 0, vanaf < WC_ORANJE ? (uint8_t)WC_ORANJE : vanaf);
 }
 uint16_t codeKleur(uint8_t k) { return k == WC_ROOD ? rgb(255, 20, 10) : k == WC_ORANJE ? rgb(255, 100, 0) : rgb(255, 210, 0); }
 void codeUur(uint32_t t, char *b, size_t n) {
@@ -320,7 +332,7 @@ void haalMuziek() {  // in de feed-taak
 }
 bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het einde van een nummer blijft het staan)
   if (!inst.muziekLijn || !muziekAan || !muziek.speelt || !muziek.titel[0]) return false;
-  uint32_t oud = millis() - muziekWanneer;
+  uint32_t oud = verstreken(millis(), muziekWanneer);
   return oud < 180000UL && (!muziek.duurMs || muziek.plekMs + oud < muziek.duurMs + 45000UL);
 }
 
@@ -461,32 +473,24 @@ void extrasStap(uint32_t nu, bool vrij) {
       buiNu = buiStand(buien, m, buiMin, buiTop);
       // melden vanaf 1 vak (5 minuten) eerder dan ingesteld: "regen over 10 min" komt dan ook echt op tijd
       if (buiAlarm.stap(buiNu, buiMin, inst.buiVooraf, nu) && !isNacht()) kaartWacht |= 1;
-      if ((kaartWacht & 1) && (buiNu != BUI_KOMT || buiMin > 30)) kaartWacht &= ~1;  // moest te lang wachten: niet meer zinvol
+      if ((kaartWacht & 1) && (buiNu != BUI_KOMT || buiMin > (inst.buiVooraf > 20 ? inst.buiVooraf + 10 : 30))) kaartWacht &= ~1;  // moest te lang wachten: niet meer zinvol
     } else { buiNu = BUI_DROOG; buiMin = -1; kaartWacht &= ~1; }
-    int c = codeNu();
-    if (c >= 0) {
-      uint8_t kl = codes[c].kleur;
-      bool nieuw = !(codeGemeld[kl] & (1 << codes[c].soort));
-      bool herhaal = !nieuw && kl >= WC_ORANJE && codes[c].van <= (uint32_t)time(nullptr) && nu - codeHerhaal >= 30UL * 60 * 1000;
-      if ((nieuw || herhaal) && (!isNacht() || kl == WC_ROOD)) {
-        codeGemeld[kl] |= 1 << codes[c].soort;
-        codeHerhaal = nu;
-        kaartWacht |= 2;
-        if (nieuw) kaartPiep = true;
-      }
-    } else kaartWacht &= ~2;
-    // een soort die niet meer in de lijst staat, mag later opnieuw gemeld worden
-    if (codesOk) for (int k = 1; k < 4; k++) {
-      uint16_t er = 0;
-      for (int i = 0; i < nCodes; i++) if (codes[i].kleur == k) er |= 1 << codes[i].soort;
-      codeGemeld[k] &= er;
-    }
+    if (codesOk) codeGemeld.opruimen(codes, nCodes);
+    bool nieuw;
+    if (codeKaart(nu, nieuw) >= 0) kaartWacht |= 2; else kaartWacht &= ~2;
   }
   if (!vrij || kaartNu || !kaartWacht) return;
   if (kaartWacht & 2) {
     kaartWacht &= ~2;
-    int c = codeNu();
-    if (c >= 0) { kaartCode = codes[c]; startKaart(KA_CODE, nu); }
+    bool nieuw;
+    int c = codeKaart(nu, nieuw);
+    if (c >= 0) {  // pas als gemeld onthouden nu hij echt op het scherm komt
+      kaartCode = codes[c];
+      codeGemeld.zet(kaartCode);
+      codeHerhaal = nu;
+      kaartPiep = nieuw;
+      startKaart(KA_CODE, nu);
+    }
   } else {
     kaartWacht &= ~1;
     kaartBui = buien;
@@ -496,24 +500,29 @@ void extrasStap(uint32_t nu, bool vrij) {
 }
 
 // ---------- regels onder de klok
-// Dringend (bui op komst of weercode): komt om de 18 seconden een keer langs, tussen de gewone regels door.
-bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur) {
-  if (wissel % 3) return false;
+// Dringend (bui op komst of weercode): komt om de 18 seconden een keer langs, tussen de gewone regels door. Zijn er meer (een bui en twee
+// waarschuwingen), dan om de beurt. dringend = er is iets, ook als het nu niet aan de beurt is.
+bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &dringend) {
   char bt[24];
   bool bui = buienVers() && (buiNu == BUI_NU || (buiNu == BUI_KOMT && buiMin <= 60)) && buiTekst(buiNu, buiMin, buiTop, buiKoud(), bt, sizeof(bt));
-  int c = codeNu();
-  if (!bui && c < 0) return false;
-  if (bui && (c < 0 || (wissel / 3) % 2)) {
+  uint32_t t = codesVers() ? (uint32_t)time(nullptr) : 0;
+  int wie[WC_MAX], k = 0;
+  if (t) for (int i = 0; i < nCodes; i++) if (wcTelt(codes[i], t, CODE_VOORUIT, inst.codeVanaf)) wie[k++] = i;
+  dringend = bui || k > 0;
+  if (!dringend || wissel % 3) return false;
+  int beurt = (wissel / 3) % (k + (bui ? 1 : 0));
+  if (beurt == k) {
     kopie(b, bt, n);
     kleur = rgb(70, 160, 255);
     return true;
   }
-  if (codes[c].van > (uint32_t)time(nullptr)) {
+  const WeerCode &c = codes[wie[beurt]];
+  if (c.van > t) {
     char u[8];
-    codeUur(codes[c].van, u, sizeof(u));
-    snprintf(b, n, "CODE %s OM %s", WC_KLEURNAAM[codes[c].kleur], u);
-  } else snprintf(b, n, "CODE %s %s", WC_KLEURNAAM[codes[c].kleur], WC_GEVAAR[codes[c].soort]);
-  kleur = codeKleur(codes[c].kleur);
+    codeUur(c.van, u, sizeof(u));
+    snprintf(b, n, "CODE %s OM %s", WC_KLEURNAAM[c.kleur], u);
+  } else snprintf(b, n, "CODE %s %s", WC_KLEURNAAM[c.kleur], WC_GEVAAR[c.soort]);
+  kleur = codeKleur(c.kleur);
   return true;
 }
 bool reaRegel(char *b, size_t n) {

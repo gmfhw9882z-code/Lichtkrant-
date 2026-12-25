@@ -18,6 +18,16 @@ int main(int argc,char**argv){
   noodSchoon("Brand in Amsterdam. Blijf uit de rook! Meer informatie op https://www.brandweer.nl/x/y *** English text. See https://a",o,sizeof o);
   printf("[%s]\n",o); CHECK(!strcmp(o,"Brand in Amsterdam. Blijf uit de rook!"));
   noodSchoon("Zoek kind. Kijk op https://a.nl voor foto. Bel 112.",o,sizeof o); printf("[%s]\n",o); CHECK(!strstr(o,"http"));
+  // alleen "kijk voor meer informatie op <adres>" gaat weg, de rest van de zin blijft staan (5.54)
+  { const char*g[][2]={
+      {"Grote brand in Oss. Sluit ramen en deuren en kijk voor meer informatie op https://www.x.nl/y","Grote brand in Oss. Sluit ramen en deuren."},
+      {"Grote brand. Blijf binnen, meer informatie op https://x.nl. Bel 112 alleen bij nood.","Grote brand. Blijf binnen. Bel 112 alleen bij nood."},
+      {"Kijk op https://x.nl voor meer informatie","Kijk op voor meer informatie"},
+      {"Meer informatie op https://x.nl","Meer informatie op https://x.nl"},  // er zou niets overblijven: dan alles laten staan
+      {"Rook in Uden. Voor de laatste informatie: https://x.nl *** Smoke in Uden","Rook in Uden."},
+      {"Luister naar de informatie van de hulpdiensten, sluit ramen en deuren en blijf binnen. https://x.nl","Luister naar de informatie van de hulpdiensten, sluit ramen en deuren en blijf binnen."},
+      {"Geen adres in deze tekst.","Geen adres in deze tekst."}};
+    for(auto&r:g){ noodSchoon(r[0],o,sizeof o); if(strcmp(o,r[1])){ printf("FOUT: [%s] werd [%s]\n",r[0],o); fouten++; } } }
   // 3. amber testfeed (officieel voorbeeld uit de PDF)
   const char*vk="[{\"AlertId\":\"99999998\",\"MessageId\":\"99999999\",\"Sender\":\"KindAlarmPortal\",\"Sent\":\"1691152458\",\"State\":\"Actual\",\"Type\":\"Alert\",\"Scope\":\"Public\",\"AlertLevel\":\"5\",\"Location\":{\"Description\":null,\"Latitude\":null,\"Longitude\":null},\"Message\":{\"Title\":\"Voornaam (leeftijd)\",\"Description\":\"Laatst gezien Plaats. Kind \\u00e9\\u00e9n.\",\"DescriptionExt\":\"Vermist\",\"Readmore_URL\":\"https://x\",\"Media_URL\":null,\"Media\":{\"Image\":\"i\",\"SmallImage\":\"j\"}},\"Area\":{\"Description\":\"Amsterdam\",\"Circle\":\"52.373146846702192,4.8923057800325829 5000\",\"CircleKM\":\"52.37,4.89 5\"}}]";
   NoodMelding m[6];

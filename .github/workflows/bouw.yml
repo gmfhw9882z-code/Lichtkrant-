@@ -8,9 +8,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'extra-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'extra-test/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'extra-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -41,7 +41,17 @@ jobs:
           python3 extra-app/maak_extra.py
           git diff --exit-code -- 03_Lichtkrant/Extra.h || { echo "Extra.h is niet bijgewerkt: draai python3 extra-app/maak_extra.py en commit het resultaat"; exit 1; }
 
-      - name: Rekenwerk van de extra onderdelen testen (buien, waarschuwingen, reanimatie, Spotify, spellen)
+      - name: Pagina.h is up to date met telefoon-app/index.html
+        run: |
+          python3 telefoon-app/maak_pagina.py
+          git diff --exit-code -- 03_Lichtkrant/Pagina.h || { echo "Pagina.h is niet bijgewerkt: draai python3 telefoon-app/maak_pagina.py en commit het resultaat"; exit 1; }
+
+      - name: Noodmeldingen testen (AMBER Alert, Vermist Kind Alert, NL-Alert)
+        run: |
+          g++ -std=c++17 -Wall -fsanitize=address,undefined -I03_Lichtkrant nood-test/test.cpp -o /tmp/noodtest
+          /tmp/noodtest
+
+      - name: Rekenwerk testen (tijd, meldingen, buien, waarschuwingen, reanimatie, Spotify, spellen)
         run: |
           g++ -std=c++17 -Wall -fsanitize=address,undefined -I03_Lichtkrant extra-test/test.cpp -o /tmp/extratest
           /tmp/extratest

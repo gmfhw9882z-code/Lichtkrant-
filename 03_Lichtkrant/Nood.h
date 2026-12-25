@@ -185,6 +185,13 @@ inline bool noodBevat(const char *hooi, const char *naald) {  // hoofdletterloos
   return false;
 }
 
+// Woorden die bij "kijk voor meer informatie op https://..." horen en dus samen met het webadres weg mogen.
+inline bool noodVulwoord(const char *w, size_t l) {
+  static const char *const V[] = {"meer", "voor", "de", "het", "laatste", "actuele", "kijk", "zie", "op", "en", "alle", "verdere", "nadere", "lees", "ook", "ga", "naar"};
+  for (const char *v : V) if (strlen(v) == l && !strncasecmp(v, w, l)) return true;
+  return false;
+}
+
 // NL-Alert-teksten bestaan uit "Nederlands *** English" en eindigen vaak met "Meer informatie op https://...".
 // We houden het Nederlandse deel zonder webadressen (die zijn op het scherm niet te gebruiken).
 inline void noodSchoon(const char *in, char *uit, size_t n) {
@@ -196,19 +203,36 @@ inline void noodSchoon(const char *in, char *uit, size_t n) {
     t[j++] = *p;
   }
   t[j] = 0;
-  // webadressen eruit, met de zin eromheen als die alleen naar "meer informatie" verwijst
+  // Webadressen eruit, samen met "meer informatie op" ervoor. De rest van de zin blijft staan (5.54): bij "Sluit ramen en deuren en kijk voor
+  // meer informatie op https://..." viel eerst de hele zin weg.
   for (;;) {
     char *h = strstr(t, "http");
     if (!h) break;
-    char *w = h;
-    while (w > t && w[-1] != '.' && w[-1] != '!' && w[-1] != '?') w--;  // begin van de zin
+    char *z = h;
+    while (z > t && z[-1] != '.' && z[-1] != '!' && z[-1] != '?') z--;  // begin van de zin
     char *e = h;
     while (*e && *e != ' ') e++;
-    bool info = false;
-    for (char *q = w; q < h; q++) if (noodBevat(q, "informatie") || noodBevat(q, " info")) { info = true; break; }
-    if (!info) w = h;
+    char *w = h, *info = nullptr;
+    for (char *q = z; q < h; q++) if (!strncasecmp(q, "info", 4) && (q == t || !isalpha((unsigned char)q[-1]))) info = q;
+    if (info && h - info <= 45) {
+      w = info;
+      for (;;) {  // de vulwoorden ervoor horen erbij
+        char *s = w;
+        while (s > z && s[-1] == ' ') s--;
+        char *v = s;
+        while (v > z && v[-1] != ' ') v--;
+        if (v == s || !noodVulwoord(v, s - v)) break;
+        w = v;
+      }
+      bool zinVoor = false;
+      for (char *q = z; q < w; q++) if (isalnum((unsigned char)*q)) zinVoor = true;
+      if (zinVoor) {  // er blijft een stuk zin staan: netjes afsluiten
+        while (w > z && strchr(" ,;:-", w[-1])) w--;
+        *w++ = '.';
+        *w++ = ' ';
+      }
+    }
     while (*e == ' ') e++;
-    if (w > t && w[-1] == ' ' && !*e) w[-1] = 0;
     memmove(w, e, strlen(e) + 1);
   }
   // dubbele spaties weg
@@ -221,6 +245,7 @@ inline void noodSchoon(const char *in, char *uit, size_t n) {
   }
   while (o && uit[o - 1] == ' ') o--;
   uit[o] = 0;
+  if (!o && n) snprintf(uit, n, "%s", in);  // er bleef niets over: liever het webadres dan een lege melding (die zou niet getoond worden)
 }
 
 // ---------- AMBER Alert en Vermist Kind Alert (Burgernet)
