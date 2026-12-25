@@ -301,6 +301,7 @@ extern bool mzToon, mzStaat;
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
 Push pushRij[4];
 int nPush = 0;
+volatile uint8_t pushTest = 0;  // testbericht uit de app: 0 = niets, 1 = gevraagd, 2 = verstuurd, 3 = mislukt (5.54)
 
 // Afstandsbediening via ntfy (versie 5.12): de feed-taak leest opdrachten van het onderwerp "<pushonderwerp>-bed"
 // en voert ze uit als gewone aanroep van de eigen web-API (zie voerAfstandUit). Eén lijst met toegestane paden.
@@ -4014,6 +4015,7 @@ String bouwStatus() {
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
+  jsGetal(o, "pushTest", pushTest, true);
   o += ",\"inst\":{";
   jsGetal(o, "hm", inst.helderMelding, false);
   jsGetal(o, "hr", inst.helderRust, true);
@@ -4830,11 +4832,13 @@ void apiSnel() {
   snelAntwoord(200, "Op het scherm");
 }
 
+// De feed-taak verstuurt het testbericht (zie wachtRonde), net als alle andere pushberichten. Voorheen gebeurde dat hier, in loop():
+// die heeft een kleinere stapel en het scherm stond stil zolang ntfy.sh niet antwoordde. De app leest de uitslag uit /api/status (5.54).
 void apiPushTest() {
   if (!inst.pushTopic[0]) { stuurFout("nog geen onderwerp"); return; }
-  int c = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark");
-  if (c == 200) stuurOk();
-  else stuurFout(c < 0 ? "geen verbinding met ntfy.sh" : "ntfy.sh gaf een fout");
+  if (WiFi.status() != WL_CONNECTED) { stuurFout("geen wifi"); return; }
+  pushTest = 1;
+  stuurOk();
 }
 
 // "Dit is mijn telefoon": het adres van de telefoon die deze pagina open heeft, onthouden.

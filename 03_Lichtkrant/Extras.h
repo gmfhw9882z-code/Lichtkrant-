@@ -356,6 +356,11 @@ void wachtRonde(uint32_t ms) {
     uint32_t rest = ms - (millis() - t0);
     vTaskDelay(pdMS_TO_TICKS(rest > 1000 ? 1000 : rest + 1));
     if (millis() > 60000 && !otaBezig && (spNieuw || muziekMoet())) { haalMuziek(); rtcFeed = 10; }
+    if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
+      rtcFeed = 4;
+      pushTest = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark") == 200 ? 2 : 3;
+      rtcFeed = 10;
+    }
   }
 }
 

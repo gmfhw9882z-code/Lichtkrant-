@@ -1292,7 +1292,12 @@ const lkAct = {
   noodtestnl() { lkDoe("/api/nood/test", { soort: "nl" }, "Test NL-Alert staat op het scherm"); },
   noodstop() { lkDoe("/api/nood/stop", {}, "Noodmelding gestopt"); },
   noodstuur() { const t = ($("#nd-tekst") || {}).value || "", k = ($("#nd-titel") || {}).value || ""; if (!t.trim()) { toast("Vul eerst de tekst in", true); return; } lkDoe("/api/nood", { titel: k.trim(), tekst: t.trim() }, "Staat op de lichtkrant").then((ok) => { if (ok && $("#nd-tekst")) $("#nd-tekst").value = $("#nd-titel").value = ""; }); },
-  pushtest() { lkDoe("/api/push/test", {}, "Testbericht verstuurd, kijk op je iPhone"); },
+  async pushtest() {  // de lichtkrant verstuurt hem na hooguit een halve minuut; thuis staat de uitslag daarna in de status
+    if (!await lkDoe("/api/push/test", {}, "Testbericht wordt verstuurd, kijk zo op je iPhone") || LK.modus !== "direct") return;
+    let uit = 1;
+    for (let i = 0; i < 20 && uit === 1; i++) { await new Promise((r) => setTimeout(r, 2000)); try { uit = (await lkDirect("/api/status", null, 6000)).pushTest; } catch (e) {} }
+    if (uit === 3) toast("Niet gelukt: geen verbinding met ntfy.sh", true); else if (uit === 2) toast("Testbericht verstuurd");
+  },
   updzoek() { lkDoe("/api/update/zoek", {}, "Even geduld: is er een nieuwe versie, dan start de lichtkrant straks opnieuw op"); },
   weertest(v) { lkDoe("/api/weer/test", { soort: v, sterkte: 2 }, v === "uit" ? "Weer terug naar echt" : "Een minuut op de lichtkrant (als er geen melding of bericht staat)"); },
   speel(v) { const r = lkInst()[v]; if (r) lkDoe("/api/speel", { rtttl: r }, "Speelt op de lichtkrant"); else toast(r === undefined ? "Welk geluid hier staat, is niet bekend" : "Dit is op ‘Geen geluid’ gezet", true); },

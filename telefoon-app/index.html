@@ -1565,7 +1565,17 @@ function toonExtra(s){
   }
 }
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
-knopApi("pushTest","/api/push/test","Testbericht verstuurd. Kijk op je iPhone");
+// de lichtkrant verstuurt het testbericht zelf na hooguit een halve minuut; de uitslag staat daarna in de status (5.54)
+$("pushTest").onclick=async()=>{
+  const b=$("pushTest");b.disabled=true;
+  try{
+    await api("/api/push/test",{});toast("Testbericht wordt verstuurd…");
+    let uit=1;
+    for(let i=0;i<20&&uit===1;i++){await new Promise(r=>setTimeout(r,2000));try{uit=(await api("/api/status")).pushTest}catch(e){}}
+    toast(uit===3?"Niet gelukt: geen verbinding met ntfy.sh":uit===1?"De lichtkrant is nog bezig. Kijk zo op je iPhone":"Testbericht verstuurd. Kijk op je iPhone");
+  }catch(e){toast("Niet gelukt: "+e.message)}
+  b.disabled=false;
+};
 knopApi("herhaal","/api/herhaal","Laatste melding staat weer op het scherm");
 knopApi("dagOpScherm","/api/overzicht","Dagoverzicht staat op het scherm");
 knopApi("mijnTel","/api/telefoon",r=>{S.inst.ti=r.ip;$("telInfo").textContent="Onthouden: "+r.ip;return "Deze telefoon is onthouden"});
