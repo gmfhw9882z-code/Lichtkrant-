@@ -624,7 +624,7 @@ const ICO={
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);for(const k of kids)e.append(k);return e};
 let toastTimer;
-function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("zie"),2200)}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("zie"),Math.max(2200,String(t).length*60))}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function hart(s){return String(s).replace(/\x03/g,"♥")}
 
@@ -643,7 +643,7 @@ function schoon(s){
   s=s.replace(/\u03b5\u2970/g,"\u2970");
   s=s.replace(/<3/g,"\x03").replace(/[\u2665\u2661]\uFE0F?/gu,"\x03");
   s=s.replace(/[‘’‛]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...");
-  s=s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/€/g,"EUR");
+  s=s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/€/g,"EUR").replace(/ø/g,"o").replace(/Ø/g,"O").replace(/æ/g,"ae").replace(/Æ/g,"AE");
   let u="";for(const ch of s){const c=ch.codePointAt(0);
     if(c===10||c===3||(c>=32&&c<127))u+=ch;
     else if(EMOJI_NR.has(c))u+=EMOJI.e[EMOJI_NR.get(c)][1][0];
@@ -734,7 +734,7 @@ function leesRtttl(s){
     if(hz){uit.push([Math.min(12000,Math.max(50,+hz[1])),heel/d]);continue}
     const m=t.match(/^(\d{0,2})([a-hp])(#?)(\.?)(\d?)(\.?)$/);
     if(!m)throw new Error('"'+t+'" is geen noot');
-    let ms=heel/(m[1]?+m[1]:d);if(m[4]||m[6])ms*=1.5;
+    let ms=heel/(+m[1]||d);if(m[4]||m[6])ms*=1.5;
     let f=0;if(m[2]!=="p"){const i={c:0,d:2,e:4,f:5,g:7,a:9,b:11,h:11}[m[2]]+(m[3]?1:0);const oc=m[5]?+m[5]:o;f=440*Math.pow(2,oc-4+(i-9)/12)}
     uit.push([f,ms]);
   }
@@ -747,6 +747,7 @@ function speelHier(r,knop){
   let noten;try{noten=leesRtttl(r)}catch(e){toast("Melodie klopt niet: "+e.message);return}
   if(!noten.length)return;
   ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  if(ac.state!=="running")ac.resume().catch(()=>{});  // iPhone: na een telefoontje of een tijdje weg staat het geluid op pauze
   const g=ac.createGain();g.gain.value=.06;g.connect(ac.destination);
   let t=ac.currentTime+.03;const oscs=[];
   const deel=noten.gat===false?1:.9;  // g=0: tonen zonder stilte ertussen
@@ -970,7 +971,7 @@ $("bewaarFav").onclick=async()=>{
   const t=schoon($("tekst").value).trim();
   if(!t){toast("Typ eerst een bericht");return}
   if(FAVS.length>=8){toast("Er passen 8 favorieten in; wis er eerst een");return}
-  try{await api("/api/fav",{i:-1,d:JSON.stringify({t,k:gekozen.kleur,r:gekozen.deuntje,d:gekozen.duur})});toast("Bewaard als favoriet");laadFavs()}catch(e){toast("Niet gelukt")}
+  try{await api("/api/fav",{i:-1,d:JSON.stringify({t,k:gekozen.kleur,r:gekozen.deuntje,d:gekozen.duur})});toast("Bewaard als favoriet");laadFavs()}catch(e){toast("Niet gelukt: "+e.message)}
 };
 $("verstuur").onclick=async()=>{
   const t=schoon($("tekst").value).trim();
@@ -981,7 +982,7 @@ $("verstuur").onclick=async()=>{
     if(!datum||!tijd){toast("Kies een datum en tijd");return}
     if(modus==="1"&&new Date(datum+"T"+tijd)<new Date()){toast("Dat moment is al voorbij");return}
     try{await api("/api/plan",{modus,datum,tijd,tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur});toast("Ingepland");laadPlan()}
-    catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet")}
+    catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet: "+e.message)}
     return;
   }
   const b=$("verstuur");b.disabled=true;b.textContent="Versturen…";
@@ -991,7 +992,7 @@ $("verstuur").onclick=async()=>{
     if(navigator.vibrate)navigator.vibrate(30);
     window.scrollTo({top:0,behavior:"smooth"});
     await ververs();
-  }catch(e){toast("Niet gelukt: is de lichtkrant aan en zit je op hetzelfde wifi?")}
+  }catch(e){toast(e&&e.http?"Niet gelukt: "+e.message:"Niet gelukt: is de lichtkrant aan en zit je op hetzelfde wifi?")}
   b.disabled=false;b.textContent="Op de lichtkrant zetten";
 };
 $("nuStop").onclick=async()=>{try{await api("/api/bericht/stop",{});toast("Bericht weg");ververs()}catch(e){toast("Niet gelukt")}};
@@ -1079,7 +1080,8 @@ bindSchuif("hr",x=>Math.round(x/96*100)+"%");
 bindSchuif("vol",x=>x);
 bindSchuif("dl",x=>x+" s");
 bindSchuif("dk",x=>x+" s");
-$("vol").onchange=()=>api("/api/speel",{rtttl:"Kort1:d=16,o=7,b=125:e"}).catch(()=>{});
+$("vol").onchange=async()=>{if("vol" in wachtend){clearTimeout(opslaanTimer);await slaOp()}  // eerst bewaren: anders klinkt het piepje nog op het oude volume
+  api("/api/speel",{rtttl:"Kort1:d=16,o=7,b=125:e"}).catch(()=>{})};
 $("dl").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
 $("dk").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
 for(const id of ["ls","gl"])$(id).onchange=()=>zet(id,$(id).checked?1:0);
@@ -1127,7 +1129,7 @@ function bouwEigen(){
     const knopTel=el("button",{className:"klein",innerHTML:ICO.speel+"Telefoon"});knopTel.onclick=()=>speelHier(tekst.value,null);
     const knopLk=el("button",{className:"klein",innerHTML:ICO.speel+"Lichtkrant"});knopLk.onclick=()=>{if(check()&&tekst.value.trim())api("/api/speel",{rtttl:tekst.value.trim()}).then(()=>toast("Speelt op de lichtkrant")).catch(()=>toast("Niet gelukt"))};
     const knopOp=el("button",{className:"klein",textContent:"Bewaren"});
-    knopOp.onclick=async()=>{if(!check())return;try{await api("/api/eigen",{i,n:naam.value.trim(),r:tekst.value.trim()});EIGEN[i]={n:naam.value.trim(),r:tekst.value.trim()};toast("Melodie bewaard");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Bewaren mislukt")}};
+    knopOp.onclick=async()=>{if(!check())return;try{await api("/api/eigen",{i,n:naam.value.trim(),r:tekst.value.trim()});EIGEN[i]={n:naam.value.trim(),r:tekst.value.trim()};toast("Melodie bewaard");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Bewaren mislukt: "+x.message)}};
     const knopWis=el("button",{className:"klein rood",textContent:"Wissen"});
     knopWis.onclick=async()=>{if(!confirm("Deze melodie wissen?"))return;try{await api("/api/eigen",{i,n:"",r:""});EIGEN[i]={n:"",r:""};toast("Gewist");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Niet gelukt")}};
     const knoppen=el("div",{className:"rij",style:"margin-top:8px;flex-wrap:wrap"},knopTel,knopLk,knopOp);if(e.r)knoppen.append(knopWis);
@@ -1523,13 +1525,13 @@ async function spTerug(){
 function toonExtra(s){
   const b=s.bui,c=s.code,m=s.muz,r=s.rea;
   if(b&&c){
-    const d=[];
+    const d=[],sinds=g=>g<5400?Math.round(g/60)+" min":Math.round(g/3600)+" uur",fout=x=>x.f?" (fout "+x.f+")":"";
     if(!s.inst.br)d.push("");else if(b.f===-3||c.f===-3)d.push("Staat even uit: de diagnose voor het zoeken naar crashes staat aan.");
     else if(b.f===-2)d.push("Te weinig geheugen om buien op te halen, ik probeer het later weer.");
-    else d.push(b.g<0?"Buien: nog niet opgehaald"+(b.f?" (fout "+b.f+")":""):b.s===2?"Buien: het regent"+(b.m>=0?", droog over "+b.m+" min":""):b.s===1?"Buien: regen over "+b.m+" min":"Buien: de komende twee uur droog");
+    else d.push(b.g<0?"Buien: nog niet opgehaald"+fout(b):b.g>1200?"Buien: al "+sinds(b.g)+" niet bijgewerkt"+fout(b):b.s===2?"Buien: het regent"+(b.m>=0?", droog over "+b.m+" min":""):b.s===1?"Buien: regen over "+b.m+" min":"Buien: de komende twee uur droog");
     if(s.inst.wc&&c.f!==-3){
       const k=["","geel","oranje","rood"],nu=Date.now()/1000,l=c.l.filter(x=>x.t>nu);
-      d.push(c.g<0?"Waarschuwingen: nog niet opgehaald"+(c.f?" (fout "+c.f+")":""):l.length?"Waarschuwingen: "+l.map(x=>"code "+k[x.k]+" "+x.s.toLowerCase()).join(", "):"Geen waarschuwingen voor Den Bosch");
+      d.push(c.g<0?"Waarschuwingen: nog niet opgehaald"+fout(c):c.g>10800?"Waarschuwingen: al "+sinds(c.g)+" niet bijgewerkt"+fout(c):l.length?"Waarschuwingen: "+l.map(x=>"code "+k[x.k]+" "+x.s.toLowerCase()).join(", "):"Geen waarschuwingen voor Den Bosch");
     }
     $("buiInfo").textContent=d.filter(Boolean).join(" · ");
   }
@@ -1577,9 +1579,10 @@ function tekenWeek(r){
 // Siri en Opdrachten
 const SIRI_DEUN=["Happy Birthday","Ding-dong","Fanfare","Jingle Bells","Vader Jacob","Kortjakje","Sirene","Sirene snel"];
 function maakSiriLink(){
-  const sel=$("siriDeun");
-  if(!sel.options.length){sel.append(el("option",{value:"",textContent:"Geen geluid"}));for(const n of SIRI_DEUN)sel.append(el("option",{value:n,textContent:n}));
-    EIGEN.forEach(e=>{if(e.r&&e.n)sel.append(el("option",{value:e.n,textContent:e.n+" (eigen)"}))});}
+  const sel=$("siriDeun"),eigen=EIGEN.filter(e=>e.r&&e.n).map(e=>e.n),stand=eigen.join("\n");
+  if(sel.dataset.eigen!==stand){const was=sel.value;sel.dataset.eigen=stand;sel.innerHTML="";sel.append(el("option",{value:"",textContent:"Geen geluid"}));for(const n of SIRI_DEUN)sel.append(el("option",{value:n,textContent:n}));
+    eigen.forEach(n=>sel.append(el("option",{value:n,textContent:n+" (eigen)"})));
+    sel.value=was;if(sel.selectedIndex<0)sel.value=""}
   if(!S)return;
   const t=schoon($("siriTekst").value).trim(),d=sel.value;
   $("siriLink").value="http://"+S.ip+"/api/snel?tekst="+encodeURIComponent(t)+(d?"&deuntje="+encodeURIComponent(d):"");
@@ -1646,7 +1649,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
@@ -1656,7 +1659,7 @@ async function zetTerug(t){
     toast("Back-up teruggezet");$("importTekst").value="";
     while(verversBezig)await new Promise(z=>setTimeout(z,100));  // eerst een lopende vraag laten afmaken
     eersteKeer=true;await ververs();
-  }catch(e){toast("Terugzetten ging half mis; probeer opnieuw")}
+  }catch(e){toast("Terugzetten ging half mis: "+e.message)}
 }
 
 // ------------------------------------------------------------ tab: wifi
@@ -1686,7 +1689,7 @@ $("verbind").onclick=async()=>{
   if(!ssid){toast("Kies of typ een netwerk");return}
   const m=$("wifiMelding");
   m.className="";m.innerHTML='<span class="draai"></span> Verbinden met <b>'+esc(ssid)+'</b>&hellip; kijk ook op het scherm van de lichtkrant.';
-  try{await api("/api/wifi",{ssid,pw})}catch(e){}
+  try{await api("/api/wifi",{ssid,pw})}catch(e){if(e&&e.http){m.className="fout";m.textContent="Niet gelukt: "+e.message;return}}  // geen antwoord is normaal: hij wisselt dan al
   const ap=S&&S.modus==="ap";
   for(let i=0;i<40;i++){
     await new Promise(z=>setTimeout(z,1000));
@@ -1785,7 +1788,8 @@ async function verversNu(){
     $("ls").checked=!!i.ls;$("gl").checked=!!i.gl;$("nb").value=i.nb;$("ne").value=i.ne;
     $("pl").value=i.pl;$("rg").value=i.rg;$("ll").value=i.ll;
     vulExtra(i);
-    laadFavs();laadPlan();
+    try{EIGEN=await api("/api/eigen")}catch(e){}
+    bouwGeluiden();bouwEigen();bouwDeuntjes();bouwPlaatsen();bouwKlok();laadFavs();laadPlan();
   }
   if(eersteKeer){
     eersteKeer=false;

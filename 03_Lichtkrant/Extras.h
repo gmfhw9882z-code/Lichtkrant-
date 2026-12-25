@@ -659,14 +659,15 @@ bool tkLeesKop(int vak, TekenKop &k) {
   k.naam[sizeof(k.naam) - 1] = 0;
   return !memcmp(k.magie, "TK01", 4);
 }
-uint32_t tkSom(const uint8_t *d, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *d++) * 16777619u; return h; }
+uint32_t tkSom(const uint8_t *d, size_t n, uint32_t h = 2166136261u) { while (n--) h = (h ^ *d++) * 16777619u; return h; }
 bool tkBewaar(int vak, const uint8_t *d) {  // d = kop + puntjes
   const esp_partition_t *p = tkDeel();
   if (!p) return false;
   TekenKop k;
   memcpy(&k, d, sizeof(k));
   k.naam[sizeof(k.naam) - 1] = 0;
-  k.som = tkSom(d + TK_KOP, TK_PIX);
+  // ook over naam en kleuren (5.54): anders denkt een telefoon na alleen een andere kleur dat hij de tekening al heeft
+  k.som = tkSom((const uint8_t *)k.naam, sizeof(k.naam) + sizeof(k.palet), tkSom(d + TK_KOP, TK_PIX));
   // eerst de puntjes, dan pas de kop: valt de stroom weg, dan is het vak leeg in plaats van half
   return esp_partition_erase_range(p, vak * 8192UL, 8192) == ESP_OK && esp_partition_write(p, vak * 8192UL + 4096, d + TK_KOP, TK_PIX) == ESP_OK &&
          esp_partition_write(p, vak * 8192UL, &k, sizeof(k)) == ESP_OK;

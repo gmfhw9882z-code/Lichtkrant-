@@ -2340,7 +2340,7 @@ void voerAfstandUit(const String &msg) {
   long t = urlVeld(msg, "t").toInt();
   if (tijdGeldig() && t > 0 && labs((long)time(nullptr) - t) > 600) return;  // te oud of van de toekomst
   String q = urlVeld(msg, "q");
-  if (q.length() > 700) return;
+  if (q.length() > 2000) { afstandLaatste = 2; return; }  // 5.54: was 700, daardoor kwamen een lange melodie en een back-up op afstand stil niet aan (Seinpost houdt dezelfde grens aan)
   Serial.printf("Afstandsbediening: %s\n", pad.c_str());
   int code = -1;
   for (int poging = 0; poging < 2 && code <= 0; poging++) {

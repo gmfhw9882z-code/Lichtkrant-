@@ -82,7 +82,8 @@ const VOERTUIG_KLEUR={Q:"#c20e1a",A:"#9696a0",a:"#6e6e78",w:"#ffffff",b:"#004b8f
 
 
 // ------------------------------------------------------------------ feed lezen en filteren
-const ontsnap = (s) => s.replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const teken1 = (n) => (n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : " ");
+const ontsnap = (s) => s.replace(/&#x([0-9a-f]{1,6});/gi, (m, n) => teken1(parseInt(n, 16))).replace(/&#(\d{1,7});/g, (m, n) => teken1(+n)).replace(/&nbsp;/g, " ").replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2019`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const ascii = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function vindPlaats(tekst, lijst) {
@@ -140,7 +141,7 @@ function beoordeel(m, inst) {
   else if ((x = /^P\s?([1-3])\b/i.exec(t))) { dienst = "brw"; prio = "P" + x[1]; }
   else if (/\bAMBU\b/i.test(t)) dienst = "ambu";
   if (m.hint === "pol" && !prio) dienst = "pol";
-  if (/politie/i.test(t) || (!prio && m.caps.some((c) => c.startsWith("113")))) dienst = "pol";
+  if (!prio && (/politie/i.test(t) || m.caps.some((c) => c.startsWith("113")))) dienst = "pol";  // "ass. politie" in een P1 of A1 is geen politiemelding
   const crit = prio === "A0" || /reanimat/i.test(t);
   const ll = m.caps.some((c) => inst.lifelinerCaps.includes(c)) || /lifeliner|traumaheli|\bmmt\b/i.test(t);
   const stad = vindPlaats(t, inst.plaatsen);
@@ -335,15 +336,16 @@ async function zoekPlek(m, fm) {
   let cache = {}; try { if (fm.fileExists(pad)) cache = JSON.parse(fm.readString(pad)); } catch (e) { cache = {}; }
   for (const straat of straatKandidaten(m)) {
     const sl = straat + "|" + norm(m.plaats);
-    if (!(sl in cache)) {
-      cache[sl] = null;
+    const was = cache[sl];  // [lat, lon], of {t} = toen niet gevonden (of geen verbinding): na een dag opnieuw proberen
+    if (!Array.isArray(was) && !(was && Date.now() - was.t < 86400000)) {
+      cache[sl] = { t: Date.now() };
       try {
         const r = await Location.geocode(straat.toLowerCase() + ", " + (plaatsNaam(m.plaats) === "DEN BOSCH" ? "Den Bosch" : ascii(m.plaats)) + ", Nederland", "nl_NL");
         if (r && r[0] && afstandKm(r[0].latitude, r[0].longitude, 51.7, 5.4) < 70) cache[sl] = [r[0].latitude, r[0].longitude];
       } catch (e) { /* geen plek gevonden */ }
       try { fm.writeString(pad, JSON.stringify(cache)); } catch (e) { /* cache is bijzaak */ }
     }
-    if (cache[sl]) return { lat: cache[sl][0], lon: cache[sl][1], straat };
+    if (Array.isArray(cache[sl])) return { lat: cache[sl][0], lon: cache[sl][1], straat };
   }
   return null;
 }
@@ -496,7 +498,8 @@ async function start() {
   } catch (e) { if (e.message !== "cache") { fout = true; xml = fm.fileExists(pad) ? fm.readString(pad) : null; } }
   const nu = Date.now();
   const nieuw = xml ? verwerk(xml, { ...inst, diensten: null }, 80) : [];
-  const alles = bewaarHistorie(fm, nieuw, nu);  // de feed houdt maar ~15 minuten bij; wij bewaren een week
+  // De feed houdt maar ~15 minuten bij; wij bewaren een week. Die geschiedenis is van alle widgets samen, dus opnieuw kijken wat bij deze plaatsen hoort.
+  const alles = bewaarHistorie(fm, nieuw, nu).map((m) => beoordeel(m, inst)).filter(Boolean);
   const lijst = inst.diensten ? alles.filter((m) => inst.diensten.includes(m.dienst)) : alles;
   if (args.shortcutParameter !== undefined && args.shortcutParameter !== null) {  // Siri/Opdrachten: tekst teruggeven
     const aantal = Math.max(1, Math.min(5, parseInt(args.shortcutParameter, 10) || 1));
