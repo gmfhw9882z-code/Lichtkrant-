@@ -28,7 +28,8 @@ jobs:
           repo="${{ github.repository }}"
           latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name | tr -d b)
           drempel=$(date -u -d "$MIN_UREN hours ago" +%s)
-          gh api "repos/$repo/releases?per_page=30" --jq '.[] | select(.prerelease and (.draft|not)) | "\(.tag_name) \(.created_at)"' | while read tag datum; do
+          # published_at = wanneer de versie echt neergezet is; created_at is de datum van de commit en kan veel ouder zijn
+          gh api "repos/$repo/releases?per_page=30" --jq '.[] | select(.prerelease and (.draft|not)) | "\(.tag_name) \(.published_at)"' | while read tag datum; do
             nr=${tag#b}
             echo "$nr $(date -u -d "$datum" +%s)"
           done | sort -rn | while read nr t; do

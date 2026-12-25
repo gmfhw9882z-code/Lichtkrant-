@@ -624,7 +624,7 @@ const ICO={
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);for(const k of kids)e.append(k);return e};
 let toastTimer;
-function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("zie"),2200)}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("zie"),Math.max(2200,String(t).length*60))}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function hart(s){return String(s).replace(/\x03/g,"♥")}
 
@@ -643,7 +643,7 @@ function schoon(s){
   s=s.replace(/\u03b5\u2970/g,"\u2970");
   s=s.replace(/<3/g,"\x03").replace(/[\u2665\u2661]\uFE0F?/gu,"\x03");
   s=s.replace(/[‘’‛]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...");
-  s=s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/€/g,"EUR");
+  s=s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/€/g,"EUR").replace(/ø/g,"o").replace(/Ø/g,"O").replace(/æ/g,"ae").replace(/Æ/g,"AE");
   let u="";for(const ch of s){const c=ch.codePointAt(0);
     if(c===10||c===3||(c>=32&&c<127))u+=ch;
     else if(EMOJI_NR.has(c))u+=EMOJI.e[EMOJI_NR.get(c)][1][0];
@@ -734,7 +734,7 @@ function leesRtttl(s){
     if(hz){uit.push([Math.min(12000,Math.max(50,+hz[1])),heel/d]);continue}
     const m=t.match(/^(\d{0,2})([a-hp])(#?)(\.?)(\d?)(\.?)$/);
     if(!m)throw new Error('"'+t+'" is geen noot');
-    let ms=heel/(m[1]?+m[1]:d);if(m[4]||m[6])ms*=1.5;
+    let ms=heel/(+m[1]||d);if(m[4]||m[6])ms*=1.5;
     let f=0;if(m[2]!=="p"){const i={c:0,d:2,e:4,f:5,g:7,a:9,b:11,h:11}[m[2]]+(m[3]?1:0);const oc=m[5]?+m[5]:o;f=440*Math.pow(2,oc-4+(i-9)/12)}
     uit.push([f,ms]);
   }
@@ -747,6 +747,7 @@ function speelHier(r,knop){
   let noten;try{noten=leesRtttl(r)}catch(e){toast("Melodie klopt niet: "+e.message);return}
   if(!noten.length)return;
   ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  if(ac.state!=="running")ac.resume().catch(()=>{});  // iPhone: na een telefoontje of een tijdje weg staat het geluid op pauze
   const g=ac.createGain();g.gain.value=.06;g.connect(ac.destination);
   let t=ac.currentTime+.03;const oscs=[];
   const deel=noten.gat===false?1:.9;  // g=0: tonen zonder stilte ertussen
@@ -844,7 +845,7 @@ function bewaarRecent(h){try{localStorage.setItem("lk_recent",JSON.stringify([h,
 // Kiezer: vlak voor verzadiging/helderheid, schuif voor de tint, hexveld. opKleur(hex) bij elke verandering.
 function maakKiezer(start,opKleur,opKlaar){
   let [h,s,v]=rgbNaarHsv(...hexNaarRgb(leesHex(start)||"#ffc800")),hex=leesHex(start)||"#ffc800";
-  const greep=el("i",{className:"greep"}),sv=el("div",{className:"sv",role:"slider",ariaLabel:"Verzadiging en helderheid"},greep);
+  const greep=el("i",{className:"greep"}),sv=el("div",{className:"sv",role:"img",ariaLabel:"Verzadiging en helderheid"},greep);
   const tint=el("input",{type:"range",className:"tint",min:0,max:359,ariaLabel:"Tint"});
   const staal=el("span",{className:"staal"});
   const veld=el("input",{type:"text",className:"hex",maxLength:7,spellcheck:false,autocomplete:"off",ariaLabel:"Hex-kleurcode"});veld.setAttribute("autocapitalize","characters");
@@ -958,7 +959,7 @@ async function laadFavs(){
     const r=el("div",{className:"fav"});
     const dot=el("i");dot.style.background=f.k==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":f.k;
     const naam=el("div",{className:"naam",textContent:hart(f.t)});naam.style.cursor="pointer";
-    naam.onclick=()=>{$("tekst").value=f.t;tekstVeranderd();gekozen.kleur=f.k;gekozen.deuntje=f.r;gekozen.duur=f.d;bewaarKeuze();bouwBericht();toast("Staat klaar om aan te passen")};
+    alsKnop(naam,()=>{$("tekst").value=f.t;tekstVeranderd();gekozen.kleur=f.k;gekozen.deuntje=f.r;gekozen.duur=f.d;bewaarKeuze();bouwBericht();toast("Staat klaar om aan te passen")});
     const stuur=el("button",{className:"klein acc",textContent:"Stuur"});
     stuur.onclick=async()=>{try{await api("/api/bericht",{tekst:f.t,kleur:f.k,rtttl:f.r,duur:f.d});toast("Staat op de lichtkrant");if(navigator.vibrate)navigator.vibrate(30);ververs()}catch(e){toast("Niet gelukt")}};
     const x=el("button",{className:"klein",innerHTML:ICO.kruis,ariaLabel:"Uit favorieten"});
@@ -970,7 +971,7 @@ $("bewaarFav").onclick=async()=>{
   const t=schoon($("tekst").value).trim();
   if(!t){toast("Typ eerst een bericht");return}
   if(FAVS.length>=8){toast("Er passen 8 favorieten in; wis er eerst een");return}
-  try{await api("/api/fav",{i:-1,d:JSON.stringify({t,k:gekozen.kleur,r:gekozen.deuntje,d:gekozen.duur})});toast("Bewaard als favoriet");laadFavs()}catch(e){toast("Niet gelukt")}
+  try{await api("/api/fav",{i:-1,d:JSON.stringify({t,k:gekozen.kleur,r:gekozen.deuntje,d:gekozen.duur})});toast("Bewaard als favoriet");laadFavs()}catch(e){toast("Niet gelukt: "+e.message)}
 };
 $("verstuur").onclick=async()=>{
   const t=schoon($("tekst").value).trim();
@@ -981,7 +982,7 @@ $("verstuur").onclick=async()=>{
     if(!datum||!tijd){toast("Kies een datum en tijd");return}
     if(modus==="1"&&new Date(datum+"T"+tijd)<new Date()){toast("Dat moment is al voorbij");return}
     try{await api("/api/plan",{modus,datum,tijd,tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur});toast("Ingepland");laadPlan()}
-    catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet")}
+    catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet: "+e.message)}
     return;
   }
   const b=$("verstuur");b.disabled=true;b.textContent="Versturen…";
@@ -991,7 +992,7 @@ $("verstuur").onclick=async()=>{
     if(navigator.vibrate)navigator.vibrate(30);
     window.scrollTo({top:0,behavior:"smooth"});
     await ververs();
-  }catch(e){toast("Niet gelukt: is de lichtkrant aan en zit je op hetzelfde wifi?")}
+  }catch(e){toast(e&&e.http?"Niet gelukt: "+e.message:"Niet gelukt: is de lichtkrant aan en zit je op hetzelfde wifi?")}
   b.disabled=false;b.textContent="Op de lichtkrant zetten";
 };
 $("nuStop").onclick=async()=>{try{await api("/api/bericht/stop",{});toast("Bericht weg");ververs()}catch(e){toast("Niet gelukt")}};
@@ -999,7 +1000,8 @@ $("nuStop").onclick=async()=>{try{await api("/api/bericht/stop",{});toast("Beric
 // ------------------------------------------------------------ tab: meldingen
 function dagNaam(w){
   if(!w)return"Eerder";
-  const d=new Date(w*1000),n=new Date(),g=new Date(n.getTime()-864e5);
+  const d=new Date(w*1000),n=new Date(),g=new Date();g.setDate(g.getDate()-1);  // niet 24 uur terug: de klok gaat twee keer per jaar om
+
   const zelfde=(a,b)=>a.toDateString()===b.toDateString();
   if(zelfde(d,n))return"Vandaag";if(zelfde(d,g))return"Gisteren";
   return d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"});
@@ -1058,7 +1060,11 @@ let wachtend={},opslaanTimer;
 function zet(k,v){wachtend[k]=v;if(S)S.inst[k]=v;clearTimeout(opslaanTimer);opslaanTimer=setTimeout(slaOp,350)}
 // net opgeslagen keuzes even onthouden: een status die al onderweg was, mag ze niet terugzetten (13 dec)
 let netOpgeslagen={},netOpgeslagenTimer;
-async function slaOp(){const d=wachtend;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
+let slaatOp=null;
+async function slaOp(){  // één tegelijk: mislukte de eerste nadat de tweede al gelukt was, dan werd de oude waarde nog een keer gestuurd (5.54)
+  while(slaatOp)await slaatOp;
+  slaatOp=slaOpEcht();try{await slaatOp}finally{slaatOp=null}}
+async function slaOpEcht(){const d=wachtend;if(!Object.keys(d).length)return;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
   try{await api("/api/inst",d);opslaanPogingen=0;toast("Opgeslagen")}
   catch(e){
     // Terugzetten en opnieuw proberen: een keuze mag niet verloren gaan omdat de lichtkrant even niet antwoordde (16 dec)
@@ -1079,7 +1085,8 @@ bindSchuif("hr",x=>Math.round(x/96*100)+"%");
 bindSchuif("vol",x=>x);
 bindSchuif("dl",x=>x+" s");
 bindSchuif("dk",x=>x+" s");
-$("vol").onchange=()=>api("/api/speel",{rtttl:"Kort1:d=16,o=7,b=125:e"}).catch(()=>{});
+$("vol").onchange=async()=>{if("vol" in wachtend){clearTimeout(opslaanTimer);await slaOp()}  // eerst bewaren: anders klinkt het piepje nog op het oude volume
+  api("/api/speel",{rtttl:"Kort1:d=16,o=7,b=125:e"}).catch(()=>{})};
 $("dl").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
 $("dk").addEventListener("input",()=>{if(+$("dk").value>+$("dl").value){$("dk").zetWaarde(+$("dl").value);zet("dk",+$("dl").value)}});
 for(const id of ["ls","gl"])$(id).onchange=()=>zet(id,$(id).checked?1:0);
@@ -1127,7 +1134,7 @@ function bouwEigen(){
     const knopTel=el("button",{className:"klein",innerHTML:ICO.speel+"Telefoon"});knopTel.onclick=()=>speelHier(tekst.value,null);
     const knopLk=el("button",{className:"klein",innerHTML:ICO.speel+"Lichtkrant"});knopLk.onclick=()=>{if(check()&&tekst.value.trim())api("/api/speel",{rtttl:tekst.value.trim()}).then(()=>toast("Speelt op de lichtkrant")).catch(()=>toast("Niet gelukt"))};
     const knopOp=el("button",{className:"klein",textContent:"Bewaren"});
-    knopOp.onclick=async()=>{if(!check())return;try{await api("/api/eigen",{i,n:naam.value.trim(),r:tekst.value.trim()});EIGEN[i]={n:naam.value.trim(),r:tekst.value.trim()};toast("Melodie bewaard");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Bewaren mislukt")}};
+    knopOp.onclick=async()=>{if(!check())return;try{await api("/api/eigen",{i,n:naam.value.trim(),r:tekst.value.trim()});EIGEN[i]={n:naam.value.trim(),r:tekst.value.trim()};toast("Melodie bewaard");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Bewaren mislukt: "+x.message)}};
     const knopWis=el("button",{className:"klein rood",textContent:"Wissen"});
     knopWis.onclick=async()=>{if(!confirm("Deze melodie wissen?"))return;try{await api("/api/eigen",{i,n:"",r:""});EIGEN[i]={n:"",r:""};toast("Gewist");bouwEigen();bouwDeuntjes();bouwGeluiden()}catch(x){toast("Niet gelukt")}};
     const knoppen=el("div",{className:"rij",style:"margin-top:8px;flex-wrap:wrap"},knopTel,knopLk,knopOp);if(e.r)knoppen.append(knopWis);
@@ -1201,7 +1208,9 @@ function tekenTijd(l,s,y,sz,o,stijl){
 }
 // Weerplaatjes 9x7 (zelfde als WEER_ICO op de ESP32): zon, maan, zon+wolk, wolk, regen, sneeuw, onweer, mist
 const WEER_ICO=[["....Z....",".Z.....Z.","...ZZZ...","Z.ZZZZZ.Z","...ZZZ...",".Z.....Z.","....Z...."],["...MMM...","..MM.....",".MM......",".MM......",".MM......","..MM...M.","...MMMM.."],[".Z.......","..ZZ.....",".ZZ.WW...","ZZ.WWWWW.","..WWWWWWW","..WWWWWWW","...WWWWW."],["...WW....","..WWWWW..",".WWWWWWW.","WWWWWWWWW","WWWWWWWWW",".WWWWWWW.","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".D..D..D.","D..D..D..","........."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.",".S..S..S.","...S..S..",".S......."],["..WWWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.","....ZZ...","...ZZ....","....Z...."],["WWWWWWW..",".........","..WWWWWWW",".........","WWWWWWW..",".........","..WWWWWWW"]];
-function weerSoort(c,uur){const n=uur<7||uur>=19;if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
+// Is de zon onder? De lichtkrant geeft de tijden zelf mee (minuten na middernacht); zelfde als zonIsOnder() op de ESP32
+function zonIsOnder(){const n=new Date(),m=n.getHours()*60+n.getMinutes();return S&&S.zonOp>0&&S.zonOnder>0?m<S.zonOp||m>=S.zonOnder:m<420||m>=1140}
+function weerSoort(c){const n=zonIsOnder();if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
 function regenboogKleur(i,nu){const h=(i*25+Math.floor(nu/10))%360;return hsv(h)}
 let vakken=[];const vrij=(x,y)=>!vakken.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h);
 const neemVak=(x,y,w,h)=>vakken.push([x-1,y-1,w+2,h+2]);
@@ -1247,7 +1256,7 @@ function tekenKlok(nu){
     const y=g?42:39,tmp=String(S.temp),regen=S.regen>=20?"REGEN "+S.regen+"%":"";
     const ww=9+4+tw(tmp,1)+1+3+1+tw("C",1)+(regen?6+tw(regen,1):0);let x=Math.floor((128-ww)/2);
     neemVak(x,y,9,7);neemVak(x+13,y,tw(tmp,1),7);neemVak(x+13+tw(tmp,1)+5,y,tw("C",1),7);if(regen)neemVak(x+13+tw(tmp,1)+5+tw("C",1)+6,y,tw(regen,1),7);
-    const ico=WEER_ICO[weerSoort(S.weerCode,n.getHours())];
+    const ico=WEER_ICO[weerSoort(S.weerCode)];
     for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch===".")continue;
       klokLed.zet(x+c,y+r,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}
     x+=13;klokLed.teken(tmp,x,y,1,dk);x+=tw(tmp,1)+1;
@@ -1277,7 +1286,7 @@ function weerAnimVan(c,nacht){
 let weerBekijk="echt";
 function animKeuze(){
   if(weerBekijk!=="echt")return[weerBekijk,2,weerBekijk==="sterren"];
-  const i=S.inst,u=new Date().getHours(),nacht=u<7||u>=19;
+  const i=S.inst,nacht=zonIsOnder();
   if(i.wn&&S.weerOk){const [a,b]=weerAnimVan(S.weerCode,nacht);return[a,b,nacht]}
   if(i.wn)return["geen",2,false]; // weer op de achtergrond aan maar geen weer: leeg, geen nep-sneeuw
   if(i.sz&&new Date().getMonth()===11)return["sneeuw",2,false];
@@ -1471,6 +1480,20 @@ function vulExtra(i){
   $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
   laadJaar();
 }
+// Een instelling is ergens anders veranderd (Seinpost, een andere telefoon) terwijl deze pagina open stond: laten zien. Anders bleef hier de
+// oude stand staan, en zette "Filter opslaan" oude plaatsen terug (5.54). Een veld waar je net iets in typte blijft zoals het is.
+function werkBij(i,oud){
+  const a=k=>i[k]!==undefined&&i[k]!==oud[k],nu=document.activeElement;
+  for(const k of ["hm","hr","vol","dl","dk","tw","bm"])if(a(k)&&$(k)!==nu)$(k).zetWaarde(i[k]);
+  for(const k of ["ls","gl","kg","st","am",...EXTRA_AAN])if(a(k))$(k).checked=!!i[k];
+  for(const k of ["nb","ne","nv","nn","wg"])if(a(k)&&$(k)!==nu)$(k).value=String(i[k]);
+  for(const k of ["pl","rg","ll","vn","pt","tv"])if(a(k)&&$(k).value===(oud[k]||""))$(k).value=i[k];
+  const vj=a("vj")&&/^(\d\d)-(\d\d)$/.exec(i.vj);if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
+  if(a("pl"))bouwPlaatsen();
+  if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
+  if(["kt","kk","ks","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
+  if(["st","am","vt","hk"].some(a))tekenStrip();
+}
 $("vn").onchange=()=>{const v=schoon($("vn").value).toUpperCase().slice(0,20);$("vn").value=v;zet("vn",v);tekenKlok()};
 $("pt").onchange=()=>{const v=$("pt").value.trim();if(!/^[A-Za-z0-9_-]{6,47}$/.test(v)){toast("Alleen letters, cijfers, - en _ (minstens 6)");$("pt").value=S.inst.pt;return}zet("pt",v)};
 $("ptKopie").onclick=async()=>{try{await navigator.clipboard.writeText($("pt").value);toast("Gekopieerd")}catch(e){$("pt").select();toast("Kopieer hem zelf")}};
@@ -1523,13 +1546,13 @@ async function spTerug(){
 function toonExtra(s){
   const b=s.bui,c=s.code,m=s.muz,r=s.rea;
   if(b&&c){
-    const d=[];
+    const d=[],sinds=g=>g<5400?Math.round(g/60)+" min":Math.round(g/3600)+" uur",fout=x=>x.f?" (fout "+x.f+")":"";
     if(!s.inst.br)d.push("");else if(b.f===-3||c.f===-3)d.push("Staat even uit: de diagnose voor het zoeken naar crashes staat aan.");
     else if(b.f===-2)d.push("Te weinig geheugen om buien op te halen, ik probeer het later weer.");
-    else d.push(b.g<0?"Buien: nog niet opgehaald"+(b.f?" (fout "+b.f+")":""):b.s===2?"Buien: het regent"+(b.m>=0?", droog over "+b.m+" min":""):b.s===1?"Buien: regen over "+b.m+" min":"Buien: de komende twee uur droog");
+    else d.push(b.g<0?"Buien: nog niet opgehaald"+fout(b):b.g>1200?"Buien: al "+sinds(b.g)+" niet bijgewerkt"+fout(b):b.s===2?"Buien: het regent"+(b.m>=0?", droog over "+b.m+" min":""):b.s===1?"Buien: regen over "+b.m+" min":"Buien: de komende twee uur droog");
     if(s.inst.wc&&c.f!==-3){
       const k=["","geel","oranje","rood"],nu=Date.now()/1000,l=c.l.filter(x=>x.t>nu);
-      d.push(c.g<0?"Waarschuwingen: nog niet opgehaald"+(c.f?" (fout "+c.f+")":""):l.length?"Waarschuwingen: "+l.map(x=>"code "+k[x.k]+" "+x.s.toLowerCase()).join(", "):"Geen waarschuwingen voor Den Bosch");
+      d.push(c.g<0?"Waarschuwingen: nog niet opgehaald"+fout(c):c.g>10800?"Waarschuwingen: al "+sinds(c.g)+" niet bijgewerkt"+fout(c):l.length?"Waarschuwingen: "+l.map(x=>"code "+k[x.k]+" "+x.s.toLowerCase()).join(", "):"Geen waarschuwingen voor Den Bosch");
     }
     $("buiInfo").textContent=d.filter(Boolean).join(" · ");
   }
@@ -1542,7 +1565,17 @@ function toonExtra(s){
   }
 }
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
-knopApi("pushTest","/api/push/test","Testbericht verstuurd. Kijk op je iPhone");
+// de lichtkrant verstuurt het testbericht zelf na hooguit een halve minuut; de uitslag staat daarna in de status (5.54)
+$("pushTest").onclick=async()=>{
+  const b=$("pushTest");b.disabled=true;
+  try{
+    await api("/api/push/test",{});toast("Testbericht wordt verstuurd…");
+    let uit=1;
+    for(let i=0;i<20&&uit===1;i++){await new Promise(r=>setTimeout(r,2000));try{uit=(await api("/api/status")).pushTest}catch(e){}}
+    toast(uit===3?"Niet gelukt: geen verbinding met ntfy.sh":uit===1?"De lichtkrant is nog bezig. Kijk zo op je iPhone":"Testbericht verstuurd. Kijk op je iPhone");
+  }catch(e){toast("Niet gelukt: "+e.message)}
+  b.disabled=false;
+};
 knopApi("herhaal","/api/herhaal","Laatste melding staat weer op het scherm");
 knopApi("dagOpScherm","/api/overzicht","Dagoverzicht staat op het scherm");
 knopApi("mijnTel","/api/telefoon",r=>{S.inst.ti=r.ip;$("telInfo").textContent="Onthouden: "+r.ip;return "Deze telefoon is onthouden"});
@@ -1577,9 +1610,10 @@ function tekenWeek(r){
 // Siri en Opdrachten
 const SIRI_DEUN=["Happy Birthday","Ding-dong","Fanfare","Jingle Bells","Vader Jacob","Kortjakje","Sirene","Sirene snel"];
 function maakSiriLink(){
-  const sel=$("siriDeun");
-  if(!sel.options.length){sel.append(el("option",{value:"",textContent:"Geen geluid"}));for(const n of SIRI_DEUN)sel.append(el("option",{value:n,textContent:n}));
-    EIGEN.forEach(e=>{if(e.r&&e.n)sel.append(el("option",{value:e.n,textContent:e.n+" (eigen)"}))});}
+  const sel=$("siriDeun"),eigen=EIGEN.filter(e=>e.r&&e.n).map(e=>e.n),stand=eigen.join("\n");
+  if(sel.dataset.eigen!==stand){const was=sel.value;sel.dataset.eigen=stand;sel.innerHTML="";sel.append(el("option",{value:"",textContent:"Geen geluid"}));for(const n of SIRI_DEUN)sel.append(el("option",{value:n,textContent:n}));
+    eigen.forEach(n=>sel.append(el("option",{value:n,textContent:n+" (eigen)"})));
+    sel.value=was;if(sel.selectedIndex<0)sel.value=""}
   if(!S)return;
   const t=schoon($("siriTekst").value).trim(),d=sel.value;
   $("siriLink").value="http://"+S.ip+"/api/snel?tekst="+encodeURIComponent(t)+(d?"&deuntje="+encodeURIComponent(d):"");
@@ -1646,7 +1680,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
@@ -1656,12 +1690,13 @@ async function zetTerug(t){
     toast("Back-up teruggezet");$("importTekst").value="";
     while(verversBezig)await new Promise(z=>setTimeout(z,100));  // eerst een lopende vraag laten afmaken
     eersteKeer=true;await ververs();
-  }catch(e){toast("Terugzetten ging half mis; probeer opnieuw")}
+  }catch(e){toast("Terugzetten ging half mis: "+e.message)}
 }
 
 // ------------------------------------------------------------ tab: wifi
 function balk(rssi){const n=rssi>-55?4:rssi>-65?3:rssi>-75?2:1;return'<span class="balk">'+[6,9,12,15].map((h,i)=>`<i style="height:${h}px" class="${i<n?"v":""}"></i>`).join("")+"</span>"}
 $("zoek").onclick=zoekNetwerken;
+function alsKnop(e,doe){e.setAttribute("role","button");e.tabIndex=0;e.onclick=doe;e.onkeydown=t=>{if(t.key==="Enter"||t.key===" "){t.preventDefault();doe()}};return e}
 async function zoekNetwerken(){
   const lijst=$("netwerken");lijst.innerHTML='<p class="mut"><span class="draai"></span> Zoeken&hellip;</p>';
   try{
@@ -1672,11 +1707,11 @@ async function zoekNetwerken(){
     for(const n of nets){
       const w=el("div",{className:"wifi"});
       w.innerHTML=`<span class="naam">${esc(n.s)}</span>${n.o?'<span class="mut">open</span>':'<span class="mut">'+ICO.slot.replace('<svg ','<svg role="img" aria-label="beveiligd" ')+'</span>'} ${balk(n.r)}`;
-      w.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value=n.s;$("pw").value="";if(n.o)$("verbind").focus();else $("pw").focus()};
+      alsKnop(w,()=>{$("wifiForm").hidden=false;$("ssid").value=n.s;$("pw").value="";if(n.o)$("verbind").focus();else $("pw").focus()});
       lijst.append(w);
     }
     const ander=el("div",{className:"wifi"},el("span",{className:"naam mut",textContent:"Ander netwerk (verborgen)…"}));
-    ander.onclick=()=>{$("wifiForm").hidden=false;$("ssid").value="";$("ssid").focus()};
+    alsKnop(ander,()=>{$("wifiForm").hidden=false;$("ssid").value="";$("ssid").focus()});
     lijst.append(ander);
   }catch(e){lijst.innerHTML='<p class="fout">Zoeken lukte niet.</p>'}
 }
@@ -1686,7 +1721,7 @@ $("verbind").onclick=async()=>{
   if(!ssid){toast("Kies of typ een netwerk");return}
   const m=$("wifiMelding");
   m.className="";m.innerHTML='<span class="draai"></span> Verbinden met <b>'+esc(ssid)+'</b>&hellip; kijk ook op het scherm van de lichtkrant.';
-  try{await api("/api/wifi",{ssid,pw})}catch(e){}
+  try{await api("/api/wifi",{ssid,pw})}catch(e){if(e&&e.http){m.className="fout";m.textContent="Niet gelukt: "+e.message;return}}  // geen antwoord is normaal: hij wisselt dan al
   const ap=S&&S.modus==="ap";
   for(let i=0;i<40;i++){
     await new Promise(z=>setTimeout(z,1000));
@@ -1774,7 +1809,9 @@ async function verversNu(){
   if(echt)mislukt=0;
   const nieuwEcht=echt&&uitCache&&!eersteKeer;  // de lichtkrant antwoordt weer: waarden van de oude stand vervangen
   Object.assign(s.inst,netOpgeslagen,wachtend); // nog niet (of net) opgeslagen keuzes niet overschrijven
+  const vorige=S&&S.inst;
   S=s;toonChips(echt?s:null);
+  if(vorige&&!eersteKeer&&!nieuwEcht)werkBij(s.inst,vorige);
   const b=s.bericht;
   $("nuKaart").hidden=!b.actief;
   if(b.actief){$("nuTekst").textContent=hart(b.tekst);$("nuLabel").textContent=(s.melding?"Wacht op melding · ":"Nu op het scherm · ")+(b.rest<0?"tot je stopt":b.rest>=3600?"nog "+Math.round(b.rest/3600)+" uur":b.rest>=60?"nog "+Math.round(b.rest/60)+" min":"nog "+b.rest+" s")}
@@ -1785,7 +1822,8 @@ async function verversNu(){
     $("ls").checked=!!i.ls;$("gl").checked=!!i.gl;$("nb").value=i.nb;$("ne").value=i.ne;
     $("pl").value=i.pl;$("rg").value=i.rg;$("ll").value=i.ll;
     vulExtra(i);
-    laadFavs();laadPlan();
+    try{EIGEN=await api("/api/eigen")}catch(e){}
+    bouwGeluiden();bouwEigen();bouwDeuntjes();bouwPlaatsen();bouwKlok();laadFavs();laadPlan();
   }
   if(eersteKeer){
     eersteKeer=false;
@@ -1836,10 +1874,15 @@ function frame(t){
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
-ververs().then(()=>{requestAnimationFrame(frame);spTerug()});
+ververs().catch(e=>console.error(e)).then(()=>{requestAnimationFrame(frame);spTerug()});
 // elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
-(function lus(){setTimeout(async()=>{if(!document.hidden)await ververs();lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)ververs()});
+// Gaat er onderweg iets mis, dan toch doorgaan: anders ververste de pagina nooit meer (5.54)
+(function lus(){setTimeout(async()=>{try{if(!document.hidden)await ververs()}catch(e){console.error(e)}lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
+let wegSinds=0;
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){wegSinds=Date.now();return}
+  const lang=Date.now()-wegSinds>60000;
+  ververs().then(()=>{if(lang&&!eersteKeer&&!mislukt){laadPlan();laadFavs()}}).catch(e=>console.error(e))});  // de planning kan intussen veranderd zijn
 </script>
 </body>
 </html>

@@ -381,24 +381,25 @@ function vul(x,y,k){
   while(s.length){const p=s.pop();if(px[p]!==o)continue;px[p]=k;const i=p%B;if(i>0)s.push(p-1);if(i<B-1)s.push(p+1);if(p>=B)s.push(p-B);if(p<B*(H-1))s.push(p+B)}
   teken();
 }
-function onthoud(){terug.push(px.slice());if(terug.length>40)terug.shift();knopStand()}
+function onthoud(alles){  // alles: ook kleuren, naam en plek (bij Open en Leeg wisselt de hele tekening, dus dan hoort dat bij het terugzetten)
+  terug.push(alles?{px:px.slice(),pal:pal.slice(),n:$("naam").value,v:vakNu}:{px:px.slice()});if(terug.length>40)terug.shift();knopStand()}
 function klaar(){bewaard.zet("vel",{p:btoa(String.fromCharCode(...pak())),k:pal,n:$("naam").value,v:vakNu})}
 function pak(){const u=new Uint8Array(B*H/2);for(let i=0;i<u.length;i++)u[i]=px[i*2]<<4|px[i*2+1];return u}
 function uitpak(u){for(let i=0;i<B*H/2;i++){px[i*2]=u[i]>>4;px[i*2+1]=u[i]&15}}
-const vingers=new Map();let bezig=false,vorigP=null,schuif=null;
+const vingers=new Map();let bezig=false,gevuld=false,vorigP=null,schuif=null;
 const plek=e=>{const r=doek.getBoundingClientRect();return{x:Math.max(0,Math.min(B-1,ox+Math.floor((e.clientX-r.left)/r.width*B/zoom))),y:Math.max(0,Math.min(H-1,oy+Math.floor((e.clientY-r.top)/r.height*H/zoom)))}};
 doek.addEventListener("pointerdown",e=>{
   e.preventDefault();try{doek.setPointerCapture(e.pointerId)}catch(x){}
   vingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(vingers.size===2){  // tweede vinger: niet tekenen maar schuiven
-    if(bezig){px=terug.pop();bezig=false;teken();knopStand()}
+    if(bezig||gevuld){px=terug.pop().px;if(gevuld)klaar();bezig=gevuld=false;teken();knopStand()}
     const v=[...vingers.values()];schuif={x:(v[0].x+v[1].x)/2,y:(v[0].y+v[1].y)/2,ox,oy};return;
   }
   if(vingers.size>1)return;
   const p=plek(e);
   if(gereedschap==="pipet"){kies(px[p.y*B+p.x]);zetGereed("pen");return}
+  if(gereedschap==="vul"){if(px[p.y*B+p.x]!==kleur){onthoud();vul(p.x,p.y,kleur);gevuld=true;klaar()}return}
   onthoud();
-  if(gereedschap==="vul"){vul(p.x,p.y,kleur);klaar();return}
   bezig=true;vorigP=p;streep(p,p,gereedschap==="gum"?0:kleur);
 });
 doek.addEventListener("pointermove",e=>{
@@ -411,7 +412,7 @@ doek.addEventListener("pointermove",e=>{
   if(!bezig)return;
   for(const c of(e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])){const p=plek(c);streep(vorigP,p,gereedschap==="gum"?0:kleur);vorigP=p}
 });
-const los=e=>{vingers.delete(e.pointerId);if(vingers.size<2)schuif=null;if(bezig){bezig=false;klaar()}};
+const los=e=>{vingers.delete(e.pointerId);if(vingers.size<2)schuif=null;if(!vingers.size)gevuld=false;if(bezig){bezig=false;klaar()}};
 doek.addEventListener("pointerup",los);doek.addEventListener("pointercancel",los);
 function kijk(x,y){const nx=Math.max(0,Math.min(B-B/zoom,x)),ny=Math.max(0,Math.min(H-H/zoom,y));if(nx!==ox||ny!==oy){ox=nx;oy=ny;teken()}}
 function zetGereed(g){gereedschap=g;for(const b of $("gereed").querySelectorAll("[data-g]")){b.classList.toggle("aan",b.dataset.g===g);b.setAttribute("aria-pressed",b.dataset.g===g)}}
@@ -423,8 +424,10 @@ $("gereed").addEventListener("click",e=>{
     const mx=ox+B/zoom/2,my=oy+H/zoom/2;zoom=zoom===4?1:zoom*2;
     ox=Math.max(0,Math.min(B-B/zoom,Math.round(mx-B/zoom/2)));oy=Math.max(0,Math.min(H-H/zoom,Math.round(my-H/zoom/2)));
     $("zoomT").textContent=zoom+"×";b.setAttribute("aria-label",zoom+"× inzoomen");$("zoomUitleg").hidden=zoom===1;b.classList.toggle("aan",zoom>1);teken();
-  }else if(b.dataset.d==="terug"){if(terug.length){px=terug.pop();teken();klaar();knopStand()}}
-  else{onthoud();px=new Uint8Array(B*H);vakNu=-1;$("naam").value="";teken();klaar();bewaarTekst();toast("Het vel is leeg. Met het pijltje komt je tekening terug.")}
+  }else if(b.dataset.d==="terug"){if(terug.length){
+    const t=terug.pop();px=t.px;if(t.pal){pal=t.pal;$("naam").value=t.n;vakNu=t.v;toonPalet();bewaarTekst()}
+    teken();klaar();knopStand()}}
+  else{onthoud(true);px=new Uint8Array(B*H);vakNu=-1;$("naam").value="";teken();klaar();bewaarTekst();toast("Het vel is leeg. Met het pijltje komt je tekening terug.")}
 });
 const NAMEN=["Zwart (lampje uit)","Wit","Grijs","Donkergrijs","Rood","Oranje","Geel","Lichtgeel","Lichtgroen","Groen","Turquoise","Lichtblauw","Blauw","Paars","Roze","Bruin"];
 function toonPalet(){
@@ -469,12 +472,12 @@ $("bewaar").onclick=async e=>{
   try{await zend(v,false);vakNu=v;klaar();await lijst();toast("Bewaard op de lichtkrant.")}catch(x){fout(x)}
   b.disabled=false;
 };
-const cache=bewaard.lees("mini",{});
+const cache=bewaard.lees("mini2",{});try{localStorage.removeItem("lkx.mini")}catch(e){}  // "mini": daar konden oude kleuren in blijven staan
 async function haal(i,s){  // tekening ophalen; wat we al kennen komt uit het geheugen van de telefoon
   if(cache[i]&&cache[i].s===s)return Uint8Array.from(atob(cache[i].d),c=>c.charCodeAt(0));
   const u=await api("/api/teken?i="+i);
   if(!(u instanceof Uint8Array)||u.length!==KOP+B*H/2)throw new Error("deze tekening is niet te lezen");
-  cache[i]={s,d:btoa(String.fromCharCode(...u))};bewaard.zet("mini",cache);
+  cache[i]={s,d:btoa(String.fromCharCode(...u))};bewaard.zet("mini2",cache);
   return u;
 }
 let beurt=0;
@@ -492,10 +495,10 @@ async function lijst(){
       const k=document.createElement("div");k.className="knoppen";
       const knop=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>f(b);k.append(b);return b};
       knop("Toon",async b=>{b.disabled=true;try{await api(`/api/teken/toon?i=${v.i}&duur=${duur}`,true);$("weg").hidden=false;toast(`“${v.n||"Zonder naam"}” staat op de lichtkrant.`)}catch(e){fout(e)}b.disabled=false});
-      knop("Open",async()=>{try{const t=lees(await haal(v.i,v.s));onthoud();pal=t.pal;uitpak(t.pix);$("naam").value=t.naam;vakNu=v.i;toonPalet();teken();klaar();bewaarTekst();scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}catch(e){fout(e)}});
+      knop("Open",async()=>{try{const t=lees(await haal(v.i,v.s));onthoud(true);pal=t.pal;uitpak(t.pix);$("naam").value=t.naam;vakNu=v.i;toonPalet();teken();klaar();bewaarTekst();scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}catch(e){fout(e)}});
       knop("Wis",async b=>{
         if(!b.dataset.zeker){b.dataset.zeker=1;b.textContent="Echt wissen?";setTimeout(()=>{delete b.dataset.zeker;b.textContent="Wis"},3500);return}
-        try{await api("/api/teken/wis?i="+v.i,true);delete cache[v.i];bewaard.zet("mini",cache);if(vakNu===v.i)vakNu=-1;lijst()}catch(e){fout(e)}
+        try{await api("/api/teken/wis?i="+v.i,true);delete cache[v.i];bewaard.zet("mini2",cache);if(vakNu===v.i)vakNu=-1;lijst()}catch(e){fout(e)}
       }).className="rood";
       d.append(c,n,k);d.mini=c;return d;
     });

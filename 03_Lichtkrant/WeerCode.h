@@ -172,14 +172,39 @@ class WeerCodeLezer {
     wis();
   }
 };
-// Welke waarschuwing nu tonen? De hoogste kleur die nu geldt; geldt er nog geen, dan de eerste die binnen 'vooruit' seconden ingaat. -1 = geen.
+// Telt deze waarschuwing nu mee? Hij geldt, of gaat binnen 'vooruit' seconden in.
+static bool wcTelt(const WeerCode &c, uint32_t nu, uint32_t vooruit, uint8_t minKleur) { return c.kleur >= minKleur && c.tot > nu && c.van <= nu + vooruit; }
+// Welke waarschuwing is de belangrijkste? Eerst de ergste kleur, dan wat nu al geldt, dan wat het eerst ingaat. -1 = geen.
+// (Tot 5.53 won "geldt nu" altijd: met code geel nu en rood over een uur kwam rood pas in beeld als het begon.)
 static int wcKies(const WeerCode *l, int n, uint32_t nu, uint32_t vooruit, uint8_t minKleur) {
   int b = -1;
   for (int i = 0; i < n; i++) {
-    if (l[i].kleur < minKleur || l[i].tot <= nu || l[i].van > nu + vooruit) continue;
+    if (!wcTelt(l[i], nu, vooruit, minKleur)) continue;
     if (b < 0) { b = i; continue; }
-    bool gi = l[i].van <= nu, gb = l[b].van <= nu;
-    if (gi != gb ? gi : gi ? (l[i].kleur > l[b].kleur) : (l[i].van < l[b].van)) b = i;
+    if (l[i].kleur != l[b].kleur) { if (l[i].kleur > l[b].kleur) b = i; continue; }
+    if (l[b].van > nu && l[i].van < l[b].van) b = i;
   }
   return b;
 }
+// Welke waarschuwingen stonden al een keer groot op het scherm? Per kleur één bit per soort.
+struct WeerCodeGemeld {
+  uint16_t bits[4] = {0, 0, 0, 0};
+  // rood gemeld = oranje en geel voor hetzelfde gevaar ook, anders kwam daarna nog een kaart voor minder
+  void zet(const WeerCode &c) { for (int k = 1; k <= c.kleur && k < 4; k++) bits[k] |= 1u << c.soort; }
+  bool al(const WeerCode &c) const { return c.kleur < 4 && (bits[c.kleur] & (1u << c.soort)); }
+  void opruimen(const WeerCode *l, int n) {  // wat niet meer in de lijst staat, mag later opnieuw gemeld worden
+    for (int k = 1; k < 4; k++) {
+      uint16_t er = 0;
+      for (int i = 0; i < n; i++) if (l[i].kleur == k) er |= 1u << l[i].soort;
+      bits[k] &= er;
+    }
+  }
+  int nieuw(const WeerCode *l, int n, uint32_t nu, uint32_t vooruit, uint8_t minKleur) const {  // de belangrijkste die nog niet gemeld is, of -1
+    int b = -1;
+    for (int i = 0; i < n; i++) {
+      if (al(l[i]) || !wcTelt(l[i], nu, vooruit, minKleur)) continue;
+      if (b < 0 || l[i].kleur > l[b].kleur || (l[i].kleur == l[b].kleur && l[i].van < l[b].van)) b = i;
+    }
+    return b;
+  }
+};

@@ -1,16 +1,88 @@
-// Test van de rekenbestanden van versie 5.52 op een gewone computer:
+// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel) op een gewone computer:
 //   g++ -std=c++17 -Wall -I../03_Lichtkrant test.cpp -o /tmp/extra-test && /tmp/extra-test [meteoalarm.xml]
 #include <stdio.h>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "Tijd.h"
+#include "Meldingen.h"
 #include "Buien.h"
 #include "WeerCode.h"
 #include "Muziek.h"
 #include "Spel.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
+
+static void testTijd() {
+  // twee kernen: 'toen' is net iets later gezet dan 'nu' gelezen
+  CHECK(verstreken(1000, 1000) == 0 && verstreken(1500, 1000) == 500);
+  CHECK(verstreken(1000, 1003) == 0);                                    // gaf eerst 4294967293 ms: valse herstart, AMBER Alert weg
+  CHECK(verstreken(300001, 0) > 300000 && verstreken(86400001u, 0) > 86400000u);
+  CHECK(verstreken(5, 0xFFFFFFF0u) == 21);                               // na 49 dagen begint de teller opnieuw: blijft goed gaan
+  // 'volgende' is een moment hooguit een uur vooruit; het onderdeel kan weken uit gestaan hebben
+  CHECK(isTijd(1000, 1000) && isTijd(1001, 1000) && !isTijd(1000, 1001) && !isTijd(0, 900000));
+  CHECK(!isTijd(0xFFFFFF00u, 500) && isTijd(600, 500));                  // over de 49 dagen heen
+  CHECK(isTijd(30u * 86400000u, 1000));                                  // 30 dagen uit geweest: gaf eerst "nog niet"
+  CHECK(minutenSinds(12 * 60 + 5, "12:01") == 4 && minutenSinds(720, "12:00") == 0);
+  CHECK(minutenSinds(719, "12:00") == 0 && minutenSinds(715, "12:00") == 0);  // klok van de feed loopt voor
+  CHECK(minutenSinds(2, "23:59") == 3 && minutenSinds(1439, "00:01") == 0);   // rond middernacht
+  CHECK(minutenSinds(600, "18:00") == 16 * 60);                          // van gisteren
+  CHECK(minutenSinds(600, "") == -1 && minutenSinds(600, "onzin") == -1 && minutenSinds(600, nullptr) == -1);
+}
+
+static bool heleUtf8(const char *t) {  // geen halve letters
+  for (const unsigned char *b = (const unsigned char *)t; *b;) {
+    int n = *b < 0x80 ? 0 : *b >= 0xF0 ? 3 : *b >= 0xE0 ? 2 : *b >= 0xC0 ? 1 : -1;
+    if (n < 0) return false;
+    for (b++; n; n--, b++) if ((*b & 0xC0) != 0x80) return false;
+  }
+  return true;
+}
+static void testAfkappen() {  // pushbericht dat niet past
+  for (int voor = 0; voor < 8; voor++) {
+    std::string lang(voor, 'x');
+    while (lang.size() < 60) lang += "\xC3\xA9\xF0\x9F\x9A\x92";  // e met accent en een brandweerauto
+    char b[40];
+    if (snprintf(b, sizeof(b), "%s", lang.c_str()) >= (int)sizeof(b)) netjesAfkappen(b, sizeof(b));
+    size_t l = strlen(b);
+    CHECK(heleUtf8(b) && l < sizeof(b) && l > 32 && !strcmp(b + l - 3, "..."));
+  }
+}
+static Melding uitFeed(const char *titel) {  // één item door de echte lezer en het filter
+  static Filter f;
+  kopie(f.plaatsen, "'s-Hertogenbosch\nDen Bosch\nRosmalen", sizeof(f.plaatsen));
+  kopie(f.regio, "Den Bosch, Uden, Oss", sizeof(f.regio));
+  kopie(f.llcaps, "0923993, 1420059, 0120901", sizeof(f.llcaps));
+  static Verzamelaar v;
+  v.begin(&f);
+  std::string a = std::string("<title>") + titel + "</title>";
+  rssRegel(v, "<item>"); rssRegel(v, a.c_str()); rssRegel(v, "<pubDate>Fri, 25 Dec 2026 11:39:55 +0100</pubDate>"); rssRegel(v, "</item>");
+  v.klaar();
+  Melding leeg;
+  memset(&leeg, 0, sizeof(leeg));
+  leeg.dienst = 99;
+  return v.n ? v.gevonden[0] : leeg;
+}
+static void testMeldingen() {
+  Melding m = uitFeed("1120121  - A1 Rosmalen Rit: 146880");
+  CHECK(m.dienst == D_AMBU && !strcmp(m.prio, "A1") && m.rit == 146880 && !strcmp(m.plaats, "ROSMALEN") && !strcmp(m.tijd, "11:39"));
+  CHECK(uitFeed("2029577  - A2 Vogelwaarde rit: 230820 (Directe inzet: ja)").dienst == 99);  // andere plaats
+  // "politie" in de tekst maakt van een brandweer- of ambulancerit geen politiemelding
+  m = uitFeed("1002157  - P 1 BNH-01 Assistentie politie Hinthamerstraat 's-Hertogenbosch 212431"); CHECK(m.dienst == D_BRW && !strcmp(m.prio, "P1"));
+  m = uitFeed("1120121  - A1 Politiebureau Vogelstraat 's-Hertogenbosch Rit: 146881"); CHECK(m.dienst == D_AMBU && m.rit == 146881);
+  CHECK(uitFeed("1130999  - Persinformatie politie 's-Hertogenbosch").dienst == D_POL);
+  // tekens uit de feed
+  char s[64];
+  strcpy(s, "Caf&#233; &#8217;t Hoekje &amp; zo&nbsp;&#x2013; ok"); ontsnap(s); CHECK(!strcmp(s, "Caf\xC3\xA9 't Hoekje & zo - ok"));
+  strcpy(s, "a & b; &#0; &#128512;"); ontsnap(s); CHECK(!strcmp(s, "a & b; &#0; &#128512;") || !strcmp(s, "a & b; &#0;  "));
+  strcpy(s, "&#39;s-Hertogenbosch &lt;x&gt; &quot;y&quot; &apos;"); ontsnap(s); CHECK(!strcmp(s, "'s-Hertogenbosch <x> \"y\" '"));
+  m = uitFeed("1120121  - A2 Caf&#233;straat &#39;s-Hertogenbosch"); CHECK(strstr(m.omschrijving, "CAFESTRAAT") && !strcmp(m.plaats, "DEN BOSCH"));
+  // hele woorden: afstand en aanrijtijd van de goede plaats
+  CHECK(heelWoord("ESCH", "ESCH") && !heelWoord("HEESCH", "ESCH") && !heelWoord("ROSSUM", "OSS") && !heelWoord("OSSENDRECHT", "OSS") && !heelWoord("UDENHOUT", "UDEN"));
+  CHECK(heelWoord("S HERTOGENBOSCH", "HERTOGENBOSCH") && heelWoord("HEESWIJK DINTHER", "DINTHER") && heelWoord("SINT MICHIELSGESTEL", "MICHIELSGESTEL") && !heelWoord("MOERGESTEL", "MICHIELSGESTEL"));
+  CHECK(heelWoord("ROSSUM OSS", "OSS") && !heelWoord("", "OSS") && !heelWoord("OSS", ""));
+}
 
 static std::string bui(int t0, std::vector<int> v) {
   std::string s;
@@ -99,10 +171,23 @@ static void testCodes(const char *bestand) {
   lees(l, "<feed>" + ingang("Yellow", "Moderate", "Fog", van, "2026-12-23T23:00:00+00:00", zuid.c_str()) + ingang("Yellow", "Moderate", "Fog", "2026-12-23T23:00:00+00:00", tot, zuid.c_str()) +
               ingang("Orange", "Severe", "Rain", "2026-12-24T03:00:00+00:00", tot, prov.c_str()) + ingang("Yellow", "Moderate", "Wind", van, tot, noord.c_str()) + "</feed>", nu);
   CHECK(l.n == 2 && l.lijst[0].soort == WG_MIST && l.lijst[0].tot == wcTijd(tot) && l.lijst[1].kleur == WC_ORANJE && l.lijst[1].soort == WG_REGEN);
-  CHECK(wcKies(l.lijst, l.n, nu, 43200, 1) == 0);                              // geel geldt nu, oranje pas later
+  CHECK(wcKies(l.lijst, l.n, nu, 43200, 1) == 1);                              // geel geldt nu, maar oranje komt eraan: die is belangrijker
+  CHECK(wcKies(l.lijst, l.n, nu, 3600, 1) == 0);                               // oranje is nog te ver weg: dan geel
   CHECK(wcKies(l.lijst, l.n, wcTijd("2026-12-24T04:00:00Z"), 43200, 1) == 1);  // dan geldt oranje
   CHECK(wcKies(l.lijst, l.n, nu, 43200, 2) == 1);                              // alleen vanaf oranje: de komende
   CHECK(wcKies(l.lijst, l.n, nu, 3600, 2) == -1);
+  {  // elke waarschuwing krijgt één keer een eigen kaart, de ergste eerst
+    WeerCode c[4] = {{WC_GEEL, WG_WIND, nu - 100, nu + 90000}, {WC_ROOD, WG_WIND, nu + 3600, nu + 90000}, {WC_ORANJE, WG_REGEN, nu + 7200, nu + 90000}, {WC_ORANJE, WG_MIST, nu + 1800, nu + 90000}};
+    WeerCodeGemeld g;
+    CHECK(g.nieuw(c, 4, nu, 43200, 1) == 1); g.zet(c[1]);
+    CHECK(g.al(c[0]));                                      // geel voor dezelfde wind hoeft daarna niet meer
+    CHECK(g.nieuw(c, 4, nu, 43200, 1) == 3); g.zet(c[3]);   // twee keer oranje: wat het eerst ingaat
+    CHECK(g.nieuw(c, 4, nu, 43200, 1) == 2); g.zet(c[2]);
+    CHECK(g.nieuw(c, 4, nu, 43200, 1) == -1);
+    g.opruimen(c, 4); CHECK(g.al(c[2]) && g.al(c[0]));
+    g.opruimen(c, 2); CHECK(!g.al(c[2]) && g.al(c[1]));     // uit de lijst: mag later opnieuw
+    CHECK(wcKies(c, 4, nu, 0, WC_ORANJE) == -1 && wcKies(c, 4, nu + 4000, 0, WC_ORANJE) == 1);  // herhalen: alleen wat nu geldt
+  }
   // meer dan vier soorten: de ergste blijven
   std::string v = "<feed>";
   for (const char *w : {"Wind", "Fog", "Rain", "Flood"}) v += ingang("Yellow", "Moderate", w, van, tot, zuid.c_str());
@@ -239,6 +324,9 @@ static void testSpel() {
   delete a;
 }
 int main(int argc, char **argv) {
+  testTijd();
+  testAfkappen();
+  testMeldingen();
   testBuien();
   testCodes(argc > 1 ? argv[1] : nullptr);
   testMuziek();
