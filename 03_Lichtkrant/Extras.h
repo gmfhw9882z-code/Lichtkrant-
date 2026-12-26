@@ -10,9 +10,11 @@
 #include <new>
 
 // Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
-int netMag() {
+// Gemeten in de simulator (5.57, met de kleine verzendbuffer uit Geheugen.cpp): Spotify, weer en NL-Alert gebruiken 30 tot 34 kB voor
+// de beveiliging, de server met albumhoezen bijna 39 kB (langere sleutels). Daar komt een kB of 3 voor de verbinding zelf bij.
+int netMag(size_t nodig = 42000) {
   if (diagBits) return -3;
-  return ramVrij() < 44000 || ramBlok() < 17000 ? -2 : 0;  // 5.55: gemeten in de simulator: een beveiligde verbinding heeft 40 tot 50 kB nodig
+  return ramVrij() < nodig || ramBlok() < 17000 ? -2 : 0;
 }
 
 // ===================================================================== buienalarm
@@ -193,13 +195,22 @@ void reaGebeurt() {  // er is nu een reanimatie gemeld (binnen het slot, vanuit 
 Muziek muziek;
 bool muziekAan = false;        // gekoppeld met een account
 uint8_t spStand = 0;           // 0 niet gekoppeld, 1 werkt, 2 opnieuw koppelen, 3 geen Premium, 4 fout (code in spFout), 5 nog niet geprobeerd
-int spFout = 0;
+int spFout = 0;                // -2 = te weinig geheugen, -1 en lager = geen verbinding, anders de code van Spotify
 uint16_t muziekVersie = 0;
 uint32_t muziekWanneer = 0;    // wanneer we muziek.plekMs hoorden
 uint32_t spVolgende = 0, spLaatstGespeeld = 0;
 String spToken;                // toegangssleutel, een uur geldig; alleen in het werkgeheugen
 uint32_t spTokenTot = 0;
 volatile bool spNieuw = false; // in de app net gekoppeld of ontkoppeld
+// albumhoes (5.57): alleen opgehaald als de weergave hem gebruikt (plaat of hoes)
+uint32_t *hoesBeeld = nullptr; // 64x64 kleuren, in het woordgeheugen
+uint32_t hoesWil = 0, hoesIs = 0;  // kenmerk van de hoes die er hoort te staan, en van die in hoesBeeld (0 = geen)
+uint8_t hoesPoging = 0;
+bool hoesOud = false;          // de nieuwe hoes is onderweg: zolang mag de vorige blijven staan
+uint32_t hoesVolgende = 0;
+int hoesFout = 0;              // 0 = goed, -2 geheugen, -1 verbinding, -5 vreemd adres, 1-8 niet te lezen plaatje, anders http-code
+uint16_t hoesVersie = 0;
+uint8_t hoesR = 200, hoesG = 200, hoesB = 200;
 
 void laadSpotify() {
   Preferences p;
@@ -256,7 +267,7 @@ bool spVernieuw() {
   spTokenTot = millis() + (uint32_t)(geldig > 120 ? geldig - 60 : 60) * 1000UL;
   return true;
 }
-bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && spStand != 3 && isTijd(millis(), spVolgende); }
+bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && isTijd(millis(), spVolgende); }
 void haalMuziek() {  // in de feed-taak
   if (spNieuw) { spNieuw = false; spToken = ""; spStand = muziekAan ? 5 : 0; }
   if (!muziekMoet() || WiFi.status() != WL_CONNECTED) return;
@@ -270,6 +281,7 @@ void haalMuziek() {  // in de feed-taak
   }
   Muziek nieuw;
   int code;
+  long wachtSec = 0;
   {
     WiFiClientSecure veilig;
     veilig.setHandshakeTimeout(15);
@@ -279,11 +291,14 @@ void haalMuziek() {  // in de feed-taak
     http.setTimeout(8000);
     http.useHTTP10(true);
     http.setUserAgent("Lichtkrant");
+    const char *kop[] = {"Retry-After"};
+    http.collectHeaders(kop, 1);
     const char *url = "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode";
     dnsVoor(url);
     if (!http.begin(veilig, url)) { spStand = 4; spFout = -1; return; }
     http.addHeader("Authorization", String("Bearer ") + spToken);
     code = http.GET();
+    if (code == 429) wachtSec = http.header("Retry-After").toInt();
     if (code == 200) {
       static MuziekLezer l;  // 350 bytes, niet op de stapel
       l.begin();
@@ -314,24 +329,31 @@ void haalMuziek() {  // in de feed-taak
     return;
   }
   geweigerd = 0;
-  if (code == 403) { spStand = 3; spFout = 403; }                                     // Spotify wil dat het account van de app Premium heeft
-  else if (code == 429) { spStand = 4; spFout = 429; spVolgende = millis() + 600000; return; }  // te vaak gevraagd: 10 minuten rust
+  if (code == 403) { spStand = 3; spFout = 403; spVolgende = millis() + 600000; }  // geen Premium of niet bij User Management; over 10 minuten nog eens (5.57)
+  else if (code == 429) {  // te vaak gevraagd: zo lang wachten als Spotify zegt (hooguit een dag), minstens een minuut
+    spStand = 4; spFout = 429;
+    spVolgende = millis() + (uint32_t)(wachtSec <= 0 ? 600 : wachtSec < 60 ? 60 : wachtSec > 86400 ? 86400 : wachtSec) * 1000UL;
+    return;
+  }
   else if (code != 200 && code != 204) { spStand = 4; spFout = code; return; }
   else { spStand = 1; spFout = 0; }
   if (code == 200 && nieuw.speelt) {
     spLaatstGespeeld = millis();
-    // volgende keer: na 30 seconden, of eerder als het nummer dan is afgelopen
-    uint32_t w = 30000;
+    // volgende keer: na 20 seconden, of eerder als het nummer dan is afgelopen
+    uint32_t w = 20000;
     if (nieuw.duurMs > nieuw.plekMs && nieuw.duurMs - nieuw.plekMs + 1500 < w) w = nieuw.duurMs - nieuw.plekMs + 1500;
     spVolgende = millis() + (w < 5000 ? 5000 : w);
   } else {
     nieuw.speelt = false;
-    if (!spLaatstGespeeld || millis() - spLaatstGespeeld > 1800000UL) spVolgende = millis() + 120000;  // al een half uur stil: rustiger kijken
+    if (spStand == 1) spVolgende = millis() + 30000;
+    if (spStand == 1 && (!spLaatstGespeeld || millis() - spLaatstGespeeld > 1800000UL)) spVolgende = millis() + 120000;  // al een half uur stil: rustiger kijken
   }
   xSemaphoreTake(slot, portMAX_DELAY);
   if (nieuw.speelt != muziek.speelt || strcmp(nieuw.titel, muziek.titel) || strcmp(nieuw.artiest, muziek.artiest)) muziekVersie++;
   muziek = nieuw;
   muziekWanneer = millis();
+  uint32_t wil = nieuw.speelt ? hoesNummer(nieuw.hoes) : hoesWil;
+  if (wil != hoesWil) { hoesWil = wil; hoesPoging = 0; hoesOud = wil != 0; hoesVolgende = millis(); }
   xSemaphoreGive(slot);
 }
 bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het einde van een nummer blijft het staan)
@@ -339,6 +361,82 @@ bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het 
   uint32_t oud = verstreken(millis(), muziekWanneer);
   return oud < 180000UL && (!muziek.duurMs || muziek.plekMs + oud < muziek.duurMs + 45000UL);
 }
+
+// ---------- albumhoes ophalen (5.57)
+bool hoesMoet() {
+  return inst.muziekStijl != MB_KLOK && hoesWil && hoesIs != hoesWil && hoesPoging < 3 && muziekSpeelt() && isTijd(millis(), hoesVolgende);
+}
+int haalHoesNu(uint32_t *jpg, size_t plek, size_t &n) {  // 0 = gelukt
+  WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);
+  veilig.useBuiltinCACertBundle();
+  veilig.setTimeout(10);
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.useHTTP10(true);
+  http.setUserAgent("Lichtkrant");
+  dnsVoor(muziek.hoes);
+  if (!http.begin(veilig, muziek.hoes)) return -1;
+  int code = http.GET();
+  if (code == 200) {
+    WiFiClient *st = http.getStreamPtr();
+    int moet = http.getSize();
+    uint8_t blok[256];
+    uint32_t t0 = millis(), data = t0;
+    code = moet > (int)plek ? -4 : 0;
+    while (!code && millis() - t0 < 10000 && (moet < 0 || (int)n < moet)) {
+      int a = st->available();
+      if (a <= 0) {
+        if (!http.connected() || millis() - data > 4000) break;
+        vTaskDelay(pdMS_TO_TICKS(5));
+        continue;
+      }
+      int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
+      if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+      data = millis();
+      if (n + k > plek) { code = -4; break; }
+      for (int i = 0; i < k; i++) woordZet8(jpg, n + i, blok[i]);
+      n += k;
+    }
+    if (!code && (n < 200 || (moet > 0 && (int)n < moet))) code = -4;
+  } else if (!code) code = -1;
+  http.end();
+  return code;
+}
+void haalHoes() {  // in de feed-taak
+  if (!hoesMoet() || WiFi.status() != WL_CONNECTED || !tijdGeldig()) return;
+  rtcFeed = 16;
+  hoesVolgende = millis() + 30000;
+  int mag = netMag(47000);
+  if (mag) {  // telt niet als poging
+    hoesFout = mag;
+    if (hoesOud) { hoesOud = false; hoesVersie++; }
+    return;
+  }
+  hoesPoging++;
+  const size_t PLEK = 8192;  // de kleine hoezen zijn 1 tot 4 kB
+  uint32_t wil = hoesWil, *jpg = nullptr;
+  size_t n = 0;
+  int f = -5;
+  if (hoesAdresGoed(muziek.hoes)) {
+    if (!hoesBeeld) hoesBeeld = woordPak(64 * 64 * 2, false);
+    jpg = hoesBeeld ? woordPak(PLEK, false) : nullptr;
+    f = jpg ? haalHoesNu(jpg, PLEK, n) : -2;
+  } else hoesPoging = 3;
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (!f) {  // pas uitpakken als de verbinding weer dicht is: dan is er genoeg geheugen
+    hoesIs = 0;
+    f = hoesOmzetten(jpg, n, hoesBeeld);
+    if (!f) { mbOpvallend(hoesBeeld, hoesR, hoesG, hoesB); hoesIs = wil; }
+  }
+  hoesFout = f;
+  hoesOud = false;
+  hoesVersie++;
+  xSemaphoreGive(slot);
+  free(jpg);
+}
+// Wat er nu op het scherm mag: de hoes van dit nummer, of nog even de vorige zolang de nieuwe onderweg is
+bool hoesToon() { return hoesBeeld && hoesIs && (hoesIs == hoesWil || hoesOud); }
 
 // ---------- alles wat de feed-taak voor deze functies ophaalt; één keer per ronde
 void extrasNet() {
@@ -352,6 +450,7 @@ void extrasNet() {
     codeVolgende = millis() + (haalCodes() ? 15UL * 60 * 1000 : 3UL * 60 * 1000);
   }
   if (spNieuw || muziekMoet()) haalMuziek();
+  if (hoesMoet()) haalHoes();
 }
 // Wachten tot de volgende ronde van de feed-taak. Intussen kan er een nummer aflopen: dan meteen kijken wat er nu speelt.
 void wachtRonde(uint32_t ms) {
@@ -361,6 +460,7 @@ void wachtRonde(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(rest > 1000 ? 1000 : rest + 1));
     if (!otaBezig && lusHartslag && verstreken(millis(), lusHartslag) > 120000) herstartMet("beeld vast");  // 5.55
     if (millis() > 60000 && !otaBezig && (spNieuw || muziekMoet())) { haalMuziek(); rtcFeed = 10; }
+    if (millis() > 60000 && !otaBezig && hoesMoet()) { haalHoes(); rtcFeed = 10; }
     if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
       rtcFeed = 4;
       pushTest = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark") == 200 ? 2 : 3;
@@ -543,106 +643,91 @@ bool reaRegel(char *b, size_t n) {
   return true;
 }
 
-// ---------- muziekregel onder de klok: noot, lopende tekst en een streepje dat laat zien hoe ver het nummer is
-// Alleen de puntjes die veranderen worden getekend; daardoor kost het geen buffer en knippert het niet.
-#define MZ_X0 11
-#define MZ_B 115
-char mzTekst[200] = "";
-uint8_t mzKolom[MZ_B];        // wat er nu staat: per kolom 7 puntjes
-bool mzToon = false;          // de muziekregel is aan de beurt (anders een gewone regel)
-bool mzStaat = false;         // hij staat ook echt op het scherm
-int16_t mzY = 52;
-uint16_t mzKleur = 0;
-bool mzRood = false;
-uint32_t mzStart = 0, mzPauze = 0;
-int16_t mzPlek = -999, mzBalk = -1;
+// ---------- het nummer op het scherm (5.57): drie weergaven, zie MuziekBeeld.h
+MuziekBeeld<Scherm128> mzBeeld;
+char mzTitel[100] = "", mzArtiest[100] = "", mzKlok[6] = "";
 uint16_t mzVersie = 0;
-void maakMuziekTekst() {
-  char a[100], t[100];
-  schoonTekst(t, muziek.titel, sizeof(t));
-  schoonTekst(a, muziek.artiest, sizeof(a));
-  snprintf(mzTekst, sizeof(mzTekst), "%s%s%s", t[0] ? t : "ONBEKEND NUMMER", a[0] ? " - " : "", a);
-  for (char *p = mzTekst; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
-}
-uint8_t mzLetterKolom(int x) {  // kolom x van de hele tekst (6 breed per letter)
+bool mzNieuw = false;         // er is een ander nummer sinds het laatst getekende beeld
+bool mzToon = false;          // het blok onder de klok hoort er te staan
+bool mzStaat = false;         // en het staat er ook echt
+uint32_t *mzPlaat = nullptr;  // wat er van de draaiende plaat op het scherm staat (2 kB in het woordgeheugen)
+
+uint8_t mzLetter(char c, uint8_t kolom) {  // kolom 0-4 van een letter uit het lettertype van het scherm
   static GFXcanvas1 vel(6, 8);
   static int in = -1;
-  int n = strlen(mzTekst);
-  if (x < 0 || x >= n * 6) return 0;
-  if (!vel.getBuffer()) return 0;
-  char c = mzTekst[x / 6];
-  if (in != c) { vel.fillScreen(0); vel.drawChar(0, 0, c, 1, 0, 1); in = c; }
-  uint8_t k = 0;
-  for (int y = 0; y < 7; y++) if (vel.getPixel(x % 6, y)) k |= 1 << y;
-  return k;
+  static uint8_t kol[5];
+  if (!vel.getBuffer() || kolom > 4) return 0;
+  if (in != c) {
+    vel.fillScreen(0);
+    vel.drawChar(0, 0, c, 1, 0, 1);
+    for (int x = 0; x < 5; x++) { kol[x] = 0; for (int y = 0; y < 7; y++) if (vel.getPixel(x, y)) kol[x] |= 1 << y; }
+    in = c;
+  }
+  return kol[kolom];
 }
-// Beslist of nu de muziekregel of een gewone regel aan de beurt is. true = er moet opnieuw getekend worden.
-bool muziekBeurt(uint32_t nu) {
-  bool speelt = muziekSpeelt();
-  if (!speelt) { bool was = mzToon; mzToon = false; mzPauze = 0; return was; }
-  if (mzVersie != muziekVersie) {  // ander nummer: meteen tonen
-    mzVersie = muziekVersie;
-    maakMuziekTekst();
-    mzToon = true;
-    mzStart = nu;
-    mzPlek = -999;
-    return true;
-  }
-  if (mzToon) {
-    int b = (int)strlen(mzTekst) * 6;
-    uint32_t duur = b <= MZ_B ? 18000 : 1500 + (uint32_t)(b + 30) * 40;  // tot de hele tekst voorbij is geweest
-    if (nu - mzStart < (duur < 18000 ? 18000 : duur)) return false;
-    mzToon = false;
-    mzPauze = nu;
-    return true;
-  }
-  if (nu - mzPauze < 6000) return false;
-  mzToon = true;
-  mzStart = nu;
-  mzPlek = -999;
-  return true;
+void maakMuziekTekst() {
+  if (mzVersie == muziekVersie) return;
+  mzVersie = muziekVersie;
+  mzNieuw = true;
+  schoonTekst(mzTitel, muziek.titel, sizeof(mzTitel));
+  schoonTekst(mzArtiest, muziek.artiest, sizeof(mzArtiest));
+  if (!mzTitel[0]) kopie(mzTitel, "ONBEKEND NUMMER", sizeof(mzTitel));
+  for (char *t : {mzTitel, mzArtiest}) for (char *p = t; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
 }
-void tekenMuziekRegel(int16_t y, uint32_t nu, bool alles, uint16_t kleur, bool rood) {
-  static const uint8_t NOOT[7] = {0x30, 0x78, 0x78, 0x3F, 0x01, 0x03, 0x06};  // per kolom, onderste bit = bovenste rij
-  int b = (int)strlen(mzTekst) * 6;
-  if (alles) {
-    memset(mzKolom, 0, sizeof(mzKolom));
-    mzPlek = -999;
-    mzBalk = -1;
-    uint16_t kn = rood ? kleur : rgb(30, 215, 96);
-    for (int x = 0; x < 7; x++) for (int r = 0; r < 7; r++) if (NOOT[x] >> r & 1) scherm->drawPixel(2 + x, y + r, kn);
-  }
-  // korte tekst staat stil; lange tekst wacht anderhalve seconde en loopt dan met 25 puntjes per seconde, met 30 leeg ertussen
-  int16_t plek = b <= MZ_B ? 0 : nu - mzStart < 1500 ? 0 : (int16_t)(((nu - mzStart - 1500) / 40) % (b + 30));
-  if (plek != mzPlek) {
-    mzPlek = plek;
-    for (int x = 0; x < MZ_B; x++) {
-      int t = x + plek;
-      if (b > MZ_B && t >= b + 30) t -= b + 30;
-      uint8_t k = mzLetterKolom(t), v = k ^ mzKolom[x];
-      if (!v) continue;
-      for (int r = 0; r < 7; r++) if (v >> r & 1) scherm->drawPixel(MZ_X0 + x, y + r, (k >> r & 1) ? kleur : ZWART);
-      mzKolom[x] = k;
-    }
-  }
-  if (muziek.duurMs) {
-    uint32_t p = muziek.plekMs + (millis() - muziekWanneer);
-    if (p > muziek.duurMs) p = muziek.duurMs;
-    int16_t w = (int16_t)((uint64_t)p * 124 / muziek.duurMs);
-    if (w != mzBalk) {
-      uint16_t vol = rood ? rgb(90, 0, 0) : rgb(20, 130, 60), leeg = rood ? rgb(30, 0, 0) : rgb(28, 28, 28);
-      for (int16_t x = 0; x < 124; x++) if (mzBalk < 0 || (x < w) != (x < mzBalk)) scherm->drawPixel(2 + x, y + 8, x < w ? vol : leeg);
-      mzBalk = w;
-    }
-  }
+MbStand muziekStand() {
+  bool h = hoesToon();
+  uint32_t plek = muziek.plekMs + verstreken(millis(), muziekWanneer);
+  if (h) return {mzTitel, mzArtiest, mzKlok, plek, muziek.duurMs, hoesBeeld, hoesR, hoesG, hoesB};
+  return {mzTitel, mzArtiest, mzKlok, plek, muziek.duurMs, nullptr, 30, 215, 96};
 }
-void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, bool strook) {  // vanuit tekenRust
-  neemVakOp(0, y, 128, 9);  // hier geen regen of sneeuw doorheen
-  mzY = y;
-  mzKleur = kleur;
-  mzRood = rood;
+// Hele scherm voor de muziek? Niet met de rode nachtklok en niet zonder verbinding: dan blijft de klok staan.
+bool muziekVol() { return inst.muziekStijl != MB_KLOK && muziekSpeelt() && !nachtRoodNu() && !geenVerbindingScherm(); }
+void tekenMuziek(uint32_t nu, bool alles) {
+  static uint16_t hoesGezien = 0;
+  static uint8_t stijl = 0;
+  static int minuut = -1;
+  TijdNu t = tijdNu();
+  int m = t.ok ? t.uur * 60 + t.min : -1;
+  if (m != minuut || !mzKlok[0]) {
+    minuut = m;
+    if (t.ok) snprintf(mzKlok, sizeof(mzKlok), "%02d:%02d", t.uur % 24, t.min % 60); else kopie(mzKlok, "--:--", sizeof(mzKlok));
+    mzBeeld.klok(mzKlok);
+  }
+  maakMuziekTekst();
+  if (alles || mzNieuw || hoesGezien != hoesVersie || stijl != inst.muziekStijl) {
+    stijl = inst.muziekStijl;
+    hoesGezien = hoesVersie;
+    if (stijl == MB_PLAAT && !mzPlaat) { mzPlaat = woordPak(64 * 64 / 2, false); mzBeeld.plaat.maat(mzPlaat); }
+    scherm->fillScreen(ZWART);
+    mzBeeld.begin(scherm, mzLetter, stijl, muziekStand(), nu, mzNieuw || alles);
+    mzNieuw = false;
+    scherm->beeldKlaar();
+  } else mzBeeld.stap(scherm, mzLetter, muziekStand(), nu);
+}
+// Beslist of het blok onder de klok er hoort te staan. true = de klok moet opnieuw getekend worden.
+bool muziekBeurt() {
+  bool toon = muziekSpeelt();
+  bool anders = toon != mzToon || (toon && mzVersie != muziekVersie);
+  mzToon = toon;
+  if (toon) maakMuziekTekst();
+  return anders;
+}
+void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook) {  // vanuit tekenRust
+  static char dr[24];  // de lopende regel leest deze tekst elke ronde opnieuw
+  if (dringend) kopie(dr, dringend, sizeof(dr));
+  neemVakOp(0, y - 1, 128, 65 - y);  // hier geen regen of sneeuw doorheen
   mzStaat = true;
-  if (!strook) tekenMuziekRegel(y, millis(), true, kleur, rood);  // strook: alleen de klok rolt, deze regel staat er nog
+  if (strook) return;  // alleen de klok rolt, dit blok staat er nog
+  MuziekBeeld<Scherm128>::Kleuren k;
+  if (rood) k = {kleur, kleur, kleur, kleur, rgb(40, 0, 0)};
+  else k = {rgb(30, 215, 96), WIT, kleur, rgb(30, 215, 96), rgb(72, 72, 72)};
+  mzBeeld.beginBlok(scherm, mzLetter, muziekStand(), y, k, dringend ? dr : nullptr, kDringend, millis(), mzNieuw);
+  mzNieuw = false;
+}
+void muziekRustStap(uint32_t nu) {  // elke ronde, als alleen de klok er staat
+  scherm->tellen(false);
+  mzBeeld.stapBlok(scherm, mzLetter, muziekStand(), nu);
+  scherm->tellen(true);
 }
 
 // ===================================================================== eigen pixelplaatjes (pagina /teken)
@@ -1069,6 +1154,8 @@ void extrasStatus(String &o) {
   jsGetal(o, "p", muziekSpeelt() ? 1 : 0, true);
   jsVeld(o, "ti", muziek.titel, true);
   jsVeld(o, "ar", muziek.artiest, true);
+  jsGetal(o, "h", hoesIs && hoesIs == hoesWil ? 1 : 0, true);  // albumhoes (5.57)
+  jsGetal(o, "hf", hoesFout, true);
   o += '}';
   xSemaphoreGive(slot);
   jsGetal(o, "spel", spel ? 1 : 0, true);

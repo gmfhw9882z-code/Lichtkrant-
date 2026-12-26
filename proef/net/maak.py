@@ -43,6 +43,34 @@ if 'vaak' in sys.argv:  # zelfde programma, alleen veel vaker beveiligd verbinde
     s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
     ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
     ruil('(wOk ? 15UL * 60 * 1000 : 30UL * 1000)', '3000UL')  # weer elke paar seconden in plaats van elk kwartier
+def ruilIn(bestand, a, b, n=1):
+    t = open(f'{doel}/{bestand}').read()
+    assert t.count(a) == n, (bestand, t.count(a), a)
+    open(f'{doel}/{bestand}', 'w').write(t.replace(a, b))
+if 'beeld' in sys.argv:  # /proef/beeld = wat er nu op het scherm staat: 128x64 kleuren van 16 bits (de simulator heeft geen paneel)
+    ruilIn('Scherm128.h', 'class Scherm128 : public', 'inline uint32_t *proefBeeld = nullptr;\nclass Scherm128 : public')
+    ruilIn('Scherm128.h', '    int16_t kolom = x / 64, rij = y / 32;', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    int16_t kolom = x / 64, rij = y / 32;')
+    ruilIn('Scherm128.h', '    telt_ = true;\n', '    telt_ = true;\n    if (proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
+    ruil('  server.on("/proef", HTTP_GET, []() {', '''  proefBeeld = woordPak(16384, false);
+  server.on("/proef/beeld", HTTP_GET, []() {
+    server.setContentLength(16384);
+    server.send(200, "application/octet-stream", "");
+    static uint8_t b[1024];
+    for (int d = 0; d < 16; d++) {
+      for (int i = 0; i < 1024; i++) b[i] = woordLees8(proefBeeld, d * 1024 + i);
+      server.sendContent((const char *)b, 1024);
+    }
+  });
+  server.on("/proef", HTTP_GET, []() {''')
+for a in sys.argv:
+    if a.startswith('ca='):  # nagemaakte Spotify: accounts en api worden vertrouwd met dit test-certificaat (de rest blijft echt)
+        ca = open(a[3:]).read()
+        t = open(f'{doel}/Extras.h').read()
+        i = t.index('bool spVernieuw() {'); j = t.index('// ---------- albumhoes ophalen')
+        assert t[i:j].count('veilig.useBuiltinCACertBundle();') == 2
+        t = t[:i] + t[i:j].replace('veilig.useBuiltinCACertBundle();', 'veilig.setCACert(PROEF_CA);') + t[j:]
+        t = t.replace('#pragma once\n', '#pragma once\nstatic const char PROEF_CA[] = R"(' + ca + ')";\n', 1)
+        open(f'{doel}/Extras.h', 'w').write(t)
 if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het schermbeeld opvragen (proef/tijd/proef.py)
     ruil('  server.on("/proef", HTTP_GET, []() {', '''  server.on("/proef/tijd", HTTP_GET, []() {  // ?t=unix-tijd
     esp_sntp_stop();

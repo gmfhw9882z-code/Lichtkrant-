@@ -5,6 +5,8 @@
 #include <esp_heap_caps.h>
 #include <lwip/tcpip.h>
 #include <lwip/priv/tcp_priv.h>
+#define MBEDTLS_ALLOW_PRIVATE_ACCESS  // voor ssl->out_buf, zie hieronder
+#include <mbedtls/ssl.h>
 #include "Geheugen.h"
 
 volatile bool tlsAlles = false;    // tijdens het bijwerken mag TLS alles gebruiken
@@ -18,7 +20,46 @@ size_t ramBlok() { return heap_caps_get_largest_free_block(MALLOC_CAP_8BIT); }
 // Werkt via de linkeroptie -Wl,--wrap=esp_mbedtls_mem_calloc (zie .github/workflows/bouw.yml).
 static const size_t TLS_RESERVE = 6000;
 extern "C" void *__real_esp_mbedtls_mem_calloc(size_t n, size_t maat) __attribute__((weak));
+// Zuinige beveiligde verbinding (5.57). De bibliotheek pakt voor elke verbinding twee buffers van 16,7 kB: één om te ontvangen (die is
+// nodig, een server mag zulke grote stukken sturen) en één om te verzenden. Wij verzenden nooit meer dan een kilobyte of twee. Met
+// Spotify erbij was er daardoor bijna 60 kB nodig en die is er niet: de verbinding mislukte altijd. Daarom krijgt de verzendbuffer hier
+// 2,6 kB. mbedtls_ssl_conf_max_frag_len zorgt dat de bibliotheek er zelf nooit meer dan 2048 bytes tegelijk in zet.
+static const size_t TLS_UIT = 2048 + 512;  // inhoud + kop, iv en controlegetal (hooguit 333 bytes)
+static volatile TaskHandle_t tlsZetTaak = nullptr;
+static volatile uint32_t tlsSinds = 0;     // sinds wanneer er een beveiligde verbinding open is (0 = geen)
+static volatile size_t tlsGroot = 0;       // de eerste grote buffer binnen mbedtls_ssl_setup is de ontvangstbuffer, de tweede de verzendbuffer
+extern "C" int __real_mbedtls_ssl_setup(mbedtls_ssl_context *ssl, const mbedtls_ssl_config *conf) __attribute__((weak));
+extern "C" int __wrap_mbedtls_ssl_setup(mbedtls_ssl_context *ssl, const mbedtls_ssl_config *conf) {
+  bool zuinig = mbedtls_ssl_conf_max_frag_len(const_cast<mbedtls_ssl_config *>(conf), MBEDTLS_SSL_MAX_FRAG_LEN_2048) == 0;
+  tlsGroot = 0;
+  tlsZetTaak = zuinig ? xTaskGetCurrentTaskHandle() : nullptr;
+  int r = __real_mbedtls_ssl_setup(ssl, conf);
+  tlsZetTaak = nullptr;
+  tlsSinds = millis() | 1;
+  if (!r && heap_caps_get_allocated_size(ssl->in_buf) < MBEDTLS_SSL_IN_CONTENT_LEN) return MBEDTLS_ERR_SSL_ALLOC_FAILED;  // kan niet; dan liever geen verbinding
+  return r;
+}
+extern "C" void __real_mbedtls_ssl_free(mbedtls_ssl_context *ssl) __attribute__((weak));
+extern "C" void __wrap_mbedtls_ssl_free(mbedtls_ssl_context *ssl) {
+  // de bibliotheek wist de volle 16,7 kB voordat hij hem vrijgeeft: een kleine buffer dus zelf wissen en vrijgeven
+  size_t m = ssl && ssl->out_buf ? heap_caps_get_allocated_size(ssl->out_buf) : 0;
+  if (m) tlsSinds = 0;
+  if (m && m < MBEDTLS_SSL_OUT_CONTENT_LEN) {
+    memset(ssl->out_buf, 0, TLS_UIT);
+    heap_caps_free(ssl->out_buf);
+    ssl->out_buf = nullptr;
+  }
+  __real_mbedtls_ssl_free(ssl);
+}
+bool tlsKrap() {
+  uint32_t s = tlsSinds;
+  return s && ramVrij() < 26000 && millis() - s < 8000;
+}
 extern "C" void *__wrap_esp_mbedtls_mem_calloc(size_t n, size_t maat) {
+  if (n * maat > MBEDTLS_SSL_OUT_CONTENT_LEN && tlsZetTaak && tlsZetTaak == xTaskGetCurrentTaskHandle()) {
+    if (tlsGroot) { n = 1; maat = TLS_UIT; }
+    tlsGroot = 1;
+  }
   if (!tlsAlles && ramVrij() < n * maat + TLS_RESERVE) {
     tlsGeweigerd = tlsGeweigerd + 1;
     return nullptr;

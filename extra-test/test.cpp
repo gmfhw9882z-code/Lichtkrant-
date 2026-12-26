@@ -10,6 +10,7 @@
 #include "Buien.h"
 #include "WeerCode.h"
 #include "Muziek.h"
+#include "MuziekBeeld.h"
 #include "Spel.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
@@ -211,8 +212,8 @@ static void testCodes(const char *bestand) {
 }
 
 static void testMuziek() {
-  const char *j = R"({"timestamp":1,"context":{"type":"playlist","name":"FOUT"},"progress_ms": 61234,"item":{"album":{"name":"Album","artists":[{"name":"FOUT2"}],"images":[{"url":"https:\/\/x","height":640}]},
-   "artists":[{"external_urls":{"spotify":"x"},"name":"Bl\u00f8f","type":"artist"},{"name":"Counting Crows"}],"available_markets":["NL","BE"],"disc_number":1,"duration_ms":201000,"explicit":false,"external_ids":{"isrc":"x"},
+  const char *j = R"({"timestamp":1,"context":{"type":"playlist","name":"FOUT"},"progress_ms": 61234,"item":{"album":{"name":"Album","artists":[{"name":"FOUT2"}],"images":[{"url":"https:\/\/i.scdn.co\/image\/groot","height":640,"width":640},{"url":"https:\/\/i.scdn.co\/image\/midden","height":300,"width":300},{"height":64,"width":64,"url":"https:\/\/i.scdn.co\/image\/klein"}]},
+   "artists":[{"external_urls":{"spotify":"x"},"images":[{"url":"https://fout","width":10}],"name":"Bl\u00f8f","type":"artist"},{"name":"Counting Crows"}],"available_markets":["NL","BE"],"disc_number":1,"duration_ms":201000,"explicit":false,"external_ids":{"isrc":"x"},
    "name":"Holiday \"In\" Spain \ud83c\udf89","popularity":60,"track_number":3},"currently_playing_type":"track","is_playing":true})";
   MuziekLezer l;
   for (size_t blok : {1, 5, 4096}) {
@@ -222,10 +223,20 @@ static void testMuziek() {
     CHECK(l.klaar && l.m.speelt && l.m.plekMs == 61234 && l.m.duurMs == 201000);
     CHECK(!strcmp(l.m.titel, "Holiday \"In\" Spain \xF0\x9F\x8E\x89"));
     CHECK(!strcmp(l.m.artiest, "Bl\xC3\xB8" "f, Counting Crows"));
+    CHECK(!strcmp(l.m.hoes, "https://i.scdn.co/image/klein"));
   }
   const char *p = R"({"is_playing":false,"item":{"name":"Aflevering 12","duration_ms":1800000,"show":{"name":"De Podcast","publisher":"x"}},"progress_ms":null})";
   l.begin(); l.lees((const uint8_t *)p, strlen(p));
-  CHECK(l.klaar && !l.m.speelt && !strcmp(l.m.titel, "Aflevering 12") && !strcmp(l.m.artiest, "De Podcast"));
+  CHECK(l.klaar && !l.m.speelt && !strcmp(l.m.titel, "Aflevering 12") && !strcmp(l.m.artiest, "De Podcast") && !l.m.hoes[0]);
+  // hoes van een aflevering, of anders van de podcast zelf; alleen te grote plaatjes of een te lang adres = geen hoes (5.57)
+  auto hoes = [&](std::string x) { l.begin(); l.lees((const uint8_t *)x.data(), x.size()); CHECK(l.klaar); return std::string(l.m.hoes); };
+  CHECK(hoes(R"({"item":{"images":[{"url":"https://a/640","width":640},{"url":"https://a/64","width":64}],"name":"x"},"is_playing":true})") == "https://a/64");
+  CHECK(hoes(R"({"item":{"show":{"images":[{"url":"https://b/64","height":64,"width":64}],"name":"s"},"name":"x"}})") == "https://b/64");
+  CHECK(hoes(R"({"item":{"album":{"images":[{"url":"https://a/640","width":640},{"url":"https://a/300","width":300}]}}})") == "");
+  CHECK(hoes(R"({"item":{"album":{"images":[{"url":"https://a/geen","width":null}]}}})") == "");
+  CHECK(hoes(R"({"item":{"album":{"images":[]},"name":"lokaal bestand"}})") == "");
+  CHECK(hoes("{\"item\":{\"album\":{\"images\":[{\"width\":64,\"url\":\"https://" + std::string(100, 'a') + "\"}]}}}") == "");
+  CHECK(hoes("{\"item\":{\"album\":{\"images\":[{\"width\":64,\"url\":\"https://" + std::string(400, 'a') + "\"}]}}}") == "");
   const char *leeg = R"({"is_playing":true,"item":null,"currently_playing_type":"ad"})";
   l.begin(); l.lees((const uint8_t *)leeg, strlen(leeg)); CHECK(l.klaar && l.m.speelt && !l.m.titel[0]);
   // te lange titel: netjes afgekapt, geen half teken; diepe nesting en rommel mogen niets stukmaken
@@ -250,6 +261,47 @@ struct Scherm {
   void drawChar(int16_t x, int16_t y, unsigned char c, uint16_t k, uint16_t, uint8_t sz) { for (int j = 0; j < 7 * sz; j++) for (int i = 0; i < 5 * sz; i++) if ((c * 7 + i / sz * 3 + j / sz * 5) % 3) drawPixel(x + i, y + j, k); }
 };
 static bool gelijk(const Scherm &a, const Scherm &b) { return !memcmp(a.p, b.p, sizeof(a.p)); }
+// Spotify op het scherm (5.57): bijgewerkt beeld = in een keer getekend beeld, niets buiten het scherm, en rare titels geven geen crash
+static uint8_t proefLetter(char c, uint8_t k) { return c == ' ' ? 0 : (uint8_t)(c * 37 + k * 11) & 0x7F; }
+static void testMuziekBeeld() {
+  CHECK(hoesAdresGoed("https://i.scdn.co/image/ab67616d00004851ab") && hoesAdresGoed("https://image-cdn-ak.spotifycdn.com/image/a1"));
+  for (const char *u : {"http://i.scdn.co/image/a", "https://i.scdn.co.fout.nl/a", "https://scdn.co@fout.nl/a", "https://fout.nl/i.scdn.co/a", "https://i.scdn.co", "https://i.scdn.co:99/a", "https://.scdn.co/a b", ""}) CHECK(!hoesAdresGoed(u));
+  MbRegels r;
+  CHECK(mbBreek("HOLIDAY IN SPAIN", 16, 2, r) == 2 && r.lengte[0] == 10 && r.begin[1] == 11 && r.lengte[1] == 5);
+  CHECK(mbBreek("NEDERLANDSTALIG", 15, 4, r) == 0 && mbBreek("A B C D E F G H I J K L M", 25, 2, r) == 0 && mbBreek("", 0, 2, r) == 0);
+  CHECK(mbKortTot("COME TOGETHER - REMASTERED 2009") == 13 && mbKortTot("ENTER SANDMAN (FEAT. X)") == 13 && mbKortTot("(INTRO)") == 0 && mbKortTot("HALLO") == 0);
+  static uint32_t hoes[2048], v1[512], v2[512];
+  HoesKleur hk;
+  CHECK(hk.kleur(0, 0, 0, 0, 0) == 0 && hk.kleur(8, 8, 8, 1, 1) == 0 && hk.kleur(255, 255, 255, 3, 2) == 0xFFDF);
+  for (int i = 0; i < 4096; i++) woordZet16(hoes, i, hk.kleur(i % 256, i / 16, 255 - i % 256, i % 64, i / 64));
+  uint8_t kr, kg, kb;
+  mbOpvallend(hoes, kr, kg, kb);
+  const char *titels[] = {"", "A", "HOLIDAY IN SPAIN", "BOHEMIAN RHAPSODY - REMASTERED 2011", "NEDERLANDSTALIGHEIDSLIEDJE MET EEN HELE LANGE TITEL", "          ", "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z",
+                          "EEN TWEE DRIE VIER VIJF ZES ZEVEN ACHT NEGEN TIEN ELF TWAALF DERTIEN VEERTIEN VIJFTIEN ZESTIEN ZEVE"};
+  int fout = 0, buiten = 0;
+  for (const char *t : titels) for (const char *a : titels) for (int stijl = 0; stijl < 3; stijl++) for (uint32_t duur : {0u, 4000u, 201000u, 36000000u}) {
+    MuziekBeeld<Scherm> b, c;
+    b.plaat.maat(v1); c.plaat.maat(v2);
+    static Scherm x, y;
+    x = Scherm(); y = Scherm();
+    MuziekBeeld<Scherm>::Kleuren k = {1, 2, 3, 4, 5};
+    MbStand m = {t, a, "22:31", duur / 3, duur, duur == 4000 ? nullptr : hoes, kr, kg, kb};
+    uint32_t nu = 0xFFFFFF00u;  // ook als millis() rondloopt (na 49 dagen)
+    if (stijl == MB_KLOK) b.beginBlok(&x, proefLetter, m, 41, k, nullptr, 0, nu, true); else b.begin(&x, proefLetter, stijl, m, nu, true);
+    for (int i = 0; i < 30; i++) {
+      nu += 40 + i * 7; m.plek += 40 + i * 7;
+      if (stijl == MB_KLOK) b.stapBlok(&x, proefLetter, m, nu); else b.stap(&x, proefLetter, m, nu);
+    }
+    // lopende tekst begint bij een nieuw beeld weer vooraan: daarom alleen vergelijken waar de plaat, hoes en balk staan
+    if (stijl != MB_KLOK) {
+      c.begin(&y, proefLetter, stijl, m, nu, true);
+      for (int py = 0; py < 64; py++) for (int px = 0; px < 128; px++) if ((px < 64 || py < 11 || (stijl == MB_HOES && py >= 55)) && x.p[py][px] != y.p[py][px]) fout++;
+    }
+    buiten += x.buiten + y.buiten;
+  }
+  CHECK(fout == 0 && buiten == 0);
+  if (fout || buiten) printf("  %d puntjes anders, %d buiten het scherm\n", fout, buiten);
+}
 // Het beeld dat stukje bij beetje is bijgewerkt, moet precies hetzelfde zijn als een beeld dat in één keer wordt getekend
 static void testSpel() {
   int gelijkFout = 0, buiten = 0, potjes = 0, maxLang = 0, winst[2] = {0, 0};
@@ -330,6 +382,7 @@ int main(int argc, char **argv) {
   testBuien();
   testCodes(argc > 1 ? argv[1] : nullptr);
   testMuziek();
+  testMuziekBeeld();
   testSpel();
   if (fouten) printf("%d FOUTEN van %d\n", fouten, gedaan); else printf("alles goed (%d controles)\n", gedaan);
   return fouten ? 1 : 0;
