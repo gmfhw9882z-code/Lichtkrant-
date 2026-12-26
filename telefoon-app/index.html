@@ -399,7 +399,7 @@ nav button{min-width:0}
     <div class="instel" hidden><div class="t">Laatste meldingen elke minuut<small>Elke minuut: 20 seconden de klok, 20 seconden de laatste 5 meldingen, 20 seconden de klok</small></div><label class="knop"><input type="checkbox" id="cy" aria-label="Laatste meldingen elke minuut"><span></span></label></div>
     <div class="instel"><div class="t">Dagoverzicht om 22:00<small>Een minuut lang: hoeveel meldingen per dienst vandaag</small></div><label class="knop"><input type="checkbox" id="ov" aria-label="Dagoverzicht om 22:00"><span></span></label></div>
     <div class="instel"><div class="t">Vuurwerk op nieuwjaar<small>1 januari om 00:00, een minuut lang</small></div><label class="knop"><input type="checkbox" id="vw" aria-label="Vuurwerk op nieuwjaar"><span></span></label></div>
-    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet. In december sneeuw als het weer op de achtergrond uit staat</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
+    <div class="instel"><div class="t">Seizoensklok<small>Met kerst en oud en nieuw een groet, en aftellen tot kerst</small></div><label class="knop"><input type="checkbox" id="sz" aria-label="Seizoensklok"><span></span></label></div>
     <div class="instel"><div class="t">Dagen zonder reanimatie<small>Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen</small></div><label class="knop"><input type="checkbox" id="rt" aria-label="Dagen zonder reanimatie"><span></span></label></div>
     <div class="rij" style="margin:8px 0;flex-wrap:wrap"><label for="reaDagen" style="flex:1;min-width:180px" class="mut" id="reaInfo">Teller goedzetten: aantal dagen geleden</label><input type="number" id="reaDagen" min="0" max="3650" inputmode="numeric" style="width:90px"><button class="klein" id="reaZet" type="button">Zet</button></div>
     <div class="rij" style="margin-top:8px"><button class="klein" id="vuurwerkTest">Test vuurwerk</button></div>
@@ -1288,8 +1288,6 @@ function animKeuze(){
   if(weerBekijk!=="echt")return[weerBekijk,2,weerBekijk==="sterren"];
   const i=S.inst,nacht=zonIsOnder();
   if(i.wn&&S.weerOk){const [a,b]=weerAnimVan(S.weerCode,nacht);return[a,b,nacht]}
-  if(i.wn)return["geen",2,false]; // weer op de achtergrond aan maar geen weer: leeg, geen nep-sneeuw
-  if(i.sz&&new Date().getMonth()===11)return["sneeuw",2,false];
   return["geen",2,false];
 }
 const R=()=>Math.random();

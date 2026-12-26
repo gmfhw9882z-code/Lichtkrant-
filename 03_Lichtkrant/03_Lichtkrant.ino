@@ -99,7 +99,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.55 (26 dec)"
+#define VERSIE "5.56 (26 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -194,7 +194,7 @@ struct Instellingen {
   bool pushBrw = false;         // brandweer P1 in je plaatsen
   bool pushGrip = true;         // GRIP-melding
   bool pushStoring = true;      // meer dan 10 minuten geen feed of wifi
-  bool seizoen = true;          // seizoensklok: groet met kerst en oud en nieuw, sneeuw in december (alleen zonder weer op de achtergrond)
+  bool seizoen = true;          // seizoensklok: groet met kerst en oud en nieuw, aftellen tot kerst (sinds 5.56 geen sneeuw meer)
   bool weerAan = true;          // weer onder de klok
   bool jaarAan = true;          // jaarteller en record onder de klok
   bool cyclus = true;           // elke minuut: 20 s klok, 20 s laatste meldingen, 20 s klok (5.19)
@@ -280,7 +280,6 @@ int16_t tekstBreedte(const char *s, uint8_t sz);
 void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur);
 void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur);
 void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h);
-int seizoenNu();
 uint16_t regenboogKleur(int i, uint32_t nu);
 extern volatile bool tvAan;
 extern bool testBezig;
@@ -2907,7 +2906,7 @@ void tekenMelding(uint32_t nu, bool alles) {
   }
   int eh = telEenheden(m.eenheden);
   float afstKm = 0, afstGr = 0;
-  bool metAfstand = plaatsAfstand(m.plaats, afstKm, afstGr);
+  bool metAfstand = m.dienst != D_AMBU && plaatsAfstand(m.plaats, afstKm, afstGr);  // 5.56: gewone ambulance toont geen afstand meer, MMT, brandweer en politie wel
   bool groot = m.grip > 0 || eh >= 4;
   // Lifeliner: eerst vliegt de helikopter over het scherm, daarna de melding
   if (inst.heli && m.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) {
@@ -3129,16 +3128,7 @@ int rustRegels(char regels[][24], bool *regenboog) {
   }
   return n;
 }
-// ---------- seizoensklok (versie 5.1, aan/uit in de app): december sneeuw (alleen als het weer op de achtergrond uit staat)
-// 0 = gewoon, 1 = december. Koningsdag is er in 5.6 uit.
-int seizoenNu() {
-  if (!inst.seizoen) return 0;
-  TijdNu t = tijdNu();
-  if (!t.ok) return 0;
-  if (t.maand == 12) return 1;
-  return 0;
-}
-// ---------- achtergrond van het rustscherm (versie 5.2): volgt het weer, anders de seizoensklok
+// ---------- achtergrond van het rustscherm (versie 5.2): volgt het weer, anders leeg
 // Alles valt achter de tekst langs (niet over de cijfers heen). Zie WeerAnim.h.
 WeerAnim anim;
 uint8_t weerTestSoort = 0, weerTestSterkte = 2;  // test vanuit de app: 1 minuut een bepaalde soort
@@ -3159,10 +3149,7 @@ uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
     weerAnimVan(weer.code, nacht, s, sterkte);
     return s;
   }
-  // December-sneeuw alleen als het weer helemaal niet gevolgd wordt. Staat het weer op de achtergrond aan maar is er even
-  // geen weer (internet, de server), dan blijft het leeg: nep-sneeuw terwijl het niet sneeuwt is niet gewenst (13 dec).
-  if (!inst.weerAnim && seizoenNu() == 1) return WA_SNEEUW;
-  return WA_GEEN;
+  return WA_GEEN;  // 5.56: nooit meer sneeuw door het seizoen, alleen als het volgens het weer echt sneeuwt
 }
 void sneeuwGrond() {  // laagje sneeuw op de onderste rijen
   uint16_t k = rgb(170, 170, 190);
@@ -6042,7 +6029,7 @@ void loop() {
       int fase = rustFase();
       uint32_t wissel = millis() / RUST_WISSEL_MS;  // onderste regel wisselt om de 6 seconden
       bool rood = nachtRoodNu();
-      // achtergrond (versie 5.2): weer, seizoen of niets
+      // achtergrond (versie 5.2): weer of niets
       static uint8_t vorigeAnim = 255, vorigeSterkte = 0;
       uint8_t sterkte;
       bool nacht;
