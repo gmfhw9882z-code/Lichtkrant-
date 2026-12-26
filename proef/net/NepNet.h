@@ -19,9 +19,24 @@ static const int NTX = 4, NRX = 16;
 static uint8_t *nepTxB[NTX], *nepRxB[NRX];
 static portMUX_TYPE nepMux = portMUX_INITIALIZER_UNLOCKED;
 static bool nepDrop() { return nepVerlies && (int)(esp_random() % 100) < nepVerlies; }
+// Een telefoon die midden in het laden wegvalt (scherm uit, buiten bereik): zoveel procent van de verbindingen met onze webserver
+// krijgt na drie pakketten met inhoud niets meer door, in beide richtingen.
+static volatile int nepDoof = 0;
+static uint8_t nepTel[1024];
+static bool nepDoofIs(const uint8_t *b, size_t l, bool uit) {
+  if (!nepDoof || l < 54 || b[12] != 8 || b[13] != 0 || b[23] != 6) return false;
+  const uint8_t *t = b + 14 + (b[14] & 15) * 4;
+  uint16_t van = t[0] << 8 | t[1], naar = t[2] << 8 | t[3], ver = uit ? naar : van;
+  if ((uit ? van : naar) != 80 || (ver * 31u) % 100 >= (unsigned)nepDoof) return false;
+  uint8_t &n = nepTel[ver & 1023];
+  if (!uit && (t[13] & 2)) n = 0;  // SYN: nieuwe verbinding
+  if (n >= 3) return true;
+  if (uit && l > 200) n++;
+  return false;
+}
 static esp_err_t nepZend(void *, void *buf, size_t len) {
   static int t = 0;
-  if (nepDrop()) { nepWeg = nepWeg + 1; return ESP_OK; }
+  if (nepDrop() || nepDoofIs((uint8_t *)buf, len, true)) { nepWeg = nepWeg + 1; return ESP_OK; }
   portENTER_CRITICAL(&nepMux);
   volatile uint32_t *d = OED(t);
   if (!(d[0] & 0x8000)) {
@@ -51,7 +66,7 @@ static void nepLees(void *) {
     if (s & 0x8000) { vTaskDelay(1); continue; }
     uint32_t l = s >> 16;
     if (l > 4) l -= 4;  // CRC
-    if (!nepDrop()) {
+    if (!nepDrop() && !nepDoofIs(nepRxB[r], l, false)) {
       void *b = heap_caps_malloc(l, MALLOC_CAP_DMA);
       if (b) { memcpy(b, nepRxB[r], l); nepRx = nepRx + 1; esp_netif_receive(nepIf, b, l, b); }
     } else nepWeg = nepWeg + 1;
