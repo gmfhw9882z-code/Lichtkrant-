@@ -58,6 +58,7 @@ bool haalCodes() {
   if (!tijdGeldig()) { codesFout = -1; return false; }
   const char *url = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-netherlands";
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);
   veilig.setInsecure();  // openbare gegevens, we sturen niets geheims mee
   HTTPClient http;
   http.setTimeout(8000);
@@ -163,8 +164,9 @@ void laadRea() {  // pas als de datum bekend is
     if (h[i].a0 && h[i].datum > rea.laatst) rea.laatst = h[i].datum;
   }
   for (int i = 0; i < logN; i++) {
-    if (!logboek[i].wanneer || (strcmp(logboek[i].prio, "A0") && !bevatWoordGeenHoofd(logboek[i].omschrijving, "reanimat"))) continue;
-    time_t t = logboek[i].wanneer;
+    const LogRegel lr = logboek.lees(i);
+    if (!lr.wanneer || (strcmp(lr.prio, "A0") && !bevatWoordGeenHoofd(lr.omschrijving, "reanimat"))) continue;
+    time_t t = lr.wanneer;
     struct tm l;
     localtime_r(&t, &l);
     long d = (l.tm_year + 1900) * 10000L + (l.tm_mon + 1) * 100 + l.tm_mday;
@@ -226,6 +228,7 @@ bool spVernieuw() {
   int code;
   {
     WiFiClientSecure veilig;
+    veilig.setHandshakeTimeout(15);
     veilig.useBuiltinCACertBundle();  // hier gaat een sleutel over de lijn: het certificaat wordt echt gecontroleerd
     veilig.setTimeout(10);
     HTTPClient http;
@@ -269,6 +272,7 @@ void haalMuziek() {  // in de feed-taak
   int code;
   {
     WiFiClientSecure veilig;
+    veilig.setHandshakeTimeout(15);
     veilig.useBuiltinCACertBundle();
     veilig.setTimeout(10);
     HTTPClient http;
@@ -738,16 +742,14 @@ void apiTekenHaal() {  // GET /api/teken?i=3: het plaatje terug naar de telefoon
   server.sendHeader("Cache-Control", "no-store");
   server.setContentLength(TK_KOP + TK_PIX);
   server.send(200, "application/octet-stream", "");
-  WiFiClient &c = server.client();
   uint8_t b[256];
-  uint32_t t0 = millis();
-  for (size_t p = 0; p < TK_KOP + TK_PIX && c.connected() && millis() - t0 < 6000;) {
+  for (size_t p = 0; p < TK_KOP + TK_PIX;) {
     size_t n = p < TK_KOP ? TK_KOP - p : TK_KOP + TK_PIX - p;
     if (n > sizeof(b)) n = sizeof(b);
     if (p < TK_KOP) memcpy(b, (uint8_t *)&k + p, n);
     else if (esp_partition_read(tkDeel(), vak * 8192UL + 4096 + (p - TK_KOP), b, n) != ESP_OK) return;
-    size_t w = c.write(b, n);
-    if (w) { p += w; t0 = millis(); } else delay(5);
+    if (!stuurRuw(b, n)) return;
+    p += n;
   }
 }
 void apiTekenLijst() {
@@ -953,7 +955,7 @@ void paginaExtra() {  // /spel en /teken: dezelfde pagina, die kijkt zelf welk a
   server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("ETag", EXTRA_ETAG);
   server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)EXTRA_GZ, EXTRA_GZ_LEN);
+  stuurPagina((const uint8_t *)EXTRA_GZ, EXTRA_GZ_LEN);
 }
 void apiBuiTest() {  // voorbeeld van een bui, om te zien hoe het eruitziet
   static const uint8_t V[BUI_N] = {0, 0, 0, 92, 108, 122, 134, 146, 139, 126, 117, 104, 90, 0, 0, 0, 0, 84, 96, 101, 88, 0, 0, 0};

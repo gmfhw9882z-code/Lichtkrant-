@@ -12,6 +12,7 @@ def ruil(a, b):
     s = s.replace(a, b)
 ruil('#include "Bouw.h"', '#include "NepNet.h"\n#include "Bouw.h"')
 ruil('  laadPlanning();\n  laadTellingen();', '  if (!wifiSsid.length()) { wifiSsid = "PROEF"; wifiPw = "proefproef"; }\n  laadPlanning();\n  laadTellingen();')
+ruil('void herstartMet(const char *reden) {\n', 'void herstartMet(const char *reden) {\n  ets_printf("\\nHERSTART %s ram %u min %u tcp %s\\n", reden, (unsigned)ramVrij(), (unsigned)ramMin(), nepTcp());\n')
 ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verlies=N (procent), ?vrij=N (kB bruikbaar geheugen overlaten; echte wifi eet ook geheugen)
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
@@ -21,10 +22,11 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
       while (nHap && heap_caps_get_free_size(MALLOC_CAP_8BIT) + 1000 < doel) free(hap[--nHap]);
       while (nHap < 400 && heap_caps_get_free_size(MALLOC_CAP_8BIT) > doel + 1000 && (hap[nHap] = malloc(1000))) nHap++;
     }
-    char b[260];
+    char b[400];
     snprintf(b, sizeof(b), "rx %u tx %u weg %u heap %u min %u blok %u | bruikbaar %u min %u blok %u | up %u goed %d\\n", (unsigned)nepRx, (unsigned)nepTx, (unsigned)nepWeg, (unsigned)ESP.getFreeHeap(),
              (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned)(millis() / 1000), heap_caps_check_integrity_all(true));
+    strlcat(b, nepTcp(), sizeof(b));
     server.send(200, "text/plain", b);
   });
   server.begin();

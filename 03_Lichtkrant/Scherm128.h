@@ -25,6 +25,7 @@
 #pragma once
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 #include <Adafruit_GFX.h>
+#include "Geheugen.h"
 
 class Scherm128 : public Adafruit_GFX {
  public:
@@ -41,7 +42,7 @@ class Scherm128 : public Adafruit_GFX {
     }
     if (naarBuf_) {  // rollende letters: eerst in het geheugen, pas klaar op het scherm (geen flits)
       if (y < by0_ || y > by1_) return;
-      buf_[y * 128 + x] = kleur;
+      woordZet16(buf_, (size_t)(y - by0_) * 128 + x, kleur);
       return;
     }
     zet(x, y, kleur);
@@ -50,20 +51,28 @@ class Scherm128 : public Adafruit_GFX {
   // Een strook (rijen y0..y1) eerst in het geheugen opbouwen en dan in één keer naar het scherm zetten.
   // Zo is er nooit een half getekende strook zichtbaar. Lukt het geheugen niet, dan geeft het false.
   bool startBuf(int16_t y0, int16_t y1) {
-    if (!buf_) buf_ = (uint16_t *)malloc(128 * 64 * sizeof(uint16_t));
-    if (!buf_ || y0 < 0 || y1 > 63 || y0 > y1) return false;
+    if (y0 < 0 || y1 > 63 || y0 > y1) return false;
+    // 5.55: alleen zo groot als de strook is, en in het woordgeheugen (Geheugen.h). Dit pakte om de paar seconden 16 kB van het
+    // gewone geheugen, ook voor één rollende regel: meer dan de helft van wat er vrij was.
+    int16_t rijen = y1 - y0 + 1;
+    if (buf_ && bufRijen_ < rijen) { free(buf_); buf_ = nullptr; }
+    if (!buf_) {
+      buf_ = woordPak((size_t)rijen * 256, ramVrij() > 30000 + (size_t)rijen * 256);
+      bufRijen_ = rijen;
+    }
+    if (!buf_) return false;
     by0_ = y0;
     by1_ = y1;
-    memset(buf_ + y0 * 128, 0, (size_t)(y1 - y0 + 1) * 128 * sizeof(uint16_t));
+    vul(0);
     naarBuf_ = true;
     return true;
   }
-  void geefBuf() { if (buf_ && !naarBuf_) { free(buf_); buf_ = nullptr; } }  // na het rollen weer vrijgeven (16 kB)
+  void geefBuf() { if (buf_ && !naarBuf_) { free(buf_); buf_ = nullptr; } }  // na het rollen weer vrijgeven
   void eindBuf() {
     if (!naarBuf_) return;
     naarBuf_ = false;
     for (int16_t y = by0_; y <= by1_; y++)
-      for (int16_t x = 0; x < 128; x++) zet(x, y, buf_[y * 128 + x]);
+      for (int16_t x = 0; x < 128; x++) zet(x, y, woordLees16(buf_, (size_t)(y - by0_) * 128 + x));
   }
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
@@ -82,7 +91,7 @@ class Scherm128 : public Adafruit_GFX {
 
   void fillScreen(uint16_t kleur) override {
     if (naarBuf_) {  // tijdens het opbouwen in het geheugen: ook de achtergrond eerst in het geheugen
-      for (int32_t i = (int32_t)by0_ * 128; i < (int32_t)(by1_ + 1) * 128; i++) buf_[i] = kleur;
+      vul(kleur);
       geenKlem();
       geenRolKlem();
       return;
@@ -113,7 +122,9 @@ class Scherm128 : public Adafruit_GFX {
   bool onderGedraaid_;
   int16_t kx0_ = 0, ky0_ = 0, kx1_ = 127, ky1_ = 63;
   int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
-  uint16_t *buf_ = nullptr;
+  void vul(uint16_t k) { for (size_t i = 0, n = (size_t)(by1_ - by0_ + 1) * 64; i < n; i++) ((volatile uint32_t *)buf_)[i] = (uint32_t)k << 16 | k; }
+  uint32_t *buf_ = nullptr;
+  int16_t bufRijen_ = 0;
   bool naarBuf_ = false;
   int16_t dy_ = 0;
   int16_t by0_ = 0, by1_ = 63;

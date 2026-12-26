@@ -74,6 +74,24 @@ static void nepLees(void *) {
     r = (r + 1) % NRX;
   }
 }
+#include <lwip/tcpip.h>
+#include <lwip/priv/tcp_priv.h>
+// Hoeveel verbindingen met onze webserver zijn er, en hoeveel bytes houden ze nog vast om te versturen?
+static const char *nepTcp() {
+  static char r[60];
+  int n = 0, dood = 0;
+  uint32_t vast = 0;
+  LOCK_TCPIP_CORE();
+  for (struct tcp_pcb *p = tcp_active_pcbs; p; p = p->next) {
+    if (p->local_port != 80) continue;
+    n++;
+    if (p->nrtx > 1) dood++;
+    vast += TCP_SND_BUF - p->snd_buf;
+  }
+  UNLOCK_TCPIP_CORE();
+  snprintf(r, sizeof(r), "web %d dood %d vast %u", n, dood, (unsigned)vast);
+  return r;
+}
 static void nepStart() {
   if (nepIf) return;
   esp_netif_init();
