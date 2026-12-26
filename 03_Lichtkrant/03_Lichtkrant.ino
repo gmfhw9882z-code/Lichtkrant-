@@ -92,6 +92,8 @@
 #include "Buien.h"     // versie 5.52: buienalarm (Buienradar)
 #include "WeerCode.h"  // versie 5.52: code geel, oranje en rood van het KNMI
 #include "Muziek.h"    // versie 5.52: het nummer dat op Spotify speelt
+#include "MuziekBeeld.h"  // versie 5.57: hoe dat op het scherm staat (plaat, albumhoes of onder de klok)
+#include "Hoes.h"
 #include "Spel.h"      // versie 5.52: Pong en Snake
 #include "Ws.h"        // versie 5.52: snelle verbinding met de telefoon tijdens een spel
 #include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
@@ -99,7 +101,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.56 (26 dec)"
+#define VERSIE "5.57 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -227,7 +229,8 @@ struct Instellingen {
   bool codeAan = false;         // weerwaarschuwingen van het KNMI: standaard uit, om dezelfde reden
   uint8_t codeVanaf = 1;        // 1 vanaf geel, 2 vanaf oranje, 3 alleen rood
   bool reaAan = true;           // dagen zonder reanimatie in de wisselregel
-  bool muziekLijn = true;       // Spotify-nummer onder de klok (werkt pas na koppelen)
+  bool muziekLijn = true;       // Spotify op het scherm (werkt pas na koppelen)
+  uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57)
 } inst;
 
 // Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
@@ -266,7 +269,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -293,7 +296,7 @@ void wachtRonde(uint32_t ms);
 void reaGebeurt();
 bool reaRegel(char *b, size_t n);
 bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &dringend);
-void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, bool strook);
+void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
 extern bool mzToon, mzStaat;
 void herstartMet(const char *reden);
@@ -482,6 +485,8 @@ void laadInstellingen() {
   inst.codeVanaf = prefs.getUChar("wg", 1);
   inst.reaAan = prefs.getBool("rt", true);
   inst.muziekLijn = prefs.getBool("mz", true);
+  inst.muziekStijl = prefs.getUChar("mst", MB_KLOK);
+  if (inst.muziekStijl > MB_HOES) inst.muziekStijl = MB_KLOK;
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
@@ -607,6 +612,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putUChar("wg", inst.codeVanaf));
   opslagCheck(prefs.putBool("rt", inst.reaAan));
   opslagCheck(prefs.putBool("mz", inst.muziekLijn));
+  opslagCheck(prefs.putUChar("mst", inst.muziekStijl));
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     opslagTekst(prefs, k, inst.eigenThema[i]);
@@ -3474,10 +3480,12 @@ void tekenRust() {
   bool metWeer = inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000;
   bool g = inst.klokGroot;
   // zonder weer: precies de indeling van eerst
-  int16_t yTijd = metWeer ? (g ? 1 : 3) : (g ? 4 : 8);
-  int16_t yDatum = metWeer ? (g ? 31 : 27) : (g ? 38 : 36);
+  bool blok = mzToon && !geenVerbindingScherm();  // Spotify onder de klok (5.57): de klok staat dan net zo hoog als met weer
+  uint32_t wisselNr = millis() / RUST_WISSEL_MS;
+  int16_t yTijd = metWeer || blok ? (g ? 1 : 3) : (g ? 4 : 8);
+  int16_t yDatum = metWeer || blok ? (g ? 31 : 27) : (g ? 38 : 36);
   int16_t yOnder = metWeer ? (g ? 54 : 52) : 50;
-  if (!rood) tekenDeco(th.deco, g, yTijd + (g ? 14 : 10), (g && metWeer) ? 1 : 2);
+  if (!rood) tekenDeco(th.deco, g, yTijd + (g ? 14 : 10), (g && (metWeer || blok)) ? 1 : 2);
   TijdNu t = tijdNu();
   rolActief = false;
   uint8_t szT = g ? 4 : 3;
@@ -3496,23 +3504,25 @@ void tekenRust() {
   tekenTijd(tijdKopie, yTijd, szT, th);
   rolAf = 0;
   rolOudTijd = nullptr;
-  if (t.ok) {
+  if (blok && metWeer && (wisselNr & 1)) rolWeerRegel(yDatum, rood);  // het weer wisselt dan af met de datum
+  else if (t.ok) {
     snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
     rolRegel(rolDatum, buf, yDatum, kDatum, false);
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
-  if (metWeer) rolWeerRegel(g ? 42 : 39, rood);
+  if (metWeer && !blok) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
     scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
   }
   uint16_t kDring = 0;
-  uint32_t wisselNr = millis() / RUST_WISSEL_MS;
   bool dringend = false;
   mzStaat = false;
   if (geenVerbindingScherm()) rolRegel(rolOnder, geenWifiScherm() ? "GEEN WIFI" : "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
-  else if (mzToon) {  // het nummer dat op Spotify speelt (5.52)
+  else if (blok) {  // het nummer dat op Spotify speelt; iets dringends komt af en toe op de regel van de artiest
     rolOnder.huidig[0] = rolOnder.oud[0] = 0;
-    muziekRustRegel(yOnder, kDatum, rood, strook);
+    char dr[24];
+    bool d = dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend);
+    muziekRustRegel(g ? 41 : 40, kDatum, rood, d ? dr : nullptr, rood ? kDatum : kDring, strook);
   } else if (char dr[24]; dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend)) {  // bui op komst of weercode (5.52)
     rolRegel(rolOnder, dr, yOnder, rood ? kDatum : kDring, false);
   } else {
@@ -3779,10 +3789,13 @@ float stroomFactor = 1.0f;  // 1 = niet begrensd
 uint8_t gezetteHelderheid = 255;
 float lichtGemiddeld = -1;
 bool felScherm = false;  // melding, bericht of opstart/wifi-scherm: helderheid "melding"
+bool muziekGroot = false;  // Spotify staat op het hele scherm (5.57)
 
 void regelHelderheid() {
   uint8_t doel = felScherm ? inst.helderMelding : inst.helderRust;
   if (felScherm && isNacht() && doel > 40) doel = 40;  // 's nachts zachtere meldingen (5.19)
+  // plaat of albumhoes op het hele scherm (5.57): donkere kleuren vragen overdag wat meer licht dan de klok
+  if (muziekGroot && !isNacht()) doel = max((int)inst.helderRust, min(inst.helderRust * 2, (int)inst.helderMelding));
   if (inst.lichtsensor) {
     int ruw = analogRead(LICHT_PIN);  // 0 = donker, 4095 = heel licht
     lichtGemiddeld = lichtGemiddeld < 0 ? ruw : lichtGemiddeld * 0.95f + ruw * 0.05f;
@@ -4085,6 +4098,7 @@ String bouwStatus() {
   jsGetal(o, "wg", inst.codeVanaf, true);
   jsGetal(o, "rt", inst.reaAan, true);
   jsGetal(o, "mz", inst.muziekLijn, true);
+  jsGetal(o, "mst", inst.muziekStijl, true);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     jsVeld(o, k, inst.eigenThema[i], true);
@@ -4214,6 +4228,7 @@ void apiInstellingen() {
   inst.codeVanaf = argGetal("wg", 1, 3, inst.codeVanaf);
   inst.reaAan = argGetal("rt", 0, 1, inst.reaAan);
   inst.muziekLijn = argGetal("mz", 0, 1, inst.muziekLijn);
+  inst.muziekStijl = argGetal("mst", 0, 2, inst.muziekStijl);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     if (!server.hasArg(k)) continue;
@@ -5920,7 +5935,7 @@ void loop() {
   rtcLus = 2;
   if (!(diagBits & 4)) server.laatLegeLos();
   rtcPad = 100;
-  server.handleClient();
+  if (!tlsKrap()) server.handleClient();  // 5.57: een telefoon en een beveiligde verbinding tegelijk haalden het geheugen bijna leeg
   rtcPad = 0;
   spelLus();  // berichten van de telefoons tijdens een spel (5.52)
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
@@ -5962,15 +5977,17 @@ void loop() {
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !effectAan && !feestTot && !spel);
   spelMeld();
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
-  // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > klok
+  // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : effectAan ? S_EFFECT : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : S_RUST;
+                : effectAan ? S_EFFECT : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
+                : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   vorigeInhoud = inhoud;
-  felScherm = inhoud != S_RUST;
-  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje
+  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
+  muziekGroot = inhoud == S_MUZIEK;
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify
   switch (inhoud) {
     case S_INFO:
       if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
@@ -6009,6 +6026,9 @@ void loop() {
       if (showAan) tekenShow(nu, alles);
       else tekenVuurwerk(nu, alles);
       break;
+    case S_MUZIEK:
+      tekenMuziek(nu, alles);
+      break;
     case S_RUST: {
       // rust: alleen opnieuw tekenen als de minuut, de teller of de verbinding verandert
       int minuut = -1;
@@ -6031,7 +6051,7 @@ void loop() {
       uint8_t sterkte;
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
-      bool muziekWissel = muziekBeurt(nu);  // de muziekregel komt of gaat, of er speelt iets anders (5.52)
+      bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
       if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || geenWifiScherm() != vorigeGeenWifi || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
           rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel) {
@@ -6055,7 +6075,7 @@ void loop() {
         rolBandAan = false;
         anim.stap(scherm, rustVrij, nu, false);
       } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); }
-      if (mzStaat) tekenMuziekRegel(mzY, nu, false, mzKleur, mzRood);
+      if (mzStaat) muziekRustStap(nu);
       break;
     }
   }

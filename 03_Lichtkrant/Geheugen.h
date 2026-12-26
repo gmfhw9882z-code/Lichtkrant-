@@ -6,6 +6,9 @@ extern volatile uint32_t tlsGeweigerd;
 size_t ramVrij();
 size_t ramMin();
 size_t ramBlok();
+// Er is nu een beveiligde verbinding open en er is weinig geheugen over (5.57): laat iets anders dat geheugen kost even wachten.
+// Duurt hooguit 8 seconden, meestal 1 of 2.
+bool tlsKrap();
 
 // ---------- het "woordgeheugen" (versie 5.55)
 // De ESP32 heeft ruim 45 kB werkgeheugen dat alleen per 4 bytes te lezen en te schrijven is. Gewone code kan daar niets mee, dus het

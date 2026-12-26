@@ -15,7 +15,8 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Dagen zonder reanimatie**: telt sinds de laatste A0 of reanimatie in de gekozen plaatsen.
 - **Pong en Snake**: open `http://lichtkrant.local/spel`; je telefoon is de controller. Een A0, MMT of GRIP zet het spel even stil.
 - **Tekenen**: `http://lichtkrant.local/teken`, met 8 bewaarplekken.
-- **Spotify**: welk nummer er speelt. Koppelen gaat in de app (Scherm > Spotify). Daarvoor is nodig: Spotify Premium, een eigen
+- **Spotify**: welk nummer er speelt, op drie manieren: een draaiende plaat, de albumhoes met een voortgangsbalk, of onder de klok.
+  Kiezen en koppelen gaat in de app (Scherm > Spotify). Daarvoor is nodig: Spotify Premium, een eigen
   app op [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) met als Redirect URI
   `https://gmfhw9882z-code.github.io/Lichtkrant-/spotify.html`, en de Client ID daarvan. De koppeling verloopt na 6 maanden;
   dan koppel je opnieuw. Er staat geen geheim in de code: de sleutel staat alleen op de lichtkrant zelf.

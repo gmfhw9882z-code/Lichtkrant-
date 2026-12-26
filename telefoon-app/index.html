@@ -92,6 +92,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .doorlink{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:var(--kaart2);border:1px solid var(--lijn);color:var(--tekst);text-decoration:none;font-weight:500}
 input[type=number]{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:8px 12px;min-height:44px}
 #s-muziek a{color:var(--acc)}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.seg3 button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px;padding:8px 4px;border:2px solid var(--lijn);border-radius:12px;background:var(--kaart2);color:var(--tekst);font:inherit;font-size:13px;font-weight:600;line-height:1.2}
+.seg3 svg{width:100%;height:auto;background:#000;border-radius:6px}
+.seg3 button[aria-checked=true]{border-color:var(--acc)}
 .knop input{opacity:0;width:0;height:0;position:absolute}
 .knop span{position:absolute;inset:0;background:#3a3f4b;border-radius:16px;transition:background-color .2s var(--ease)}
 .knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .2s var(--ease)}
@@ -372,9 +376,15 @@ nav button{min-width:0}
   </div>
 </details>
 <details class="kaart sec" id="s-muziek">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Welk nummer er speelt, onder de klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Draaiende plaat, albumhoes of onder de klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
-    <div class="instel" style="border-top:0"><div class="t">Nummer onder de klok<small>Als er niets speelt, staat daar gewoon de datumregel</small></div><label class="knop"><input type="checkbox" id="mz" aria-label="Nummer onder de klok"><span></span></label></div>
+    <div class="instel" style="border-top:0"><div class="t">Spotify op het scherm<small>Als er niets speelt, staat er gewoon de klok</small></div><label class="knop"><input type="checkbox" id="mz" aria-label="Spotify op het scherm"><span></span></label></div>
+    <div class="seg3" id="mstKeus" role="radiogroup" aria-label="Zo staat het nummer op het scherm">
+      <button type="button" role="radio" data-v="1"><svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#555"/><circle cx="16" cy="16" r="9" fill="none" stroke="#222"/><circle cx="16" cy="16" r="5" fill="#ff7a59"/><circle cx="16" cy="16" r="1" fill="#fff"/><path d="M29 2l-2 16-3 4" fill="none" stroke="#ddd" stroke-width="2"/><path d="M36 11h22M36 16h15M36 23h18" stroke="#fff" stroke-width="3"/></svg><span>Draaiende plaat</span></button>
+      <button type="button" role="radio" data-v="2"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="2" fill="#3b6fb5"/><path d="M2 24l9-9 7 7 5-5 7 7v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#f2b84b"/><path d="M36 8h22M36 14h15" stroke="#fff" stroke-width="3"/><path d="M36 26h24" stroke="#555" stroke-width="2"/><path d="M36 26h10" stroke="#1ed760" stroke-width="2"/></svg><span>Albumhoes</span></button>
+      <button type="button" role="radio" data-v="0"><svg viewBox="0 0 64 32" aria-hidden="true"><text x="32" y="15" text-anchor="middle" font-size="16" font-weight="700" fill="#ffaa3c" font-family="monospace">22:31</text><circle cx="8" cy="23" r="3" fill="#1ed760"/><path d="M15 21h30M15 25h20" stroke="#fff" stroke-width="2"/><path d="M4 30h56" stroke="#555" stroke-width="2"/><path d="M4 30h22" stroke="#1ed760" stroke-width="2"/></svg><span>Onder de klok</span></button>
+    </div>
+    <p class="mut" id="mstUitleg" style="margin:8px 0 0"></p>
     <p id="spStatus" style="margin:8px 0"></p>
     <div id="spHulp">
       <p class="mut">Eenmalig instellen, een paar minuten. Je hebt <b>Spotify Premium</b> nodig, en elke 6 maanden koppel je opnieuw.</p>
@@ -656,11 +666,11 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:""},spel:0,teken:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0},spel:0,teken:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
@@ -699,7 +709,7 @@ function demoApi(pad,d){
     else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
-    else if(pad==="/api/spotify"){demo.muz.st=1;res({ok:1})}
+    else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:"Holiday in Spain",ar:"BL\u00d8F, Counting Crows",h:1});res({ok:1})}
     else if(pad==="/api/spotify/los"){demo.muz.st=0;res({ok:1})}
     else if(pad==="/api/bui/test"||pad.startsWith("/api/code/test"))res({ok:1});
     else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
@@ -1541,6 +1551,14 @@ async function spTerug(){
   try{await api("/api/spotify",{ci,rt});schrijf("lk_spn","");schrijf("lk_spci",ci);$("spCi").value=ci;toast("Spotify is gekoppeld");kiesTab("scherm");$("s-muziek").open=true;ververs()}
   catch(e){toast("Koppelen mislukt: "+e.message)}
 }
+// Hoe het nummer op het scherm staat (5.57): 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes
+const MST=["Titel en artiest staan onder de klok, met een balkje dat meeloopt.","Een plaat die ronddraait, met titel en artiest ernaast. De arm schuift mee met het nummer.","De hoes van het album, met titel, artiest en een balk hoe ver het nummer is."];
+function toonMst(v){v=+v||0;for(const b of $("mstKeus").children){const aan=+b.dataset.v===v;b.setAttribute("aria-checked",aan);b.tabIndex=aan?0:-1}
+  $("mstUitleg").textContent=MST[v]+(v?" \u2019s\u00a0Nachts, met de rode klok aan, staat het nummer onder de klok.":"")}
+for(const b of $("mstKeus").children){
+  b.onclick=()=>{toonMst(b.dataset.v);zet("mst",+b.dataset.v)};
+  b.onkeydown=e=>{const r={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!r)return;e.preventDefault();const l=[...$("mstKeus").children],n=l[(l.indexOf(b)+r+l.length)%l.length];n.focus();n.click()};
+}
 function toonExtra(s){
   const b=s.bui,c=s.code,m=s.muz,r=s.rea;
   if(b&&c){
@@ -1556,9 +1574,11 @@ function toonExtra(s){
   }
   if(r&&r.d>=0)$("reaInfo").textContent="Nu "+r.d+(r.d===1?" dag":" dagen")+". Goedzetten: dagen geleden";
   if(m){
-    const t=m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert: hiervoor is Premium nodig."
-      :m.st===4?"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer.":m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
-    $("spStatus").textContent=t;
+    if(s.inst.mst!==undefined)toonMst(s.inst.mst);$("mstKeus").hidden=$("mstUitleg").hidden=s.inst.mst===undefined;
+    const hoes=m.st===1&&m.p&&s.inst.mst&&m.h===0&&m.hf?" De albumhoes ophalen lukt nog niet (fout "+m.hf+").":"";
+    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke halve minuut opnieuw.":m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
+      :m.st===4?(m.f===-1||m.f<-4?"Geen verbinding met Spotify (fout "+m.f+"), ik probeer het later weer.":m.f===429?"Spotify vraagt om even te wachten (fout 429). Daarna gaat het vanzelf verder.":"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer."):m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
+    $("spStatus").textContent=t+hoes;
     const los=m.st>0;$("spLos").hidden=!los;$("spHulp").hidden=m.st===1||m.st===5;$("spKoppel").hidden=m.st===1||m.st===5;
   }
 }
@@ -1678,7 +1698,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz","mst"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});

@@ -76,7 +76,7 @@ class Scherm128 : public Adafruit_GFX {
   }
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
-    som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
+    if (telt_) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
     int16_t kolom = x / 64, rij = y / 32;
     int16_t px = x % 64, py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
@@ -96,7 +96,12 @@ class Scherm128 : public Adafruit_GFX {
       geenRolKlem();
       return;
     }
+    telt_ = true;
     telFrame(); dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31)); }
+  // Voor beelden die daarna stukje bij beetje worden bijgewerkt (Spotify, 5.57): het getekende beeld telt nu, en wat erbij komt niet
+  // meer. Anders lijkt het scherm na een halve minuut propvol en zet de stroombegrenzing het bijna uit.
+  void beeldKlaar() { telFrame(); telt_ = false; }
+  void tellen(bool aan) { telt_ = aan; }
   void clearScreen() { telFrame(); dma_->clearScreen(); }
   // Hoe vol het laatste getekende beeld was: 0 = zwart, 1 = alles wit. Alleen een schatting (overtekenen telt dubbel).
   float vulling() const { return laatste_ / 761856.0f; }
@@ -117,6 +122,7 @@ class Scherm128 : public Adafruit_GFX {
  private:
   void telFrame() { if (som_ > 2000) { laatste_ = som_; } som_ = 0; }
   uint32_t som_ = 0, laatste_ = 0;
+  bool telt_ = true;
   MatrixPanel_I2S_DMA *dma_;
   bool omgekeerd_;
   bool onderGedraaid_;

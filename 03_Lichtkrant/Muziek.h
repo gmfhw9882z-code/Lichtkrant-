@@ -1,8 +1,9 @@
 // Muziek.h - welk nummer speelt er op Spotify (versie 5.52). Leest het antwoord van
 // https://api.spotify.com/v1/me/player/currently-playing teken voor teken: dat antwoord kan groot zijn (tientallen kB) en wij hebben
-// alleen titel, artiest(en) en de tijd nodig. Zo kost het bijna geen werkgeheugen.
+// alleen titel, artiest(en), de tijd en het adres van de kleine albumhoes (5.57) nodig. Zo kost het bijna geen werkgeheugen.
 // Alleen rekenwerk, geen Arduino: te testen op de computer (extra-test/test.cpp).
 #pragma once
+#include <initializer_list>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,17 +13,39 @@ struct Muziek {
   char titel[96] = "";      // UTF-8
   char artiest[96] = "";    // meer artiesten: met een komma ertussen; bij een podcast de naam van de show
   uint32_t duurMs = 0, plekMs = 0;
+  char hoes[100] = "";      // adres van het plaatje van 64x64 (5.57); leeg = geen
 };
+
+// Alleen plaatjes van Spotify zelf ophalen, en alleen beveiligd (5.57)
+inline bool hoesAdresGoed(const char *u) {
+  if (strncmp(u, "https://", 8)) return false;
+  const char *h = u + 8;
+  size_t l = strcspn(h, "/");
+  if (h[l] != '/') return false;
+  for (const char *p = h; *p; p++)
+    if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '.' || *p == '_' || *p == '/')) return false;
+  for (const char *e : {".scdn.co", ".spotifycdn.com"}) {
+    size_t n = strlen(e);
+    if (l > n && !strncmp(h + l - n, e, n)) return true;
+  }
+  return false;
+}
+inline uint32_t hoesNummer(const char *u) {  // kort kenmerk van het adres; 0 = geen hoes
+  if (!*u) return 0;
+  uint32_t h = 2166136261u;
+  for (; *u; u++) h = (h ^ (uint8_t)*u) * 16777619u;
+  return h | 1;
+}
 
 class MuziekLezer {
  public:
   Muziek m;
   bool klaar = false;  // het hele antwoord gelezen (de haakjes zijn dicht)
-  void begin() { m = Muziek(); klaar = false; diep_ = 0; st_ = S_NIETS; wl_ = 0; verwachtSleutel_ = false; sleutel_ = K_ANDER; hoog_ = 0; }
+  void begin() { m = Muziek(); klaar = false; diep_ = 0; st_ = S_NIETS; wl_ = 0; verwachtSleutel_ = false; sleutel_ = K_ANDER; hoog_ = 0; hoesBreed_ = 0; plUrl_[0] = 0; plBreed_ = 0; }
   void lees(const uint8_t *p, size_t n) { for (size_t i = 0; i < n; i++) teken((char)p[i]); }
 
  private:
-  enum Sleutel : uint8_t { K_ANDER, K_ITEM, K_ARTISTS, K_NAME, K_SHOW, K_SPEELT, K_PLEK, K_DUUR };
+  enum Sleutel : uint8_t { K_ANDER, K_ITEM, K_ARTISTS, K_NAME, K_SHOW, K_SPEELT, K_PLEK, K_DUUR, K_ALBUM, K_IMAGES, K_URL, K_BREED };
   enum Stand : uint8_t { S_NIETS, S_TEKST, S_ESC, S_UNI, S_GETAL };
   static const uint8_t MAX_DIEP = 12;
   uint8_t pad_[MAX_DIEP];    // onder welke sleutel staat elke { of [ (0 = de buitenste)
@@ -31,10 +54,12 @@ class MuziekLezer {
   uint8_t st_ = S_NIETS;
   bool verwachtSleutel_ = false;
   uint8_t sleutel_ = K_ANDER;
-  char w_[96];
+  char w_[128];              // ruimer dan een titel: het adres van een hoes moet er heel in passen
   uint8_t wl_ = 0;
   uint32_t uni_ = 0;
   uint8_t uniN_ = 0;
+  char plUrl_[100];          // het plaatje dat nu gelezen wordt
+  uint16_t plBreed_ = 0, hoesBreed_ = 0;
   uint32_t hoog_ = 0;        // eerste helft van een teken dat JSON in twee stukken schrijft
 
   void bij(char c) { if (wl_ < sizeof(w_) - 1) w_[wl_++] = c; }
@@ -58,19 +83,37 @@ class MuziekLezer {
     }
     w_[wl_] = 0;
   }
+  static void zet(char *doel, size_t n, const char *bron) {  // afkappen zonder half teken
+    size_t l = strlen(bron);
+    if (l >= n) { l = n - 1; while (l && ((uint8_t)bron[l] & 0xC0) == 0x80) l--; }
+    memcpy(doel, bron, l);
+    doel[l] = 0;
+  }
+  // Zitten we in één plaatje van de hoes? Bij muziek item.album.images[], bij een podcast item.images[] of item.show.images[].
+  bool inHoes() const {
+    if (!in(1, K_ITEM)) return false;
+    if (diep_ == 5) return in(3, K_IMAGES) && (in(2, K_ALBUM) || in(2, K_SHOW));
+    return diep_ == 4 && in(2, K_IMAGES);
+  }
+  void plaatjeKlaar() {  // het kleinste plaatje is genoeg: Spotify heeft hoezen van 640, 300 en 64 breed
+    if (plUrl_[0] && plBreed_ && plBreed_ <= 100 && (!hoesBreed_ || plBreed_ < hoesBreed_)) { strcpy(m.hoes, plUrl_); hoesBreed_ = plBreed_; }
+  }
   void tekstKlaar() {
+    bool heel = wl_ < sizeof(w_) - 1;
     kap();
     if (verwachtSleutel_) {
       const char *s = w_;
       sleutel_ = !strcmp(s, "item") ? K_ITEM : !strcmp(s, "artists") ? K_ARTISTS : !strcmp(s, "name") ? K_NAME : !strcmp(s, "show") ? K_SHOW
-               : !strcmp(s, "is_playing") ? K_SPEELT : !strcmp(s, "progress_ms") ? K_PLEK : !strcmp(s, "duration_ms") ? K_DUUR : K_ANDER;
+               : !strcmp(s, "is_playing") ? K_SPEELT : !strcmp(s, "progress_ms") ? K_PLEK : !strcmp(s, "duration_ms") ? K_DUUR
+               : !strcmp(s, "album") ? K_ALBUM : !strcmp(s, "images") ? K_IMAGES : !strcmp(s, "url") ? K_URL : !strcmp(s, "width") ? K_BREED : K_ANDER;
       return;
     }
+    if (sleutel_ == K_URL && inHoes()) { if (heel && strlen(w_) < sizeof(plUrl_)) strcpy(plUrl_, w_); return; }
     if (sleutel_ != K_NAME) return;
-    if (diep_ == 2 && in(1, K_ITEM)) strcpy(m.titel, w_);                                             // item.name
+    if (diep_ == 2 && in(1, K_ITEM)) zet(m.titel, sizeof(m.titel), w_);                                           // item.name
     else if ((diep_ == 4 && in(1, K_ITEM) && in(2, K_ARTISTS)) || (diep_ == 3 && in(1, K_ITEM) && in(2, K_SHOW))) {  // item.artists[].name of item.show.name
       size_t a = strlen(m.artiest), b = strlen(w_);
-      if (!a) strcpy(m.artiest, w_);
+      if (!a) zet(m.artiest, sizeof(m.artiest), w_);
       else if (a + b + 3 <= sizeof(m.artiest)) { strcat(m.artiest, ", "); strcat(m.artiest, w_); }
     }
   }
@@ -79,6 +122,7 @@ class MuziekLezer {
     if (diep_ == 1 && sleutel_ == K_SPEELT) m.speelt = !strcmp(w_, "true");
     else if (diep_ == 1 && sleutel_ == K_PLEK) m.plekMs = strtoul(w_, nullptr, 10);
     else if (diep_ == 2 && in(1, K_ITEM) && sleutel_ == K_DUUR) m.duurMs = strtoul(w_, nullptr, 10);
+    else if (sleutel_ == K_BREED && inHoes()) { unsigned long b = strtoul(w_, nullptr, 10); plBreed_ = b > 9999 ? 9999 : b; }
   }
   void teken(char c) {
     if (st_ == S_TEKST) {
@@ -114,8 +158,10 @@ class MuziekLezer {
         if (diep_ < 255) diep_++;
         verwachtSleutel_ = c == '{';
         sleutel_ = K_ANDER;
+        if (c == '{' && inHoes()) { plUrl_[0] = 0; plBreed_ = 0; }
         return;
       case '}': case ']':
+        if (c == '}' && inHoes()) plaatjeKlaar();
         if (diep_) diep_--;
         verwachtSleutel_ = false;
         sleutel_ = K_ANDER;
