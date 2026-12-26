@@ -43,4 +43,25 @@ if 'vaak' in sys.argv:  # zelfde programma, alleen veel vaker beveiligd verbinde
     s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
     ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
     ruil('(wOk ? 15UL * 60 * 1000 : 30UL * 1000)', '3000UL')  # weer elke paar seconden in plaats van elk kwartier
+if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het schermbeeld opvragen (proef/tijd/proef.py)
+    ruil('  server.on("/proef", HTTP_GET, []() {', '''  server.on("/proef/tijd", HTTP_GET, []() {  // ?t=unix-tijd
+    esp_sntp_stop();
+    struct timeval tv = {(time_t)strtoul(server.arg("t").c_str(), nullptr, 10), 0};
+    settimeofday(&tv, nullptr);
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/proef/melding", HTTP_GET, []() { nepEcht = true; doeTest(server.arg("soort")); nepEcht = false; server.send(200, "text/plain", "ok"); });
+  server.on("/proef/scherm", HTTP_GET, []() { server.setContentLength(16384); server.send(200, "application/octet-stream", ""); server.sendContent((const char *)nepBeeld, 16384); });
+  server.on("/proef", HTTP_GET, []() {''')
+    ruil('#include "NepNet.h"', '#include "NepNet.h"\n#include <esp_sntp.h>\nuint16_t *nepBeeld = (uint16_t *)calloc(8192, 2);\nstatic bool nepEcht = false;')
+    ruil('  testBezig = true;  // een test telt', '  testBezig = !nepEcht;  // een test telt')
+    h = open(f'{doel}/Scherm128.h').read()
+    for a, b in [('class Scherm128 :', 'extern uint16_t *nepBeeld;\nclass Scherm128 :'),
+                 ('    dma_->drawPixel(ketting * 64 + px, py, kleur);', '    nepBeeld[y * 128 + x] = kleur;\n    dma_->drawPixel(ketting * 64 + px, py, kleur);'),
+                 ('    int16_t kolom = x / 64, rij = y / 32;', '    if (x < 0 || y < 0 || x > 127 || y > 63) return;\n    int16_t kolom = x / 64, rij = y / 32;'),
+                 ('dma_->fillScreen(kleur);', 'dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur;'),
+                 ('dma_->clearScreen();', 'dma_->clearScreen(); memset(nepBeeld, 0, 16384);')]:
+        assert h.count(a) == 1, a
+        h = h.replace(a, b)
+    open(f'{doel}/Scherm128.h', 'w').write(h)
 open(f'{doel}/{naam}.ino', 'w').write(s)
