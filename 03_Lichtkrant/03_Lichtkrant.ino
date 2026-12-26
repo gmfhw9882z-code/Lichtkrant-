@@ -297,6 +297,8 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, bool strook);
 void extrasStatus(String &o);
 extern bool mzToon, mzStaat;
+void herstartMet(const char *reden);
+volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
 // pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
 Push pushRij[4];
@@ -5913,6 +5915,7 @@ void meetLoop() {
 
 void loop() {
   uint32_t m0 = millis();
+  lusHartslag = m0;
   rtcLus = 1;
   if (!(diagBits & 8)) ArduinoOTA.handle();
   if (otaBezig) return;

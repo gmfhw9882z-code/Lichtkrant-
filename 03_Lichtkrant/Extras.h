@@ -359,6 +359,7 @@ void wachtRonde(uint32_t ms) {
   while (millis() - t0 < ms) {
     uint32_t rest = ms - (millis() - t0);
     vTaskDelay(pdMS_TO_TICKS(rest > 1000 ? 1000 : rest + 1));
+    if (!otaBezig && lusHartslag && verstreken(millis(), lusHartslag) > 120000) herstartMet("beeld vast");  // 5.55
     if (millis() > 60000 && !otaBezig && (spNieuw || muziekMoet())) { haalMuziek(); rtcFeed = 10; }
     if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
       rtcFeed = 4;
