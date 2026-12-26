@@ -12,7 +12,7 @@
 // Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
 int netMag() {
   if (diagBits) return -3;
-  return ramVrij() < 30000 || ramBlok() < 17000 ? -2 : 0;  // 5.51: alleen bruikbaar geheugen tellen
+  return ramVrij() < 44000 || ramBlok() < 17000 ? -2 : 0;  // 5.55: gemeten in de simulator: een beveiligde verbinding heeft 40 tot 50 kB nodig
 }
 
 // ===================================================================== buienalarm

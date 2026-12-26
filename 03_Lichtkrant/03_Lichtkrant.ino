@@ -941,15 +941,18 @@ bool alGezien(uint32_t s) {
 
 // ===================================================================== feed ophalen (eigen taak)
 
-static Verzamelaar verz;
+// 5.55: alleen tijdens het ophalen in het geheugen (7 kB samen); hiervoor stonden ze er altijd, ook als dat geheugen ergens anders nodig was
+static Verzamelaar *verz = nullptr;
+void verzWeg() { free(verz); verz = nullptr; }
 static Filter filterKopie;  // kopie, zodat de instellingenpagina het filter tijdens het lezen kan wijzigen
-static char regel[2048];
+#define REGEL_MAX 2048
+static char *regel = nullptr;
 
 // Eén regel van de feed verwerken. true = dit was het einde van de feed.
 static bool verwerkRegel(int welke) {
   bool einde = strstr(regel, "</rss>") || strstr(regel, "</channel>") || strstr(regel, "</html>") || strstr(regel, "</body>");
-  if (welke == 0) rssRegel(verz, regel);
-  else reserveRegel(verz, regel);
+  if (welke == 0) rssRegel(*verz, regel);
+  else reserveRegel(*verz, regel);
   vTaskDelay(1);  // na elke regel even ruimte voor de rest van CPU 0 (anders slaat de waakhond aan, 13 dec)
   return einde;
 }
@@ -1001,16 +1004,21 @@ bool haalOp(int welke) {
     http.end();
     return false;
   }
+  struct Ruim { ~Ruim() { free(regel); regel = nullptr; } } ruim;
+  regel = (char *)malloc(REGEL_MAX);
+  if (!verz) verz = (Verzamelaar *)malloc(sizeof(Verzamelaar));
+  if (!regel || !verz) { http.end(); return false; }
+  new (verz) Verzamelaar();
   auto *st = http.getStreamPtr();
   xSemaphoreTake(slot, portMAX_DELAY);
   filterKopie = filter;
   xSemaphoreGive(slot);
-  verz.begin(&filterKopie);
+  verz->begin(&filterKopie);
   // Eigen regellezer (13 dec, codecontrole). readBytesUntil bleef tot 10 s rondjes draaien als de laatste
   // regel geen regeleinde had (ophalen duurde zo 12 s, terwijl CPU 0 vol bezig was). Nu lezen we alleen wat
   // er al binnen is en zijn we klaar bij het einde van de feed, bij de opgegeven lengte, als de server de
   // verbinding sluit of na 2 s zonder nieuwe tekst.
-  static uint8_t blok[512];
+  uint8_t blok[256];
   int32_t lengte = http.getSize();  // -1 = onbekend
   int32_t binnen = 0;               // precies het aantal gelezen bytes
   size_t rl = 0;                    // tekens in regel[]
@@ -1032,7 +1040,7 @@ bool haalOp(int welke) {
     binnen += k;
     for (int i = 0; i < k && !klaar; i++) {
       char c = (char)blok[i];
-      if (c != '\n' && rl < sizeof(regel) - 1) {
+      if (c != '\n' && rl < REGEL_MAX - 1) {
         regel[rl++] = c;
         continue;
       }
@@ -1048,10 +1056,10 @@ bool haalOp(int welke) {
     verwerkRegel(welke);
   }
   Serial.printf("Bron %d: ophalen duurde %lu ms\n", welke, (unsigned long)(millis() - t0));
-  verz.klaar();
+  verz->klaar();
   http.end();
-  Serial.printf("Bron %d: %d meldingen gelezen, %d voor ons\n", welke, verz.gelezen, verz.n);
-  return verz.gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
+  Serial.printf("Bron %d: %d meldingen gelezen, %d voor ons\n", welke, verz->gelezen, verz->n);
+  return verz->gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
 }
 
 // Storingsbericht (versie 5.1): meer dan 10 minuten geen feed of geen wifi -> pushbericht. Zonder wifi kan dat
@@ -1253,7 +1261,8 @@ int noodHaal(const char *url, char *buf, size_t cap, int &fout, uint32_t *woord 
   WiFiClient *st = http.getStreamPtr();
   size_t len = 0;
   uint32_t t0 = millis();
-  while (len < cap - 1 && millis() - t0 < 10000 && (http.connected() || st->available())) {
+  int lang = http.getSize();  // -1 = onbekend. Alles binnen? Dan meteen klaar: sommige servers laten de verbinding open staan (5.55)
+  while (len < cap - 1 && (lang < 0 || (int)len < lang) && millis() - t0 < 10000 && (http.connected() || st->available())) {
     int a = st->available();
     if (a <= 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     if ((size_t)a > cap - 1 - len) a = cap - 1 - len;
@@ -1376,8 +1385,8 @@ void feedTaak(void *) {
         rtcFeed = 2;
         xSemaphoreTake(slot, portMAX_DELAY);
         // oudste eerst verwerken (de feed staat nieuwste bovenaan)
-        for (int i = verz.n - 1; i >= 0; i--) {
-          Melding &m = verz.gevonden[i];
+        for (int i = verz->n - 1; i >= 0; i--) {
+          Melding &m = verz->gevonden[i];
           int oud = minutenGeleden(m.tijd);
           if (oud < 0) continue;  // klok nog niet gezet: niet als gezien onthouden, volgende ronde opnieuw kijken (5.54)
           if (alGezien(m.sleutel) || oud > MAX_LEEFTIJD_MIN) continue;  // al gehad of te oud
@@ -1385,6 +1394,7 @@ void feedTaak(void *) {
         }
         xSemaphoreGive(slot);
       }
+      verzWeg();
       rtcFeed = 3;
       if (!(diagBits & 1)) haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
       // pushberichten versturen (buiten het slot: dat duurt even)
@@ -2402,7 +2412,7 @@ void pollAfstand() {
   if (!inst.pushAan || strlen(inst.pushTopic) < 16 || strlen(inst.pushTopic) > 40 || WiFi.status() != WL_CONNECTED) return;
   if (!isTijd(millis(), afstandVolgende)) return;
   afstandVolgende = millis() + 15000;
-  if (ramVrij() < 38000 || ramBlok() < 17000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
+  if (ramVrij() < 44000 || ramBlok() < 17000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
   String body;
   {
     WiFiClientSecure veilig;
