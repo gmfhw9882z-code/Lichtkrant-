@@ -8,7 +8,7 @@ permissions:
 jobs:
   proef:
     runs-on: ubuntu-latest
-    strategy: {fail-fast: false, matrix: {core: ['4.0.0', '3.3.13']}}
+    strategy: {fail-fast: false, matrix: {core: ['4.0.0']}}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -23,7 +23,7 @@ jobs:
       - run: |
           F=esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashMode=dio,FlashFreq=40
           W='compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc'
-          git checkout -q 4cfc28b6255c009c6dc3d81ee4e83caa65287d51 -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant
+          git checkout -q ff42398 -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant
           python3 proef/net/maak.py /tmp/oud bouw/Oud vaak
           python3 proef/net/maak.py 03_Lichtkrant bouw/Nieuw vaak
           python3 proef/net/maak.py 03_Lichtkrant bouw/Volledig

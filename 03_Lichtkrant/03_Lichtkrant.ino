@@ -99,7 +99,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.54 (25 dec)"
+#define VERSIE "5.55 (26 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -297,6 +297,8 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, bool strook);
 void extrasStatus(String &o);
 extern bool mzToon, mzStaat;
+void herstartMet(const char *reden);
+volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
 // pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
 Push pushRij[4];
@@ -361,7 +363,7 @@ struct LogRegel {
   char eenheden[48];
   char omschrijving[80];
 };
-LogRegel logboek[MAX_LOG];
+WoordLijst<LogRegel, MAX_LOG> logboek;  // 5.55: in het woordgeheugen (Geheugen.h), scheelt 9 kB gewoon geheugen
 int logN = 0, logPos = 0;
 
 // ---------- Bewaking (watchdog) ----------
@@ -750,7 +752,7 @@ void speelPiep() {
 //  - ambulance: zelfde ritnummer ("Rit: 146908"); zonder ritnummer: zelfde plaats + prio + omschrijving binnen 5 min;
 //  - brandweer/politie/MMT: zelfde plaats en (zelfde omschrijving of zelfde laatste woord = straat), binnen 60 min.
 #define RECENT_N 8
-Melding recent[RECENT_N];  // net getoonde incidenten (ook als ze niet meer op het scherm staan)
+WoordLijst<Melding, RECENT_N> recent;  // net getoonde incidenten (ook als ze niet meer op het scherm staan)
 uint8_t recentPos = 0, recentN = 0;
 
 static const char *laatsteWoord(const char *s) {
@@ -817,8 +819,8 @@ bool werkBij(Melding &o, const Melding &n) {
 }
 void onthoudRecent(const Melding &m) {
   for (int i = 0; i < recentN; i++)
-    if (zelfdeIncident(recent[i], m)) { recent[i] = m; return; }
-  recent[recentPos] = m;
+    if (zelfdeIncident(recent.lees(i), m)) { recent.zet(i, m); return; }
+  recent.zet(recentPos, m);
   recentPos = (recentPos + 1) % RECENT_N;
   if (recentN < RECENT_N) recentN++;
 }
@@ -852,10 +854,9 @@ bool voegSamen(const Melding &m) {
     }
   // 3. was er net (binnen 60 min): alleen terug op het scherm als het een UPDATE is
   for (int i = 0; i < recentN; i++)
-    if (zelfdeIncident(recent[i], m)) {
-      Melding o = recent[i];
+    if (Melding o = recent.lees(i); zelfdeIncident(o, m)) {
       bool upd = werkBij(o, m);
-      recent[i] = o;
+      recent.zet(i, o);
       if (!upd) return true;  // alleen een extra eenheid of herhaling: niet opnieuw tonen
       o.volgnr = volgnr++;
       o.binnen = m.binnen;
@@ -870,7 +871,7 @@ bool voegSamen(const Melding &m) {
 
 void bewaarLogboek();
 void schrijfLog(const Melding &m) {
-  LogRegel &lr = logboek[logPos];
+  LogRegel lr = {};
   lr.wanneer = tijdGeldig() ? (uint32_t)time(nullptr) : 0;
   lr.dienst = m.dienst;
   kopie(lr.prio, m.prio, sizeof(lr.prio));
@@ -882,6 +883,7 @@ void schrijfLog(const Melding &m) {
     snprintf(u, sizeof(u), "UPDATE %s", m.omschrijving);
     kopie(lr.omschrijving, u, sizeof(lr.omschrijving));
   } else kopie(lr.omschrijving, m.omschrijving, sizeof(lr.omschrijving));
+  logboek.zet(logPos, lr);
   logPos = (logPos + 1) % MAX_LOG;
   if (logN < MAX_LOG) logN++;
   if (!testBezig) bewaarLogboek();
@@ -939,15 +941,18 @@ bool alGezien(uint32_t s) {
 
 // ===================================================================== feed ophalen (eigen taak)
 
-static Verzamelaar verz;
+// 5.55: alleen tijdens het ophalen in het geheugen (7 kB samen); hiervoor stonden ze er altijd, ook als dat geheugen ergens anders nodig was
+static Verzamelaar *verz = nullptr;
+void verzWeg() { free(verz); verz = nullptr; }
 static Filter filterKopie;  // kopie, zodat de instellingenpagina het filter tijdens het lezen kan wijzigen
-static char regel[2048];
+#define REGEL_MAX 2048
+static char *regel = nullptr;
 
 // Eén regel van de feed verwerken. true = dit was het einde van de feed.
 static bool verwerkRegel(int welke) {
   bool einde = strstr(regel, "</rss>") || strstr(regel, "</channel>") || strstr(regel, "</html>") || strstr(regel, "</body>");
-  if (welke == 0) rssRegel(verz, regel);
-  else reserveRegel(verz, regel);
+  if (welke == 0) rssRegel(*verz, regel);
+  else reserveRegel(*verz, regel);
   vTaskDelay(1);  // na elke regel even ruimte voor de rest van CPU 0 (anders slaat de waakhond aan, 13 dec)
   return einde;
 }
@@ -980,6 +985,7 @@ void dnsVoor(const String &url) {
 bool haalOp(int welke) {
   WiFiClient gewoon;
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   HTTPClient http;  // na de clients: wordt dan als eerste opgeruimd
   http.useHTTP10(true);  // geen "chunked" antwoord: makkelijker regel voor regel lezen
   http.setTimeout(10000);
@@ -998,16 +1004,21 @@ bool haalOp(int welke) {
     http.end();
     return false;
   }
+  struct Ruim { ~Ruim() { free(regel); regel = nullptr; } } ruim;
+  regel = (char *)malloc(REGEL_MAX);
+  if (!verz) verz = (Verzamelaar *)malloc(sizeof(Verzamelaar));
+  if (!regel || !verz) { http.end(); return false; }
+  new (verz) Verzamelaar();
   auto *st = http.getStreamPtr();
   xSemaphoreTake(slot, portMAX_DELAY);
   filterKopie = filter;
   xSemaphoreGive(slot);
-  verz.begin(&filterKopie);
+  verz->begin(&filterKopie);
   // Eigen regellezer (13 dec, codecontrole). readBytesUntil bleef tot 10 s rondjes draaien als de laatste
   // regel geen regeleinde had (ophalen duurde zo 12 s, terwijl CPU 0 vol bezig was). Nu lezen we alleen wat
   // er al binnen is en zijn we klaar bij het einde van de feed, bij de opgegeven lengte, als de server de
   // verbinding sluit of na 2 s zonder nieuwe tekst.
-  static uint8_t blok[512];
+  uint8_t blok[256];
   int32_t lengte = http.getSize();  // -1 = onbekend
   int32_t binnen = 0;               // precies het aantal gelezen bytes
   size_t rl = 0;                    // tekens in regel[]
@@ -1029,7 +1040,7 @@ bool haalOp(int welke) {
     binnen += k;
     for (int i = 0; i < k && !klaar; i++) {
       char c = (char)blok[i];
-      if (c != '\n' && rl < sizeof(regel) - 1) {
+      if (c != '\n' && rl < REGEL_MAX - 1) {
         regel[rl++] = c;
         continue;
       }
@@ -1045,10 +1056,10 @@ bool haalOp(int welke) {
     verwerkRegel(welke);
   }
   Serial.printf("Bron %d: ophalen duurde %lu ms\n", welke, (unsigned long)(millis() - t0));
-  verz.klaar();
+  verz->klaar();
   http.end();
-  Serial.printf("Bron %d: %d meldingen gelezen, %d voor ons\n", welke, verz.gelezen, verz.n);
-  return verz.gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
+  Serial.printf("Bron %d: %d meldingen gelezen, %d voor ons\n", welke, verz->gelezen, verz->n);
+  return verz->gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
 }
 
 // Storingsbericht (versie 5.1): meer dan 10 minuten geen feed of geen wifi -> pushbericht. Zonder wifi kan dat
@@ -1233,8 +1244,10 @@ void controleerNood(uint32_t nu) {
 }
 
 // HTTPS-GET naar een kleine JSON; leest hooguit cap-1 tekens. Geeft de lengte terug of -1 (code in fout).
-int noodHaal(const char *url, char *buf, size_t cap, int &fout) {
+// Met 'woord' komt de tekst in het woordgeheugen in plaats van in buf (zie Geheugen.h): dan is al het gewone geheugen vrij voor TLS.
+int noodHaal(const char *url, char *buf, size_t cap, int &fout, uint32_t *woord = nullptr) {
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.setInsecure();
   HTTPClient http;
   http.setTimeout(8000);
@@ -1248,13 +1261,18 @@ int noodHaal(const char *url, char *buf, size_t cap, int &fout) {
   WiFiClient *st = http.getStreamPtr();
   size_t len = 0;
   uint32_t t0 = millis();
-  while (len < cap - 1 && millis() - t0 < 10000 && (http.connected() || st->available())) {
+  int lang = http.getSize();  // -1 = onbekend. Alles binnen? Dan meteen klaar: sommige servers laten de verbinding open staan (5.55)
+  while (len < cap - 1 && (lang < 0 || (int)len < lang) && millis() - t0 < 10000 && (http.connected() || st->available())) {
     int a = st->available();
     if (a <= 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     if ((size_t)a > cap - 1 - len) a = cap - 1 - len;
-    len += st->readBytes(buf + len, a);
+    if (!woord) { len += st->readBytes(buf + len, a); continue; }
+    char b[256];
+    if (a > (int)sizeof(b)) a = sizeof(b);
+    a = st->readBytes(b, a);
+    for (int i = 0; i < a; i++) woordZet8(woord, len++, b[i]);
   }
-  buf[len] = 0;
+  if (!woord) buf[len] = 0;
   http.end();
   fout = 0;
   return (int)len;
@@ -1287,6 +1305,7 @@ void noodVerwerk(NoodMelding *l, int n, bool amber) {  // nieuwste staat bovenaa
   xSemaphoreGive(slot);
 }
 
+const int NOOD_MAX_TEKST = 12000;
 void haalNood() {
   static uint32_t volgende = 0;
   static uint8_t ronde = 0;
@@ -1296,25 +1315,39 @@ void haalNood() {
   if (WiFi.status() != WL_CONNECTED) return;
   if (!inst.noodAmber && !inst.noodVermist && !inst.noodNl) return;
   float lat = atof(WEER_LAT), lon = atof(WEER_LON);
-  char *buf = (char *)malloc(12000);
-  NoodMelding *l = (NoodMelding *)malloc(sizeof(NoodMelding) * 6);
-  if (!buf || !l) { free(buf); free(l); return; }
+  // 5.55: de tekst komt eerst in het woordgeheugen. Pas als de beveiligde verbinding weg is, komt er gewoon geheugen voor het lezen.
+  // Hiervoor hield dit 15 kB vast tijdens het verbinden, en dan was er nooit genoeg over: AMBER en NL-Alert kwamen niet binnen.
+  uint32_t *woord = woordPak(NOOD_MAX_TEKST, false);
+  if (!woord) return;
+  char *buf = nullptr;
+  NoodMelding *l = nullptr;
+  auto uitpakken = [&](int len) {
+    buf = (char *)malloc(len + 1);
+    l = (NoodMelding *)malloc(sizeof(NoodMelding) * 6);
+    if (!buf || !l) { free(buf); free(l); buf = nullptr; l = nullptr; return false; }
+    for (int i = 0; i < len; i++) buf[i] = woordLees8(woord, i);
+    buf[len] = 0;
+    return true;
+  };
   if (inst.noodAmber || inst.noodVermist) {
-    int len = noodHaal(NOOD_AMBER_URL, buf, 12000, noodFoutAmber);
-    if (len >= 0) {
+    int len = noodHaal(NOOD_AMBER_URL, nullptr, NOOD_MAX_TEKST, noodFoutAmber, woord);
+    if (len >= 0 && uitpakken(len)) {
       noodLaatsteAmber = millis() ? millis() : 1;
       noodVerwerk(l, noodLeesAmber(buf, l, 6, lat, lon, inst.noodVermist), true);
+      free(buf);
+      free(l);
     }
   }
   if (inst.noodNl && (ronde++ & 1) == 0 && tijdGeldig()) {  // NL-Alert om de twee minuten
-    int len = noodHaal(NOOD_NL_URL, buf, 12000, noodFoutNl);
-    if (len >= 0) {
+    int len = noodHaal(NOOD_NL_URL, nullptr, NOOD_MAX_TEKST, noodFoutNl, woord);
+    if (len >= 0 && uitpakken(len)) {
       noodLaatsteNl = millis() ? millis() : 1;
       noodVerwerk(l, noodLeesNl(buf, l, 6, lat, lon, inst.noodNl, 10.0f, (uint32_t)time(nullptr), 12), false);
+      free(buf);
+      free(l);
     }
   }
-  free(buf);
-  free(l);
+  free(woord);
 }
 
 void feedTaak(void *) {
@@ -1352,8 +1385,8 @@ void feedTaak(void *) {
         rtcFeed = 2;
         xSemaphoreTake(slot, portMAX_DELAY);
         // oudste eerst verwerken (de feed staat nieuwste bovenaan)
-        for (int i = verz.n - 1; i >= 0; i--) {
-          Melding &m = verz.gevonden[i];
+        for (int i = verz->n - 1; i >= 0; i--) {
+          Melding &m = verz->gevonden[i];
           int oud = minutenGeleden(m.tijd);
           if (oud < 0) continue;  // klok nog niet gezet: niet als gezien onthouden, volgende ronde opnieuw kijken (5.54)
           if (alGezien(m.sleutel) || oud > MAX_LEEFTIJD_MIN) continue;  // al gehad of te oud
@@ -1361,6 +1394,7 @@ void feedTaak(void *) {
         }
         xSemaphoreGive(slot);
       }
+      verzWeg();
       rtcFeed = 3;
       if (!(diagBits & 1)) haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
       // pushberichten versturen (buiten het slot: dat duurt even)
@@ -1578,7 +1612,7 @@ const char *WIEL_KLEIN[4][3] = {
     {"DDD", "CHC", "DDD"},
     {"CDD", "DHD", "DDC"}};
 #define AMBU_Y0 43                 // vak rechtsonder: y 43 t/m 61 (onder de lijn op y=41)
-uint16_t ambuVak[19][124];         // eerst hier tekenen, dan in één keer naar het scherm (knippert niet)
+uint32_t *ambuVak = nullptr;       // 19 rijen van 124, in het woordgeheugen: eerst hier tekenen, dan in één keer naar het scherm (knippert niet)
 int16_t ambuX0;
 
 // zwaailichten flitsen dubbel, links en rechts om en om: per 600 ms
@@ -1604,7 +1638,7 @@ uint16_t ambuKleur(char t, bool zwaai, uint32_t nu) {
   return ZWART;
 }
 void ambuZet(int16_t x, int16_t y, uint16_t k) {
-  if (x >= ambuX0 && x <= 125 && y >= AMBU_Y0 && y <= 61) ambuVak[y - AMBU_Y0][x - ambuX0] = k;
+  if (x >= ambuX0 && x <= 125 && y >= AMBU_Y0 && y <= 61) woordZet16(ambuVak, (y - AMBU_Y0) * 124 + x - ambuX0, k);
 }
 // Gemaakt met spr.py (zelfde sprites als in de telefoon-app en de monitor).
 const char *BRW_GROOT[17] = {
@@ -1775,26 +1809,30 @@ void bewaarTellingen() {
 #define LOG_BEWAAR 12
 void bewaarLogboek() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
-  static LogRegel b[LOG_BEWAAR];
+  LogRegel *b = (LogRegel *)malloc(LOG_BEWAAR * sizeof(LogRegel));
+  if (!b) return;  // volgende melding beter
   int n = logN < LOG_BEWAAR ? logN : LOG_BEWAAR;
-  for (int i = 0; i < n; i++) b[i] = logboek[(logPos - n + i + MAX_LOG) % MAX_LOG];  // oudste eerst
+  for (int i = 0; i < n; i++) b[i] = logboek.lees((logPos - n + i + MAX_LOG) % MAX_LOG);  // oudste eerst
   prefs.begin("log", false);
   prefs.putBytes("b", b, n * sizeof(LogRegel));
   prefs.end();
+  free(b);
 }
 void laadLogboek() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
-  static LogRegel b[LOG_BEWAAR];
+  LogRegel *b = (LogRegel *)malloc(LOG_BEWAAR * sizeof(LogRegel));
+  if (!b) return;
   prefs.begin("log", true);
   size_t l = prefs.getBytesLength("b");
-  if (l && l % sizeof(LogRegel) == 0 && l <= sizeof(b)) {
+  if (l && l % sizeof(LogRegel) == 0 && l <= LOG_BEWAAR * sizeof(LogRegel)) {
     prefs.getBytes("b", b, l);
     int n = l / sizeof(LogRegel);
-    for (int i = 0; i < n; i++) logboek[i] = b[i];
+    for (int i = 0; i < n; i++) logboek.zet(i, b[i]);
     logN = n;
     logPos = n % MAX_LOG;
   }
   prefs.end();
+  free(b);
 }
 // Nieuwe dag (of nieuw jaar)? Dan de oude dag in de geschiedenis (7 dagen) en opnieuw beginnen.
 // ---------- statistiek per uur en per weekdag (5.19), bewaard in het geheugen "stat"
@@ -2093,6 +2131,7 @@ bool jsonGetal(const char *s, const char *naam, float &uit) {
 }
 bool haalWeer() {
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.setInsecure();
   char url[260];
   snprintf(url, sizeof(url),
@@ -2272,6 +2311,7 @@ const uint16_t TV_POORTEN[] = {8008, 8009, 8001, 8002, 3000, 3001, 1925, 1926, 6
 int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *tags) {
   if (!inst.pushTopic[0] || WiFi.status() != WL_CONNECTED) return -1;
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.setInsecure();
   HTTPClient http;
   http.setTimeout(8000);
@@ -2372,10 +2412,11 @@ void pollAfstand() {
   if (!inst.pushAan || strlen(inst.pushTopic) < 16 || strlen(inst.pushTopic) > 40 || WiFi.status() != WL_CONNECTED) return;
   if (!isTijd(millis(), afstandVolgende)) return;
   afstandVolgende = millis() + 15000;
-  if (ESP.getMaxAllocHeap() < 45000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
+  if (ramVrij() < 44000 || ramBlok() < 17000) return;  // te weinig geheugen voor een beveiligde verbinding: overslaan
   String body;
   {
     WiFiClientSecure veilig;
+    veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
     veilig.setInsecure();
     HTTPClient http;
     http.setTimeout(8000);
@@ -2559,7 +2600,7 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
   int wiel = (nu / (groot ? 60 : 35)) % 4;
   uint32_t sch = nu / 30;
   for (int r = 0; r < 19; r++)
-    for (int c = 0; c < w; c++) ambuVak[r][c] = ZWART;
+    for (int c = 0; c < w; c++) woordZet16(ambuVak, r * 124 + c, ZWART);
   // weg: streepjes op de grond, schuiven naar links
   uint16_t weg = scherm->color565(80, 80, 80);
   if (!heli)
@@ -2605,7 +2646,7 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
     }
   }
   for (int r = 0; r < 19; r++)
-    for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, ambuVak[r][c]);
+    for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, woordLees16(ambuVak, r * 124 + c));
 }
 void tekenAmbulance(int16_t x0, bool zwaai, uint32_t nu) { tekenVoertuig(D_AMBU, x0, zwaai, nu); }
 
@@ -3378,9 +3419,11 @@ void tekenLaatste() {
   OvRij rij[5];
   int n = 0;
   for (int i = 1; i <= logN && n < 5; i++) {
-    const LogRegel &lr = logboek[(logPos - i + MAX_LOG) % MAX_LOG];
+    static LogRegel kop[5];  // de rijen wijzen hiernaar
+    LogRegel &lr = kop[n];
+    lr = logboek.lees((logPos - i + MAX_LOG) % MAX_LOG);
     if (!strncmp(lr.omschrijving, "UPDATE", 6)) continue;  // een update van hetzelfde incident telt niet apart
-    rij[n++] = {lr.dienst, lr.prio, lr.tijd, lr.plaats};  // wijst naar het logboek zelf: niets kopiëren
+    rij[n++] = {lr.dienst, lr.prio, lr.tijd, lr.plaats};
   }
   tekenOverzicht(scherm, rij, n, nachtRoodNu());
 }
@@ -3393,11 +3436,10 @@ void tekenMelding(uint32_t nu, bool alles);
 void tekenBericht(uint32_t nu, bool alles);
 bool inrolStap(uint32_t start, uint32_t nu, bool melding) {
   static bool bezig = false;
-  if (!bezig && (ramVrij() < 28000 || ramBlok() < 17000)) return false;  // geheugen is krap (buffer is 16 kB): meteen tonen
   if (!start) { bezig = false; return false; }
   uint32_t duur = verstreken(nu, start);
   if (duur > ROL_MS) {
-    if (!bezig) return false;
+    if (!bezig) { scherm->geefBuf(); return false; }  // 5.55: ook de strook van een rollende klok loslaten
     bezig = false;  // laatste beeld, op de eindplek, nog één keer door het geheugen: daarna tekent loop() zoals altijd verder
     bool buf = scherm->startBuf(0, 63);
     scherm->versprong(0);
@@ -3817,6 +3859,28 @@ void jsGetal(String &o, const char *naam, long waarde, bool komma) {
   o += waarde;
 }
 
+// Inhoud naar de telefoon sturen (5.55). De gewone write() van de bibliotheek wacht tot 10 s op een telefoon die weggevallen is, en al
+// die tijd staat het beeld stil. Nu: 5 s zonder enige voortgang en we geven het op.
+bool stuurRuw(const uint8_t *p, size_t n) {
+  WiFiClient &c = server.client();
+  uint32_t t0 = millis();
+  while (n) {
+    int fd = c.fd();
+    if (fd < 0) return false;
+    int w = send(fd, p, n > 1436 ? 1436 : n, MSG_DONTWAIT);
+    if (w > 0) { p += w; n -= w; t0 = millis(); continue; }
+    if (w < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != ENOMEM && errno != ENOBUFS) { c.stop(); return false; }
+    if (millis() - t0 > 5000) { c.stop(); ruimDodeVerbindingen(true); return false; }
+    delay(5);
+  }
+  return true;
+}
+void stuurPagina(const uint8_t *p, size_t n) {
+  server.setContentLength(n);
+  server.send(200, "text/html; charset=utf-8", "");
+  stuurRuw(p, n);
+}
+
 void stuurJson(const String &s) {
   // Is het geheugen te krap om het antwoord op te bouwen, dan blijft de tekst leeg of afgekapt: dat meteen duidelijk
   // melden (5.30) in plaats van een kapot antwoord waar de app "geen verbinding" van maakt.
@@ -3830,15 +3894,7 @@ void stuurJson(const String &s) {
   // de app kreeg dan een afgekapt antwoord ("antwoord onleesbaar"). Zelf schrijven en op een volle buffer wachten.
   server.setContentLength(s.length());
   server.send(200, "application/json", "");
-  WiFiClient &c = server.client();
-  const char *p = s.c_str();
-  size_t n = s.length();
-  uint32_t t0 = millis();
-  while (n && c.connected() && millis() - t0 < 8000) {
-    size_t w = c.write((const uint8_t *)p, n > 1436 ? 1436 : n);
-    if (w) { p += w; n -= w; t0 = millis(); }
-    else delay(5);
-  }
+  stuurRuw((const uint8_t *)s.c_str(), s.length());
 }
 void stuurOk() { stuurJson("{\"ok\":1}"); }
 void stuurFout(const char *waarom) {
@@ -3861,7 +3917,7 @@ void paginaHoofd() {
   // 5 minuten in het geheugen van de telefoon: openen kost dan geen verbinding met de lichtkrant (13 dec).
   // Daarna vraagt de telefoon met de ETag of er iets nieuws is (304 = niets opnieuw sturen).
   server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)PAGINA_GZ, PAGINA_GZ_LEN);
+  stuurPagina((const uint8_t *)PAGINA_GZ, PAGINA_GZ_LEN);
 }
 
 void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lichtkrant: alles live, zonder omweg via ntfy
@@ -3874,7 +3930,7 @@ void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lich
   server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("ETag", SEINPOST_ETAG);
   server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)SEINPOST_GZ, SEINPOST_GZ_LEN);
+  stuurPagina((const uint8_t *)SEINPOST_GZ, SEINPOST_GZ_LEN);
 }
 
 // ---------- Papa-pagina (versie 5.42): http://lichtkrant.local/papa
@@ -3890,7 +3946,7 @@ void paginaPapa() {
   server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("ETag", PAPA_ETAG);
   server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)PAPA_GZ, PAPA_GZ_LEN);
+  stuurPagina((const uint8_t *)PAPA_GZ, PAPA_GZ_LEN);
 }
 void apiPapaStatus() {
   String o = "{";
@@ -3962,6 +4018,7 @@ String bouwStatus() {
   jsGetal(o, "ram", ramVrij(), true);  // 5.51: alleen bruikbaar geheugen
   jsGetal(o, "ramMin", ramMin(), true);
   jsGetal(o, "ramBlok", ramBlok(), true);
+  jsGetal(o, "dood", dodeVerbindingen, true);
   jsGetal(o, "tlsWeg", tlsGeweigerd, true);
   {
     nvs_stats_t ns;
@@ -3987,7 +4044,7 @@ String bouwStatus() {
   jsVeld(o, "crash", crashInfo, true);
   jsGetal(o, "dg", diagBits, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)(verstreken(millis(), laatsteSucces) / 1000) : -1, true);
-  jsGetal(o, "laatsteMelding", logN ? (long)logboek[(logPos - 1 + MAX_LOG) % MAX_LOG].wanneer : 0, true);
+  jsGetal(o, "laatsteMelding", logN ? (long)logboek.lees((logPos - 1 + MAX_LOG) % MAX_LOG).wanneer : 0, true);
   jsGetal(o, "nu", tijdGeldig() ? (long)time(nullptr) : 0, true);
   jsGetal(o, "wacht", nWacht, true);
   jsGetal(o, "weerOk", weer.geldig ? 1 : 0, true);
@@ -4120,7 +4177,7 @@ void apiMeldingen() {
   o += '[';
   xSemaphoreTake(slot, portMAX_DELAY);
   for (int i = 0; i < logN; i++) {
-    const LogRegel &m = logboek[(logPos - 1 - i + MAX_LOG) % MAX_LOG];
+    const LogRegel m = logboek.lees((logPos - 1 - i + MAX_LOG) % MAX_LOG);
     if (i) o += ',';
     o += '{';
     jsVeld(o, "t", m.tijd, false);
@@ -4983,6 +5040,7 @@ int haalGithub(String url, String &eind, String *body) {
   int mislukt = 0;
   for (int stap = 0; stap < 5; stap++) {
     WiFiClientSecure veilig;
+    veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
     // 5.44: het certificaat van GitHub wordt nu echt gecontroleerd (ingebouwde lijst met vertrouwde instanties). Zonder dit kon
     // iemand op het thuisnetwerk zich als GitHub voordoen en een eigen programma laten installeren.
     if (!tijdGeldig()) return -104;  // een certificaat controleren kan alleen met de juiste tijd
@@ -5133,6 +5191,7 @@ void autoBijwerken() {
   updateScherm("NIEUWE VERSIE...", 0);
 
   WiFiClientSecure veilig;
+  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.useBuiltinCACertBundle();  // 5.44: certificaat controleren (tijd is al gecontroleerd door haalGithub hierboven)
   veilig.setTimeout(20);
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
@@ -5530,6 +5589,9 @@ void setup() {
   Serial.printf("Start: %s\n", herstartLaatste);
   if (crashInfo[0]) Serial.printf("Laatste crash: %s\n", crashInfo);
   slot = xSemaphoreCreateMutex();
+  logboek.begin();
+  recent.begin();
+  ambuVak = woordPak(19 * 124 * 2, true);
   laadInstellingen();
   laadPlanning();
   laadTellingen();
@@ -5719,7 +5781,8 @@ void geheugenVol() {
   uint32_t nu = millis();
   if (nu - laatst > 1000) begin = nu;
   laatst = nu;
-  if (nu - begin > 8000) {
+  ruimDodeVerbindingen(true);  // 5.55: vaak zit het geheugen vast in verbindingen van een telefoon die weg is
+  if (nu - begin > 20000) {
     static bool al = false;
     if (al) ESP.restart();  // ook het bewaren van de reden lukt niet meer
     al = true;
@@ -5813,6 +5876,10 @@ void bewaak() {
       if (!heap_caps_check_integrity(MALLOC_CAP_INTERNAL, false)) { Serial.println("Geheugenlijst kapot: herstart"); herstartMet("heap kapot"); }
     }
   }
+  {
+    static uint32_t vorigeRuim = 0;
+    if (nu - vorigeRuim >= 1000) { vorigeRuim = nu; ruimDodeVerbindingen(); }
+  }
   if (verstreken(nu, feedHartslag) > FEED_VAST_MS) { Serial.println("Feed-taak loopt vast: herstart"); herstartMet("feed-taak vast"); }
   // in de instelmodus of tijdens het wisselen van wifi niet opnieuw starten
   if (WiFi.status() != WL_CONNECTED && !apModus && wifiPoging != WP_BEZIG) {
@@ -5858,6 +5925,7 @@ void meetLoop() {
 
 void loop() {
   uint32_t m0 = millis();
+  lusHartslag = m0;
   rtcLus = 1;
   if (!(diagBits & 8)) ArduinoOTA.handle();
   if (otaBezig) return;

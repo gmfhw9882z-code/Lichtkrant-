@@ -1043,7 +1043,7 @@ function toonStatus(s){
   if(s.inst.rt&&s.rea&&s.rea.d>=0)r.push(["Zonder reanimatie",s.rea.d+(s.rea.d===1?" dag":" dagen")+(s.rea.r?" \u00b7 langste "+s.rea.r:"")]);
   if(s.inst.sa||s.inst.tz)r.push(["Thuis",(s.inst.sa?(s.thuis?"telefoon thuis":"niemand thuis: stil"):"")+(s.inst.tz?(s.inst.sa?" \u00b7 ":"")+(s.tvAan?"tv aan: zachter":"tv uit"):"")]);
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
-  r.push(["Geheugen",Math.round(s.heap/1024)+" kB vrij"+(s.heapMin?" \u00b7 laagste "+Math.round(s.heapMin/1024)+" kB \u00b7 groot blok "+Math.round(s.heapBlok/1024)+" kB":"")]);
+  r.push(["Geheugen",Math.round((s.ram||s.heap)/1024)+" kB vrij"+((s.ramMin||s.heapMin)?" \u00b7 laagste "+Math.round((s.ramMin||s.heapMin)/1024)+" kB \u00b7 groot blok "+Math.round((s.ramBlok||s.heapBlok)/1024)+" kB":"")]);
   if(s.uren){const u=s.uren,w=s.wdagen,tot=u.reduce((a,b)=>a+b,0);if(tot>0){const mu=u.indexOf(Math.max(...u)),mw=w.indexOf(Math.max(...w)),nm=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];r.push(["Drukste uur",mu+":00\u2013"+(mu+1)+":00 ("+u[mu]+" van "+tot+" meldingen)"]);r.push(["Drukste dag",nm[mw]+" ("+w[mw]+" meldingen)"])}}
   if(s.record)r.push(["Vandaag","drukste dag van deze maand"]);
   if(s.stroom<100)r.push(["Stroom","helderheid tijdelijk lager ("+s.stroom+"%): veel wit op het scherm"]);
@@ -1849,7 +1849,7 @@ async function verversNu(){
   $("lichtInfo").textContent="Licht in de kamer nu: "+s.licht+" · helderheid nu "+s.helder+" van 255";
   $("wifiNu").innerHTML=s.modus==="ap"?'Instelmodus: de lichtkrant heeft zijn eigen wifi aangezet. Kies hieronder je thuisnetwerk.':`Verbonden met <b>${esc(s.ssid)}</b> ${balk(s.rssi)}<br><span class="mut">Adres: lichtkrant.local of ${esc(s.ip)}</span>`;
   const u=s.uptime,uu=Math.floor(u/3600),mm=Math.floor(u%3600/60);
-  $("over").innerHTML=`Versie ${esc(s.v)} · aan sinds ${uu} uur ${mm} min · vrij geheugen ${Math.round(s.heap/1024)} kB<br>Adres: lichtkrant.local of ${esc(s.ip)}`;
+  $("over").innerHTML=`Versie ${esc(s.v)} · aan sinds ${uu} uur ${mm} min · vrij geheugen ${Math.round((s.ram||s.heap)/1024)} kB<br>Adres: lichtkrant.local of ${esc(s.ip)}`;
 }
 function toonChips(s){
   const c=$("chips");
