@@ -1858,7 +1858,8 @@ void bewaarStat() {
   sp.end();
 }
 // "Vandaag de drukste dag van de maand" (minstens 8 meldingen)
-bool recordVandaag() { return vandaagT.tot >= 8 && vandaagT.tot > statMaandMax; }
+// Niet op de eerste dag: dan is er nog niets om mee te vergelijken en stond het er elke 1e van de maand, ook op nieuwjaarsdag (5.57).
+bool recordVandaag() { return vandaagT.tot >= 8 && statMaandMax && vandaagT.tot > statMaandMax; }
 
 void controleerTellingDag() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -2216,10 +2217,12 @@ int weerSoort(int code, bool nacht) {
 }
 
 // ---------- zonsopkomst en -ondergang (NOAA-benadering), voor de helderheid
-int zonOpMin = -1, zonOnderMin = -1, zonDag = -1;
+int zonOpMin = -1, zonOnderMin = -1, zonUur = -1;
 void berekenZon(const TijdNu &t) {
-  if (zonDag == t.ydag) return;
-  zonDag = t.ydag;
+  // Elk uur opnieuw. Dat was een keer per dag, om middernacht: op de dag dat de zomer- of wintertijd ingaat (28 maart en 31 oktober 2027)
+  // stonden zonsopkomst en -ondergang daardoor de hele dag een uur verkeerd (5.57).
+  if (zonUur == t.ydag * 24 + t.uur) return;
+  zonUur = t.ydag * 24 + t.uur;
   const float lat = atof(WEER_LAT) * DEG_TO_RAD, lon = atof(WEER_LON);
   float g = 2 * PI / 365.0f * t.ydag;
   float eqt = 229.18f * (0.000075f + 0.001868f * cos(g) - 0.032077f * sin(g) - 0.014615f * cos(2 * g) - 0.040849f * sin(2 * g));
@@ -2687,7 +2690,7 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
     scherm->fillScreen(ZWART);
     TijdNu t = tijdNu();
     char j[24];
-    snprintf(j, sizeof(j), "%d", t.ok ? t.jaar : 2027);
+    if (t.ok) snprintf(j, sizeof(j), "%d", t.jaar); else j[0] = 0;  // klok nog niet gezet: liever geen jaar dan een verkeerd jaar (5.57)
     if (vuurRegel1) kopie(j, vuurRegel1, sizeof(j));
     inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
     inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
