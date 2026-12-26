@@ -38,8 +38,8 @@ uint32_t *woordPak(size_t bytes, bool ookGewoon) {
 // versturen en houdt daar per verbinding tot 6 kB voor vast. Een paar van die verbindingen maakten het geheugen op: herstart
 // "geheugen op" (26 dec). Hier: na een paar vergeefse pogingen (10 tot 20 s) weg ermee, en bij krap geheugen al eerder.
 volatile uint32_t dodeVerbindingen = 0;
-void ruimDodeVerbindingen() {
-  unsigned grens = ramVrij() < 14000 ? 2 : 4;
+void ruimDodeVerbindingen(bool nu) {
+  unsigned grens = nu || ramVrij() < 25000 ? 2 : 4;
   LOCK_TCPIP_CORE();
   for (int ronde = 0; ronde < 16; ronde++) {
     struct tcp_pcb *p = tcp_active_pcbs;

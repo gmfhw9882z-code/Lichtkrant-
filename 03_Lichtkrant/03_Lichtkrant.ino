@@ -3870,7 +3870,7 @@ bool stuurRuw(const uint8_t *p, size_t n) {
     int w = send(fd, p, n > 1436 ? 1436 : n, MSG_DONTWAIT);
     if (w > 0) { p += w; n -= w; t0 = millis(); continue; }
     if (w < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != ENOMEM && errno != ENOBUFS) { c.stop(); return false; }
-    if (millis() - t0 > 5000) { c.stop(); return false; }
+    if (millis() - t0 > 5000) { c.stop(); ruimDodeVerbindingen(true); return false; }
     delay(5);
   }
   return true;
@@ -5781,7 +5781,7 @@ void geheugenVol() {
   uint32_t nu = millis();
   if (nu - laatst > 1000) begin = nu;
   laatst = nu;
-  ruimDodeVerbindingen();  // 5.55: vaak zit het geheugen vast in verbindingen van een telefoon die weg is
+  ruimDodeVerbindingen(true);  // 5.55: vaak zit het geheugen vast in verbindingen van een telefoon die weg is
   if (nu - begin > 20000) {
     static bool al = false;
     if (al) ESP.restart();  // ook het bewaren van de reden lukt niet meer
