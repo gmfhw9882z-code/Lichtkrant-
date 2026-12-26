@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Spotify koppelen aan de lichtkrant</title>
+<style>
+:root{--bg:#0d0f14;--kaart:#171a22;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--op-acc:#1a1000;--fout:#ff6b6b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:480px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;font-weight:600;margin:0 0 12px}
+.kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:16px;padding:16px}
+p{margin:0 0 12px}.mut{color:var(--mut);font-size:14px}.fout{color:var(--fout)}
+a.knop{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;background:var(--acc);color:var(--op-acc);font-weight:600;font-size:17px;text-decoration:none;margin-top:4px}
+a.knop:focus-visible{outline:2px solid var(--tekst);outline-offset:2px}
+code{word-break:break-all;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Spotify koppelen aan de lichtkrant</h1>
+  <div class="kaart">
+    <p id="tekst" role="status">Even geduld…</p>
+    <a class="knop" id="knop" href="#" hidden></a>
+    <p class="mut" id="uitleg" style="margin:12px 0 0" hidden></p>
+  </div>
+</main>
+<script>
+"use strict";
+// Deze pagina doet alleen het inloggen bij Spotify (OAuth met PKCE, dus zonder geheim wachtwoord van de app). Hij staat op GitHub
+// omdat Spotify een https-adres eist; de sleutel gaat daarna terug naar je lichtkrant thuis, in het stuk achter # van het adres.
+// Er wordt niets ergens anders naartoe gestuurd dan naar Spotify.
+const $=id=>document.getElementById(id);
+const HIER=location.origin+location.pathname;
+function toon(t,knop,naar,uitleg,fout){
+  $("tekst").textContent=t;$("tekst").className=fout?"fout":"";
+  $("knop").hidden=!knop;if(knop){$("knop").textContent=knop;$("knop").href=naar}
+  $("uitleg").hidden=!uitleg;$("uitleg").textContent=uitleg||"";
+}
+// Alleen terug naar een adres op je eigen netwerk: anders zou iemand met een nepkoppeling je sleutel kunnen laten opsturen
+function thuisAdres(a){
+  try{
+    const u=new URL(a);
+    if(u.protocol!=="http:"||u.port||u.username||u.password)return null;
+    const h=u.hostname,m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+    const prive=m&&m.slice(1).every(x=>+x<256)&&(+m[1]===10||(+m[1]===192&&+m[2]===168)||(+m[1]===172&&+m[2]>=16&&+m[2]<=31));
+    return h==="lichtkrant.local"||prive?u.origin+"/":null;
+  }catch(e){return null}
+}
+const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const toeval=n=>b64(crypto.getRandomValues(new Uint8Array(n)));
+const onthoud={lees(){try{return JSON.parse(sessionStorage.getItem("lk_spotify")||"null")}catch(e){return null}},
+  zet(v){try{v?sessionStorage.setItem("lk_spotify",JSON.stringify(v)):sessionStorage.removeItem("lk_spotify");return true}catch(e){return false}}};
+async function start(){
+  const q=new URLSearchParams(location.search);
+  const terugNaarApp=a=>thuisAdres(a)||"http://lichtkrant.local/";
+  if(q.has("ci")){  // stap 1: vanuit de app van de lichtkrant
+    const ci=q.get("ci"),terug=thuisAdres(q.get("terug")),n=q.get("n")||"";
+    if(!/^[A-Za-z0-9]{32}$/.test(ci)||!terug){toon("Deze koppeling klopt niet. Begin opnieuw in de app van de lichtkrant.","Naar de lichtkrant","http://lichtkrant.local/",null,true);return}
+    const v={ci,terug,n,geheim:toeval(48),staat:toeval(16)};
+    if(!onthoud.zet(v)){toon("Je browser bewaart niets (privévenster?). Open deze pagina in een gewoon venster.",null,null,null,true);return}
+    const uitdaging=b64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v.geheim))));
+    const naar="https://accounts.spotify.com/authorize?"+new URLSearchParams({response_type:"code",client_id:ci,scope:"user-read-currently-playing",redirect_uri:HIER,state:v.staat,code_challenge_method:"S256",code_challenge:uitdaging});
+    toon("Log in bij Spotify en geef toestemming. De lichtkrant mag alleen zien welk nummer er speelt.","Inloggen bij Spotify",naar,"Daarna kom je vanzelf terug bij je lichtkrant op "+terug);
+    return;
+  }
+  const v=onthoud.lees();
+  if(q.has("error")){history.replaceState(null,"",HIER);toon("Spotify gaf geen toestemming ("+q.get("error")+").","Terug naar de lichtkrant",terugNaarApp(v&&v.terug),null,true);return}
+  if(q.has("code")){  // stap 2: terug van Spotify
+    const code=q.get("code"),staat=q.get("state");
+    history.replaceState(null,"",HIER);
+    if(!v||staat!==v.staat){toon("Dit hoort niet bij een koppeling die hier is begonnen. Begin opnieuw in de app van de lichtkrant.","Naar de lichtkrant","http://lichtkrant.local/",null,true);return}
+    onthoud.zet(null);
+    let j;
+    try{
+      const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:HIER,client_id:v.ci,code_verifier:v.geheim})});
+      j=await r.json();
+      if(!r.ok||!j.refresh_token)throw new Error(j.error_description||j.error||"HTTP "+r.status);
+    }catch(e){toon("Koppelen mislukt: "+e.message,"Terug naar de lichtkrant",v.terug,null,true);return}
+    const terug=thuisAdres(v.terug);if(!terug)return;
+    const naar=terug+"#"+new URLSearchParams({sp:j.refresh_token,ci:v.ci,n:v.n});
+    toon("Gelukt. Je gaat terug naar de lichtkrant.","Terug naar de lichtkrant",naar,"Gebeurt er niets? Tik op de knop terwijl je op je eigen wifi zit.");
+    setTimeout(()=>location.assign(naar),600);
+    return;
+  }
+  toon("Begin in de app van je lichtkrant: tabblad Scherm, kaart Spotify, en tik op Koppel met Spotify.","Naar de lichtkrant","http://lichtkrant.local/");
+}
+start();
+</script>
+</body>
+</html>
