@@ -1863,7 +1863,8 @@ void bewaarStat() {
   sp.end();
 }
 // "Vandaag de drukste dag van de maand" (minstens 8 meldingen)
-bool recordVandaag() { return vandaagT.tot >= 8 && vandaagT.tot > statMaandMax; }
+// Niet op de eerste dag: dan is er nog niets om mee te vergelijken en stond het er elke 1e van de maand, ook op nieuwjaarsdag (5.56.1).
+bool recordVandaag() { return vandaagT.tot >= 8 && statMaandMax && vandaagT.tot > statMaandMax; }
 
 void controleerTellingDag() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -2091,6 +2092,7 @@ int telEenheden(const char *e) {
 
 // Elke minuut: verjaardag (08:00, 12:00, 18:00), dagoverzicht (22:00), vuurwerk (1 januari 00:00).
 uint32_t feestTot = 0;
+bool nieuwjaar = false;  // het vuurwerk van 1 januari loopt, of wacht tot een melding van het scherm is
 int laatsteExtraMinuut = -1;
 void controleerExtra() {
   TijdNu t = tijdNu();
@@ -2107,6 +2109,7 @@ void controleerExtra() {
   }
   if (t.maand == 1 && t.dag == 1 && t.uur == 0 && t.min == 0 && t.sec < 50 && inst.vuurwerk) {
     feestTot = millis() + 60000;
+    nieuwjaar = true;
     schermOpnieuw = true;
   }
 }
@@ -2221,10 +2224,12 @@ int weerSoort(int code, bool nacht) {
 }
 
 // ---------- zonsopkomst en -ondergang (NOAA-benadering), voor de helderheid
-int zonOpMin = -1, zonOnderMin = -1, zonDag = -1;
+int zonOpMin = -1, zonOnderMin = -1, zonUur = -1;
 void berekenZon(const TijdNu &t) {
-  if (zonDag == t.ydag) return;
-  zonDag = t.ydag;
+  // Elk uur opnieuw. Dat was een keer per dag, om middernacht: op de dag dat de zomer- of wintertijd ingaat (28 maart en 31 oktober 2027)
+  // stonden zonsopkomst en -ondergang daardoor de hele dag een uur verkeerd (5.56.1).
+  if (zonUur == t.ydag * 24 + t.uur) return;
+  zonUur = t.ydag * 24 + t.uur;
   const float lat = atof(WEER_LAT) * DEG_TO_RAD, lon = atof(WEER_LON);
   float g = 2 * PI / 365.0f * t.ydag;
   float eqt = 229.18f * (0.000075f + 0.001868f * cos(g) - 0.032077f * sin(g) - 0.014615f * cos(2 * g) - 0.040849f * sin(2 * g));
@@ -2692,7 +2697,7 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
     scherm->fillScreen(ZWART);
     TijdNu t = tijdNu();
     char j[24];
-    snprintf(j, sizeof(j), "%d", t.ok ? t.jaar : 2027);
+    if (t.ok) snprintf(j, sizeof(j), "%d", t.jaar); else j[0] = 0;  // klok nog niet gezet: liever geen jaar dan een verkeerd jaar (5.56.1)
     if (vuurRegel1) kopie(j, vuurRegel1, sizeof(j));
     inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
     inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
@@ -5960,7 +5965,7 @@ void loop() {
   if (bericht.actief && bericht.duurMs && verstreken(nu, bericht.start) >= bericht.duurMs) { bericht.actief = false; schermOpnieuw = true; }
   if (tekening.actief && tekening.duurMs && verstreken(nu, tekening.start) >= tekening.duurMs) { tekening.actief = false; schermOpnieuw = true; }
   if (effectAan && effectTot && (int32_t)(nu - effectTot) >= 0) stopEffect();
-  if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
+  if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; nieuwjaar = false; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
 
   uint32_t w0 = millis();
   rtcLus = 5;
@@ -5972,6 +5977,9 @@ void loop() {
   controleerExtra();
   controleerNood(nu);
   controleerDuur();
+  // Staat er om middernacht net een melding op het scherm, dan gaat die voor. Het vuurwerk was dan voorbij voor je het zag; nu begint het
+  // zodra de meldingen klaar zijn (tot 01:00). Het geheugen van het vuurwerk is zolang vrij (5.56.1).
+  if (nieuwjaar && feestTot && !showAan && heeftHuidig && tijdNu().uur == 0) { feestTot = millis() + 60000; stopVuurwerk(); }
   nu = millis();  // deze kunnen net een bericht of melding gestart hebben
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !effectAan && !feestTot && !spel);
