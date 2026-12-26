@@ -99,7 +99,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.55 (26 dec)"
+#define VERSIE "5.56 (26 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -2904,7 +2904,7 @@ void tekenMelding(uint32_t nu, bool alles) {
   }
   int eh = telEenheden(m.eenheden);
   float afstKm = 0, afstGr = 0;
-  bool metAfstand = plaatsAfstand(m.plaats, afstKm, afstGr);
+  bool metAfstand = m.dienst != D_AMBU && plaatsAfstand(m.plaats, afstKm, afstGr);  // 5.56: gewone ambulance toont geen afstand meer, MMT, brandweer en politie wel
   bool groot = m.grip > 0 || eh >= 4;
   // Lifeliner: eerst vliegt de helikopter over het scherm, daarna de melding
   if (inst.heli && m.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) {
