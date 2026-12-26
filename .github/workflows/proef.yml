@@ -24,10 +24,8 @@ jobs:
           F=esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashMode=dio,FlashFreq=40
           W='compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc'
           git checkout -q origin/main -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant
-          python3 proef/net/maak.py /tmp/oud bouw/Oud tijd
           python3 proef/net/maak.py 03_Lichtkrant bouw/Nieuw tijd
           python3 proef/net/maak.py 03_Lichtkrant bouw/Vaak vaak
-          for d in Oud Nieuw; do arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/$d bouw/$d & done; wait
-          arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/Vaak bouw/Vaak
+          for d in Nieuw Vaak; do arduino-cli compile --fqbn $F --build-property "$W" --output-dir uit/$d bouw/$d & done; wait
       - uses: actions/upload-artifact@v4
         with: {name: "uit-${{ matrix.core }}", path: uit, retention-days: 3}
