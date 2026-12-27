@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0f14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data:;connect-src 'self';form-action 'self';base-uri 'none'">
+<meta name="description" content="Bediening van de lichtkrant: berichten, geluid, scherm en meldingen.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Lichtkrant">
@@ -13,7 +15,10 @@
 <title>Lichtkrant</title>
 <meta name="claude:search" content="Telefoonbediening voor een zelfgebouwde ledlichtkrant van 128 bij 64 punten. Je typt een bericht, kiest een kleur en een deuntje en ziet een voorbeeld op een nagebootst ledscherm; verder helderheid, geluid, meldingsduur, eigen melodieen en wifi instellen. Donkere mobiele app met tabbladen onderaan.">
 <style>
-:root{--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff5a5a;--rand:#5f6678;--r:16px;--ease:cubic-bezier(.2,.7,.2,1)}
+:root{--sq:1}
+/* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
+@supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
+:root{--sk:#2a2f3b;--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff5a5a;--rand:#5f6678;--r:calc(16px*var(--sq));--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
@@ -24,123 +29,134 @@ h2{font-size:16px;margin:0 0 8px;color:var(--tekst);font-weight:500}
 p{margin:0 0 8px}.mut{color:var(--mut);font-size:14px}
 .kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:var(--r);padding:16px;margin:12px 0}
 .kop{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;height:28px;padding:0 12px;border-radius:14px;background:var(--kaart2);color:var(--mut);border:1px solid var(--lijn);white-space:nowrap}
-.punt{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;min-height:28px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;height:28px;padding:0 12px;border-radius:calc(14px*var(--sq));background:var(--kaart2);color:var(--mut);border:1px solid var(--lijn);white-space:nowrap}
+.punt{width:8px;height:8px;border-radius:50%;corner-shape:round;background:currentColor;flex:none}
 svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .chip.ok{color:var(--ok)}.chip.warn{color:var(--acc)}.chip.fout{color:var(--fout)}
-.paneel{background:#050507;border-radius:12px;padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222}
+.paneel{background:#050507;border-radius:calc(12px*var(--sq));padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222}
 .plak{position:sticky;top:env(safe-area-inset-top);z-index:4;background:var(--bg);padding:6px 0 4px;margin:0 -2px}
 canvas.led{width:100%;aspect-ratio:2/1;display:block}
-textarea,input[type=text],input[type=password],select{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:12px;outline:none;appearance:none;-webkit-appearance:none}
+textarea,input[type=text],input[type=password],select{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:12px;outline:none;appearance:none;-webkit-appearance:none}
 textarea:focus,input:focus,select:focus{border-color:var(--acc)}
 textarea{resize:vertical;min-height:64px}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
 label.veld{display:block;margin:16px 0 8px;font-size:14px;color:var(--mut)}
 .rij{display:flex;gap:8px;align-items:center}
-.teller{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mut);margin-top:4px}.teller span:last-child{font-variant-numeric:tabular-nums}
+.teller{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mut);margin-top:4px}.teller span:last-child{font-variant-numeric:tabular-nums}
 .snel{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}.snel::-webkit-scrollbar{display:none}
 .snel button{flex:none}
-button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:8px 12px;cursor:pointer;transition:transform .08s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
+button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:8px 12px;cursor:pointer;transition:transform .08s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:active{transform:scale(.97)}
-button.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border:0;font-weight:600;font-size:17px;height:52px;padding:0 16px;border-radius:12px;margin-top:16px}
+button.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border:0;font-weight:600;font-size:16px;height:52px;padding:0 16px;border-radius:calc(12px*var(--sq));margin-top:16px}
 button.hoofd:active,button.acc:active{background:var(--acc-druk)}
 button.acc{background:var(--acc);color:var(--op-acc);border-color:transparent;font-weight:500}
 button.hoofd:disabled{opacity:.5}
-button.klein{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;min-height:36px;padding:0 12px;border-radius:10px}
+button.klein{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;min-height:44px;padding:0 12px;border-radius:calc(10px*var(--sq))}
 button.rood{color:var(--fout)}
-.kleuren{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
-.kleur{width:100%;max-width:38px;aspect-ratio:1;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:0 0 0 1px var(--lijn);justify-self:center}
+.kleuren{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.kleur{width:100%;max-width:44px;aspect-ratio:1;border-radius:50%;corner-shape:round;border:2px solid transparent;padding:0;box-shadow:0 0 0 1px var(--lijn);justify-self:center}
 .kleur.aan{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .kleur.eigen{display:grid;place-items:center}.kleur.eigen svg.i{width:18px;height:18px}
-.emojis{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:8px;padding:8px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
-.emojis button{font-size:22px;line-height:1;min-height:40px;padding:0;background:transparent;border:0;border-radius:8px}
+.emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin-top:8px;padding:8px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));animation:in .18s var(--ease)}
+.emojis button{font-size:22px;line-height:1;min-height:44px;min-width:44px;padding:0;background:transparent;border:0;border-radius:calc(8px*var(--sq))}
 .emojis button:active{background:var(--lijn)}
-.bewerk{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
+.bewerk{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));animation:in .18s var(--ease)}
 .bewerk .kleurrij{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--lijn)}.bewerk .kleurrij span{flex:1}
-.bewerk .kleurrij button{width:44px;height:32px;border-radius:8px;padding:0;border:1px solid var(--rand)}
-.kiezer{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;animation:in .18s var(--ease)}
-.sv{position:relative;height:160px;border-radius:10px;touch-action:none;cursor:crosshair;overflow:hidden}
+.bewerk .kleurrij button{width:44px;height:44px;border-radius:calc(8px*var(--sq));padding:0;border:1px solid var(--rand)}
+.kiezer{margin-top:12px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));animation:in .18s var(--ease)}
+.sv{position:relative;height:160px;border-radius:calc(10px*var(--sq));touch-action:none;cursor:crosshair;overflow:hidden}
 .sv:before,.sv:after{content:"";position:absolute;inset:0}
 .sv:before{background:linear-gradient(to right,#fff,rgba(255,255,255,0))}.sv:after{background:linear-gradient(to top,#000,rgba(0,0,0,0))}
-.greep{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 1px 4px rgba(0,0,0,.5);z-index:1;pointer-events:none}
-input.tint{-webkit-appearance:none;appearance:none;display:block;height:28px;border-radius:14px;margin:14px 0 12px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-input.tint::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:transparent;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
-input.tint::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:transparent;border:3px solid #fff}
-.staal{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.greep{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border:3px solid #fff;border-radius:50%;corner-shape:round;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 1px 4px rgba(0,0,0,.5);z-index:1;pointer-events:none}
+input.tint{-webkit-appearance:none;appearance:none;display:block;height:44px;padding:8px 0;margin:8px 0;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00) content-box}
+input.tint::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;corner-shape:round;background:transparent;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+input.tint::-moz-range-thumb{width:24px;height:24px;border-radius:50%;corner-shape:round;background:transparent;border:3px solid #fff}
+.staal{width:48px;height:48px;border-radius:calc(12px*var(--sq));flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
 input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:.04em;min-width:0}
-.recent{display:flex;gap:8px;margin-top:10px;align-items:center}.recent button{width:32px;height:32px;border-radius:50%;padding:0;border:1px solid var(--lijn)}
-.seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:4px;gap:4px}
-.seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:8px;color:var(--mut)}
+.recent{display:flex;gap:8px;margin-top:10px;align-items:center}.recent{flex-wrap:wrap}.recent button{width:44px;height:44px;border-radius:50%;corner-shape:round;padding:0;border:1px solid var(--lijn)}
+.seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 4px;min-height:44px;font-size:14px;border-radius:calc(8px*var(--sq));color:var(--mut)}
 .seg button.aan{background:var(--acc);color:var(--op-acc);font-weight:500}
 .lijst{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:72px;gap:8px}
-.item{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:15px;line-height:1.25;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;cursor:pointer}
+.item{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;font-size:16px;line-height:1.25;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));cursor:pointer}
 .item.aan{border-color:var(--acc);background:#2a2214}
 .item .naam{flex:1;min-width:0}.item .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}code{word-break:break-all}
-.item .sub{font-size:13px;color:var(--mut)}
-.speel{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;flex:none;color:var(--mut)}
+.item .sub{font-size:14px;color:var(--mut)}
+.speel{width:44px;height:44px;border-radius:50%;corner-shape:round;padding:0;display:grid;place-items:center;flex:none;color:var(--mut)}
 .instel{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--lijn)}
 .instel:first-of-type{border-top:0}
 .instel.nacht{flex-wrap:wrap;gap:8px}.instel.nacht .t{flex-basis:100%}.instel.nacht select{flex:1}
-.instel .t{flex:1}.instel .t small{display:block;color:var(--mut);font-size:13px}
+.instel .t{flex:1}.instel .t small{display:block;color:var(--mut);font-size:14px}
 .waarde{min-width:48px;text-align:right;color:var(--acc);font-variant-numeric:tabular-nums;font-weight:500}
-input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
 .schuif{padding:8px 0 12px;border-top:1px solid var(--lijn)}
-.schuif .kop{font-size:15px}
-.knop{position:relative;width:52px;height:32px;flex:none}
-.doorlink{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:var(--kaart2);border:1px solid var(--lijn);color:var(--tekst);text-decoration:none;font-weight:500}
-input[type=number]{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:8px 12px;min-height:44px}
+.schuif .kop{font-size:16px}
+.knop{position:relative;width:52px;height:44px;flex:none}
+.doorlink{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:calc(12px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);color:var(--tekst);text-decoration:none;font-weight:500}
+input[type=number]{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:8px 12px;min-height:44px}
 #s-muziek a{color:var(--acc)}
+#mstKeus{grid-template-columns:repeat(2,1fr)}
+.spnu{margin:4px 0 16px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq))}
+.spnu p{margin:0;overflow-wrap:anywhere}.spnu .ti{font-weight:600}
+.spknop{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:12px}
+.spknop button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0;background:var(--kaart)}
+.spknop button.acc{background:var(--acc)}.spknop button:disabled{opacity:.5}
+.spknop svg{width:24px;height:24px;fill:currentColor}
+.sprij{list-style:none;margin:4px 0 12px;padding:0;counter-reset:n}
+.sprij li{counter-increment:n;display:grid;grid-template-columns:24px 1fr;padding:8px 0;border-top:1px solid var(--lijn);font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.sprij li:first-child{border-top:0}.sprij li::before{content:counter(n);color:var(--mut);font-variant-numeric:tabular-nums}
+.sprij small{display:block;font-size:14px;color:var(--mut)}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.seg3 button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px;padding:8px 4px;border:2px solid var(--lijn);border-radius:12px;background:var(--kaart2);color:var(--tekst);font:inherit;font-size:13px;font-weight:600;line-height:1.2}
-.seg3 svg{width:100%;height:auto;background:#000;border-radius:6px}
+.seg3 button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px;padding:8px 4px;border:2px solid var(--lijn);border-radius:calc(12px*var(--sq));background:var(--kaart2);color:var(--tekst);font:inherit;font-size:14px;font-weight:600;line-height:1.2}
+.seg3 svg{width:100%;height:auto;background:#000;border-radius:calc(6px*var(--sq))}
 .seg3 button[aria-checked=true]{border-color:var(--acc)}
 .knop input{opacity:0;width:0;height:0;position:absolute}
-.knop span{position:absolute;inset:0;background:#3a3f4b;border-radius:16px;transition:background-color .2s var(--ease)}
-.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .2s var(--ease)}
+.knop span{position:absolute;inset:6px 0;background:#3a3f4b;border-radius:calc(9px*var(--sq));transition:background-color .2s var(--ease)}
+.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:calc(8px*var(--sq));transition:transform .2s var(--ease)}
 .knop input:checked+span{background:var(--acc)}
 .knop input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .knop input:checked+span:before{transform:translateX(20px)}
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,15,20,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--lijn);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,15,20,.8);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:1px solid var(--lijn);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:5}
 nav button{flex:1;max-width:140px;background:transparent;border:0;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px}
 nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 nav button.aan{color:var(--acc)}
 .tab{display:none;animation:in .18s var(--ease)}.tab.aan{display:block}
 @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;color:var(--tekst);padding:12px 16px;border-radius:22px;font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;color:var(--tekst);padding:12px 16px;border-radius:calc(22px*var(--sq));font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 #toast.zie{opacity:1;transform:translateX(-50%)}
 .nu{display:flex;gap:12px;align-items:center;border-color:#5a4415;background:#211c12}
 .nu .t{flex:1;min-width:0}.nu .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.favs{display:flex;flex-direction:column;gap:8px}.fav{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px}.fav .naam{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fav i{width:10px;height:10px;border-radius:50%;flex:none}
-input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:8px 12px;min-height:48px;color-scheme:dark}
-.status{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:15px;font-variant-numeric:tabular-nums}.status span:nth-child(odd){color:var(--mut)}
+.favs{display:flex;flex-direction:column;gap:8px}.fav{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq))}.fav button{min-width:44px}.fav .naam{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fav i{width:10px;height:10px;border-radius:50%;corner-shape:round;flex:none}
+input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:8px 12px;min-height:48px;color-scheme:dark}
+.status{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:16px;font-variant-numeric:tabular-nums}.status>span:nth-child(odd){color:var(--mut)}
 .dagtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.dagtab td,.dagtab th{padding:4px 2px;text-align:right;border-top:1px solid var(--lijn)}.dagtab td:first-child,.dagtab th:first-child{text-align:left}.dagtab th{font-weight:500;font-size:12px;border-top:0}
-.testen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.testen button{font-size:14px;padding:8px;border-left:4px solid var(--lijn)}
-.plaatsen{display:flex;flex-wrap:wrap;gap:8px}.pchip{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 12px;border-radius:18px;background:var(--kaart2);border:1px solid var(--lijn);font-size:15px}.pchip button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:14px;background:transparent;padding:0;color:var(--mut)}
-.dag{font-size:13px;color:var(--mut);margin:16px 0 4px}.dag:first-child{margin-top:0}
-.kaartlink{float:right;display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--acc);text-decoration:none;padding:2px 0 2px 12px}.kaartlink svg.i{width:14px;height:14px}
+.testen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.testen button{font-size:14px;min-height:44px;padding:8px 8px 8px 12px;background:linear-gradient(var(--k,var(--lijn)),var(--k,var(--lijn))) 0 0/4px 100% no-repeat var(--kaart2)}
+.plaatsen{display:flex;flex-wrap:wrap;gap:8px}.pchip{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 0 0 12px;border-radius:calc(18px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);font-size:16px}.pchip button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:calc(14px*var(--sq));background:transparent;padding:0;color:var(--mut)}
+.dag{font-size:14px;color:var(--mut);margin:16px 0 4px}.dag:first-child{margin-top:0}
+.kaartlink{float:right;display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--acc);text-decoration:none;min-height:44px;padding:0 0 0 12px;margin-top:-10px}.kaartlink svg.i{width:14px;height:14px}
 .melding{padding:12px 0;border-top:1px solid var(--lijn)}.melding:first-child{border-top:0}
-.melding b{font-weight:600}.dienst{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;margin-right:8px;color:#000}
-.wifi{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--kaart2);border:1px solid var(--lijn);cursor:pointer}
+.melding b{font-weight:600}.dienst{display:inline-block;font-size:12px;font-weight:600;padding:2px 6px;border-radius:4px;margin-right:8px;color:#000}
+.wifi{display:flex;align-items:center;gap:12px;padding:12px;border-radius:calc(12px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);cursor:pointer}
 .wifi .naam{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .balk{display:flex;gap:2px;align-items:flex-end;height:16px}.balk i{width:4px;background:#4a505e;border-radius:1px}.balk i.v{background:var(--tekst)}
 .fout{color:var(--fout)}.goed{color:var(--ok)}
 details:not(.sec)>summary{cursor:pointer;color:var(--mut);font-size:14px;padding:8px 0}
 /* inklapbare onderdelen (v5.40) */
-.groep{font-size:13px;font-weight:500;color:var(--mut);margin:22px 4px 2px;letter-spacing:.01em}
+.groep{font-size:14px;font-weight:500;color:var(--mut);margin:22px 4px 2px;letter-spacing:.01em}
 .alles{display:flex;justify-content:flex-end;margin:-2px 0 -4px}
-button.ghost{background:transparent;border-color:transparent;color:var(--mut);padding:0 4px;min-height:32px}
+button.ghost{background:transparent;border-color:transparent;color:var(--mut);padding:0 4px}
 details.sec{padding:0;margin:8px 0;overflow:hidden;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
 details.sec[open]{border-color:#343a49}
 details.sec>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;cursor:pointer;list-style:none;color:var(--tekst);-webkit-user-select:none;user-select:none}
 details.sec>summary::-webkit-details-marker{display:none}
 details.sec>summary:active{background:var(--kaart2)}
 details.sec>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r)}
-.ik{width:36px;height:36px;border-radius:10px;flex:none;display:grid;place-items:center;background:rgba(255,176,32,.11);color:var(--acc)}
+.ik{width:36px;height:36px;border-radius:calc(10px*var(--sq));flex:none;display:grid;place-items:center;background:rgba(255,176,32,.11);color:var(--acc)}
 .ik svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .st{flex:1;min-width:0}.st b{display:block;font-weight:500;font-size:16px;line-height:1.25}
-.st small{display:block;color:var(--mut);font-size:13px;line-height:1.3;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st small{display:block;color:var(--mut);font-size:14px;line-height:1.3;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details.sec[open]>summary .st small{display:none}
 .chev{width:20px;height:20px;flex:none;stroke:var(--mut);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
 details.sec[open]>summary .chev{transform:rotate(180deg)}
@@ -148,18 +164,24 @@ details.sec>.in{padding:2px 16px 16px;border-top:1px solid var(--lijn);animation
 details.sec>.in>.mut:first-child,details.sec>.in>.instel:first-child,details.sec>.in>.schuif:first-child{margin-top:4px}
 hr.sc{border:0;border-top:1px solid var(--lijn);margin:16px 0 12px}
 nav button{min-width:0}
-.demo{display:flex;gap:8px;align-items:baseline;background:var(--kaart);border:1px solid var(--lijn);color:var(--mut);font-size:13px;padding:8px 12px;border-radius:12px;margin-bottom:8px}.demo:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;transform:translateY(-1px)}
-.draai{width:18px;height:18px;border:2px solid var(--lijn);border-top-color:var(--acc);border-radius:50%;animation:d .8s linear infinite;display:inline-block;vertical-align:-3px}
-@keyframes d{to{transform:rotate(360deg)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav{background:var(--bg)}}
+@media (prefers-reduced-transparency:reduce){nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.demo{display:flex;gap:8px;align-items:baseline;background:var(--kaart);border:1px solid var(--lijn);color:var(--mut);font-size:14px;padding:8px 12px;border-radius:calc(12px*var(--sq));margin-bottom:8px}.demo:before{content:"";width:8px;height:8px;border-radius:50%;corner-shape:round;background:var(--acc);flex:none;transform:translateY(-1px)}
+.skelet{color:transparent!important;background:var(--sk);border-color:transparent;border-radius:calc(6px*var(--sq));-webkit-user-select:none;user-select:none;animation:skelet 1.4s ease-in-out infinite alternate}
+.skelet *{visibility:hidden}
+@keyframes skelet{to{opacity:.5}}
+.alleenlezer{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skrij{height:48px;margin-top:8px}.skrij:first-child{margin-top:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #fxEmoji button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px}
 </style>
 </head>
 <body>
-<main>
+<main id="hoofd" aria-busy="true">
 <div id="demo" class="demo" hidden>Voorbeeld: dit is de telefoonpagina zonder lichtkrant erachter. Knoppen doen alsof; op de echte lichtkrant gaat het naar het scherm en de zoemer.</div>
 <div class="kop"><h1>Lichtkrant</h1><span id="klok" class="mut"></span></div>
-<div class="chips" id="chips"></div>
+<div class="chips" id="chips"><span class="chip skelet" aria-hidden="true">Meldingen binnen</span><span class="chip skelet" aria-hidden="true">10 meldingen vandaag</span></div>
+<span class="alleenlezer" role="status" id="laadT">Gegevens van de lichtkrant laden</span>
 
 <!-- ============ BERICHT ============ -->
 <section class="tab aan" id="t-bericht">
@@ -239,7 +261,7 @@ nav button{min-width:0}
 <details class="kaart sec" id="s-status" open>
   <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="st"><b>Status</b><small>Stand van de lichtkrant</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
-    <div class="status" id="status"></div>
+    <div class="status" id="status"><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span></div>
   </div>
 </details>
 <details class="kaart sec" id="s-dag">
@@ -247,14 +269,14 @@ nav button{min-width:0}
   <div class="in">
     <div class="rij" style="justify-content:flex-end"><button class="klein" id="dagOpScherm">Op het scherm</button></div>
     <div id="week" style="margin-top:8px"></div>
-    <div id="dag" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+    <div id="dag" style="margin-top:8px" aria-busy="true"><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div></div>
   </div>
 </details>
 <details class="kaart sec" id="s-log">
   <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="st"><b>Laatste 50 meldingen</b><small>Met tijd, dienst en plaats</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <div class="rij" style="justify-content:flex-end"><button class="klein" id="logVervers">Vernieuwen</button></div>
-    <div id="log" style="margin-top:8px"><p class="mut">Laden&hellip;</p></div>
+    <div id="log" style="margin-top:8px" aria-busy="true"><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div></div>
   </div>
 </details>
 <details class="kaart sec" id="s-test">
@@ -346,7 +368,7 @@ nav button{min-width:0}
     <div id="klokKiezerPlek"></div>
     <label class="veld">Eigen thema&rsquo;s</label>
     <div class="kleuren" id="eigenThemas"></div>
-    <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:13px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
+    <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
     <div id="themaBewerk"></div>
     <label class="veld">Cijfers</label>
     <div class="seg" id="klokStijl"><button data-k="0">Gewoon</button><button data-k="1">Digitaal</button></div>
@@ -372,17 +394,30 @@ nav button{min-width:0}
     <div class="instel"><div class="t">Piepje erbij<small>Kort geluidje bij een bui of een nieuwe code. &rsquo;s Nachts blijft het stil</small></div><label class="knop"><input type="checkbox" id="bp" aria-label="Piepje erbij"><span></span></label></div>
     <p class="mut" id="buiInfo" style="margin-top:8px"></p>
     <div class="rij" style="flex-wrap:wrap"><button class="klein" id="buiTest">Test buienalarm</button><button class="klein" id="codeTest">Test code oranje</button></div>
-    <p class="mut" style="margin:10px 0 0;font-size:13px">Bron: Buienradar (buien) en KNMI via MeteoAlarm (waarschuwingen)</p>
+    <p class="mut" style="margin:10px 0 0;font-size:14px">Bron: Buienradar (buien) en KNMI via MeteoAlarm (waarschuwingen)</p>
   </div>
 </details>
 <details class="kaart sec" id="s-muziek">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Draaiende plaat, albumhoes of onder de klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Plaat, albumhoes, wachtrij en bediening</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <div class="instel" style="border-top:0"><div class="t">Spotify op het scherm<small>Als er niets speelt, staat er gewoon de klok</small></div><label class="knop"><input type="checkbox" id="mz" aria-label="Spotify op het scherm"><span></span></label></div>
+    <div class="spnu" id="spNu" hidden>
+      <p class="ti" id="spTi"></p><p class="mut" id="spAr"></p>
+      <div class="spknop" id="spKnop" role="group" aria-label="Spotify bedienen">
+        <button type="button" data-d="vorige" aria-label="Vorig nummer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button>
+        <button type="button" class="acc" data-d="pauze" id="spSpeel" aria-label="Pauze"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+        <button type="button" data-d="volgende" aria-label="Volgend nummer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z"/></svg></button>
+      </div>
+      <div id="spRijVak"><p class="mut" id="spRijKop" style="margin-top:16px">Hierna</p><ol class="sprij" id="spRij" aria-labelledby="spRijKop"></ol>
+        <button class="klein" id="spRijToon" type="button" style="width:100%">Wachtrij op het scherm</button></div>
+    </div>
+    <div class="spnu" id="spMeer" hidden><p class="mut">Voor de wachtrij en de knoppen (pauze, volgende, vorige) wil Spotify nog één keer je toestemming.</p>
+      <button class="klein" id="spWeer" type="button" style="width:100%;margin-top:12px">Opnieuw koppelen</button></div>
     <div class="seg3" id="mstKeus" role="radiogroup" aria-label="Zo staat het nummer op het scherm">
       <button type="button" role="radio" data-v="1"><svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#555"/><circle cx="16" cy="16" r="9" fill="none" stroke="#222"/><circle cx="16" cy="16" r="5" fill="#ff7a59"/><circle cx="16" cy="16" r="1" fill="#fff"/><path d="M29 2l-2 16-3 4" fill="none" stroke="#ddd" stroke-width="2"/><path d="M36 11h22M36 16h15M36 23h18" stroke="#fff" stroke-width="3"/></svg><span>Draaiende plaat</span></button>
       <button type="button" role="radio" data-v="2"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="2" fill="#3b6fb5"/><path d="M2 24l9-9 7 7 5-5 7 7v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#f2b84b"/><path d="M36 8h22M36 14h15" stroke="#fff" stroke-width="3"/><path d="M36 26h24" stroke="#555" stroke-width="2"/><path d="M36 26h10" stroke="#1ed760" stroke-width="2"/></svg><span>Albumhoes</span></button>
       <button type="button" role="radio" data-v="0"><svg viewBox="0 0 64 32" aria-hidden="true"><text x="32" y="15" text-anchor="middle" font-size="16" font-weight="700" fill="#ffaa3c" font-family="monospace">22:31</text><circle cx="8" cy="23" r="3" fill="#1ed760"/><path d="M15 21h30M15 25h20" stroke="#fff" stroke-width="2"/><path d="M4 30h56" stroke="#555" stroke-width="2"/><path d="M4 30h22" stroke="#1ed760" stroke-width="2"/></svg><span>Onder de klok</span></button>
+      <button type="button" role="radio" data-v="3"><svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="13" cy="16" r="11" fill="#555"/><circle cx="13" cy="16" r="4" fill="#ff7a59"/><circle cx="13" cy="16" r="1" fill="#fff"/><path d="M27 12h9l-3-3M37 20h-9l3 3" fill="none" stroke="#fff" stroke-width="2"/><rect x="40" y="5" width="22" height="22" fill="#3b6fb5"/><path d="M40 22l7-7 5 5 4-3 6 6v4H40z" fill="#f2b84b"/></svg><span>Om en om</span></button>
     </div>
     <p class="mut" id="mstUitleg" style="margin:8px 0 0"></p>
     <p id="spStatus" style="margin:8px 0"></p>
@@ -670,7 +705,7 @@ const demo={
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0},spel:0,teken:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
@@ -700,6 +735,7 @@ async function api(pad,data){
   try{return await poging(pad==="/api/status"||pad==="/api/start"?6000:12000)}
   catch(e){if(e&&e.http)throw e;await new Promise(r=>setTimeout(r,300));return poging(pad==="/api/status"||pad==="/api/start"?8000:15000)}
 }
+const demoRij=[{t:"Holiday in Spain",a:"BL\u00d8F, Counting Crows"},{t:"Radar Love",a:"Golden Earring"},{t:"Dance Monkey",a:"Tones And I"},{t:"Bohemian Rhapsody - Remastered 2011",a:"Queen"}];
 function demoApi(pad,d){
   return new Promise(res=>setTimeout(()=>{
     if(pad==="/api/status")res(JSON.parse(JSON.stringify(demo)));
@@ -709,7 +745,12 @@ function demoApi(pad,d){
     else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
-    else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:"Holiday in Spain",ar:"BL\u00d8F, Counting Crows",h:1});res({ok:1})}
+    else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:demoRij[0].t,ar:demoRij[0].a,h:1,rc:3,rn:3});res({ok:1})}
+    else if(pad==="/api/spotify/rij")res({ok:1,r:demoRij.slice(1)});
+    else if(pad==="/api/spotify/doe"){const m=demo.muz;
+      if(d.d==="volgende"||d.d==="vorige"){demoRij.push(...(d.d==="volgende"?demoRij.splice(0,1):[]));if(d.d==="vorige")demoRij.unshift(demoRij.pop());m.p=1;m.pz=0;m.ti=demoRij[0].t;m.ar=demoRij[0].a}
+      else if(d.d==="pauze"){m.p=0;m.pz=1}else if(d.d==="speel"){m.p=1;m.pz=0}
+      res({ok:1})}
     else if(pad==="/api/spotify/los"){demo.muz.st=0;res({ok:1})}
     else if(pad==="/api/bui/test"||pad.startsWith("/api/code/test"))res({ok:1});
     else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
@@ -860,7 +901,7 @@ function maakKiezer(start,opKleur,opKlaar){
   const staal=el("span",{className:"staal"});
   const veld=el("input",{type:"text",className:"hex",maxLength:7,spellcheck:false,autocomplete:"off",ariaLabel:"Hex-kleurcode"});veld.setAttribute("autocapitalize","characters");
   const klaar=el("button",{className:"klein acc",textContent:"Klaar"});
-  const rec=el("div",{className:"recent"}),hint=el("p",{className:"mut",style:"margin:8px 0 0;font-size:13px"});
+  const rec=el("div",{className:"recent"}),hint=el("p",{className:"mut",style:"margin:8px 0 0;font-size:14px"});
   const doos=el("div",{className:"kiezer"},sv,tint,el("div",{className:"rij"},staal,veld,klaar),rec,hint);
   function toon(vanVeld){
     sv.style.background=`hsl(${h},100%,50%)`;greep.style.left=s*100+"%";greep.style.top=(1-v)*100+"%";greep.style.background=hex;
@@ -875,7 +916,7 @@ function maakKiezer(start,opKleur,opKlaar){
   veld.oninput=()=>{const x=leesHex(veld.value);if(x){hex=x;[h,s,v]=rgbNaarHsv(...hexNaarRgb(x));toon(true);opKleur(hex)}};
   veld.onblur=()=>toon();
   veld.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();veld.blur()}};
-  function bouwRecent(){rec.innerHTML="";const l=recent();if(!l.length)return;rec.append(el("span",{className:"mut",style:"font-size:13px",textContent:"Laatst:"}));
+  function bouwRecent(){rec.innerHTML="";const l=recent();if(!l.length)return;rec.append(el("span",{className:"mut",style:"font-size:14px",textContent:"Laatst:"}));
     for(const c of l){const b=el("button",{ariaLabel:"Kleur "+c,title:c.toUpperCase()});b.style.background=c;b.onclick=()=>{hex=c;[h,s,v]=rgbNaarHsv(...hexNaarRgb(c));toon();opKleur(hex)};rec.append(b)}}
   klaar.onclick=()=>{bewaarRecent(hex);opKlaar&&opKlaar(hex)};
   bouwRecent();toon();
@@ -956,7 +997,7 @@ async function laadPlan(){
     const r=el("div",{className:"fav"});
     const wanneerTxt=p.modus==2?"elke dag "+p.tijd:p.modus==4?"elke "+["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"][new Date(p.datum+"T12:00").getDay()]+" "+p.tijd:p.modus==3?"elk jaar "+datumNL(p.datum).replace(/ \d{4}$/,"")+" "+p.tijd:datumNL(p.datum)+" "+p.tijd;
     const dot=el("i");dot.style.background=p.kleur==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":p.kleur;
-    r.append(dot,el("div",{className:"naam"},hart(p.tekst),el("div",{className:"mut",style:"font-size:13px",textContent:wanneerTxt})));
+    r.append(dot,el("div",{className:"naam"},hart(p.tekst),el("div",{className:"mut",style:"font-size:14px",textContent:wanneerTxt})));
     const x=el("button",{className:"klein rood",innerHTML:ICO.kruis,ariaLabel:"Wissen"});
     x.onclick=async()=>{try{await api("/api/plan/wis",{i:p.i});toast("Gewist");laadPlan()}catch(e){toast("Niet gelukt")}};
     r.append(x);l.append(r);
@@ -1017,10 +1058,14 @@ function dagNaam(w){
   return d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"});
 }
 function kaartUrl(plaats){const p=plaats.toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase());return"https://maps.apple.com/?q="+encodeURIComponent(p+", Nederland")}
+// Lukt het laden niet, dan blijft dat staan met een knop om het nog eens te proberen (5.58)
+const skelet=n=>'<div class="skelet skrij" aria-hidden="true"></div>'.repeat(n);
+function laadFout(d,t,opnieuw){d.removeAttribute("aria-busy");d.innerHTML='<p class="fout" role="alert">'+esc(t)+"</p>";
+  d.append(el("button",{className:"klein",textContent:"Opnieuw proberen",onclick:()=>{d.setAttribute("aria-busy","true");d.innerHTML=skelet(4);opnieuw()}}))}
 async function laadLog(){
   try{
     const l=await api("/api/meldingen");
-    const d=$("log");d.innerHTML="";
+    const d=$("log");d.innerHTML="";d.removeAttribute("aria-busy");
     if(!l.length){d.innerHTML='<p class="mut">Nog geen meldingen sinds het opstarten.</p>';return}
     let vorige=null;
     for(const m of l){
@@ -1030,11 +1075,11 @@ async function laadLog(){
       r.innerHTML=`<a class="kaartlink" href="${esc(kaartUrl(m.pl))}" target="_blank" rel="noopener">Kaart${ICO.uit}</a><span class="dienst" style="background:${DIENSTKLEUR[m.d]||"#888"}">${esc(m.d)}</span><b>${esc(m.t)} ${esc(m.p)} ${esc(m.pl)}</b><div class="mut">${esc(m.e)}${m.o?" \u00b7 "+esc(m.o):""}</div>`;
       d.append(r);
     }
-  }catch(e){$("log").innerHTML='<p class="fout">Kon de meldingen niet laden.</p>'}
+  }catch(e){laadFout($("log"),"Kon de meldingen niet laden.",laadLog)}
 }
 $("logVervers").onclick=laadLog;
 for(const [s,n,k] of [["a0","A0 reanimatie","#ffc800"],["mmt","Lifeliner","#ff7d00"],["grip","GRIP brandweer","#ff4632"],["a1","Ambulance A1","#ffc800"],["brw","Brandweer P1","#ff4632"],["pol","Politie","#4696ff"],["update","UPDATE (A2 wordt A1)","#ffc800"]]){
-  const b=el("button",{textContent:n});b.style.borderLeftColor=k;
+  const b=el("button",{textContent:n});b.style.setProperty("--k",k);
   b.onclick=async()=>{try{await api("/api/test",{soort:s});toast(n+": test staat op het scherm");setTimeout(laadLog,400)}catch(e){toast("Niet gelukt")}};
   $("testen").append(b);
 }
@@ -1533,15 +1578,58 @@ const SP_PAGINA="https://gmfhw9882z-code.github.io/Lichtkrant-/spotify.html";
 const lees=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},schrijf=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 $("spUri").value=SP_PAGINA;$("spCi").value=lees("lk_spci");
 $("spKopie").onclick=async()=>{try{await navigator.clipboard.writeText(SP_PAGINA);toast("Gekopieerd")}catch(e){$("spUri").select();toast("Kopieer hem zelf")}};
+let spHulpOpen=false;  // zelf geopend om opnieuw te koppelen: de status mag hem dan niet weer dichtdoen (5.59)
 $("spKoppel").onclick=()=>{
   const ci=$("spCi").value.trim();
-  if(!/^[A-Za-z0-9]{32}$/.test(ci)){toast("De Client ID is 32 letters en cijfers");$("spHulp").hidden=false;$("spCi").focus();return}
+  if(!/^[A-Za-z0-9]{32}$/.test(ci)){toast(ci?"De Client ID is 32 letters en cijfers":"Vul eerst de Client ID in");spHulpOpen=true;$("spHulp").hidden=$("spKoppel").hidden=false;$("spCi").focus();return}
   if(DEMO){toast("Dit werkt alleen op de lichtkrant zelf");return}
   const n=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
   schrijf("lk_spci",ci);schrijf("lk_spn",n);
   location.assign(SP_PAGINA+"?"+new URLSearchParams({ci,n,terug:location.origin}));
 };
-$("spLos").onclick=async()=>{try{await api("/api/spotify/los",{x:1});toast("Spotify ontkoppeld");ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+$("spLos").onclick=async()=>{try{await api("/api/spotify/los",{x:1});toast("Spotify ontkoppeld");spHulpOpen=false;ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+// Al gekoppeld, maar nog zonder de toestemming voor de wachtrij en de knoppen. De lichtkrant weet de Client ID nog, dus die hoeft niet opnieuw.
+$("spWeer").onclick=async()=>{
+  if(!$("spCi").value.trim())try{const r=await api("/api/spotify/rij");if(r.ci)$("spCi").value=r.ci}catch(e){}
+  $("spKoppel").click();
+};
+// Bediening en wachtrij (5.59). De lichtkrant geeft de opdracht door aan Spotify; in de status staat daarna of het lukte (dc: 1 = bezig).
+const SP_FOUT={403:"Spotify staat dit nu niet toe",404:"Spotify is nergens open. Start het eerst op je telefoon",429:"Spotify vraagt om even te wachten","-2":"De lichtkrant is te druk, probeer het zo nog eens"};
+let spBezig=false;
+async function spDoe(d){
+  if(spBezig)return;spBezig=true;for(const b of $("spKnop").children)b.disabled=true;
+  try{
+    await api("/api/spotify/doe",{d});if(navigator.vibrate)navigator.vibrate(20);
+    let m=null;
+    for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,i?900:500));try{const s=await api("/api/status");m=s.muz;if(m.dc!==1)break}catch(e){}}
+    if(m&&m.dc&&m.dc!==1)toast(SP_FOUT[m.dc]||"Niet gelukt (fout "+m.dc+")");
+    else if(d==="volgende"||d==="vorige")await new Promise(r=>setTimeout(r,DEMO?0:1200));  // het nieuwe nummer komt met de volgende vraag aan Spotify
+  }catch(e){toast("Niet gelukt: "+e.message)}
+  spBezig=false;for(const b of $("spKnop").children)b.disabled=false;
+  ververs();
+}
+for(const b of $("spKnop").children)b.onclick=()=>spDoe(b.dataset.d);
+$("spRijToon").onclick=async()=>{const uit=S&&S.muz&&S.muz.ro;try{await api("/api/spotify/doe",{d:uit?"rijuit":"rij"});toast(uit?"De wachtrij is weer weg":"De wachtrij staat op het scherm");ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+let spRijVan="",spRijT=0;
+async function spLaadRij(m){  // alleen als de kaart open staat, bij een ander nummer of na 20 seconden
+  const van=m.ti+"|"+m.ar+"|"+m.rn;
+  if(!$("s-muziek").open||(van===spRijVan&&Date.now()-spRijT<20000))return;
+  spRijVan=van;spRijT=Date.now();
+  try{const r=await api("/api/spotify/rij");
+    $("spRij").innerHTML=r.r.map(x=>`<li><span>${esc(x.t)}<small>${esc(x.a)}</small></span></li>`).join("")||`<li style="display:block" class="mut">${m.rf?"De wachtrij ophalen lukt nog niet (fout "+m.rf+")":"De wachtrij is leeg"}</li>`;
+  }catch(e){spRijVan=""}
+}
+function toonSpNu(m){
+  const gekoppeld=m.st===1&&m.rc!==undefined&&!!S.inst.mz,rij=gekoppeld&&!!(m.rc&1),doe=gekoppeld&&!!(m.rc&2),iets=!!m.ti&&!!(m.p||m.pz);
+  $("spNu").hidden=!gekoppeld;$("spMeer").hidden=!gekoppeld||m.rc===3;
+  $("spTi").textContent=iets?m.ti:"Er speelt nu niets";$("spAr").textContent=iets?(m.pz?"Op pauze. ":"")+(m.ar||""):"";
+  $("spKnop").hidden=!doe;$("spRijVak").hidden=!rij;
+  const d=m.p?"pauze":"speel",b=$("spSpeel");
+  if(b.dataset.d!==d){b.dataset.d=d;b.setAttribute("aria-label",m.p?"Pauze":"Afspelen");b.querySelector("path").setAttribute("d",m.p?"M7 5h3.5v14H7zM13.5 5H17v14h-3.5z":"M7.5 4.5v15l11.5-7.5z")}
+  $("spRijToon").textContent=m.ro?"Wachtrij van het scherm halen":"Wachtrij op het scherm";
+  if(rij)spLaadRij(m);
+}
+$("s-muziek").addEventListener("toggle",()=>{if(S&&S.muz)toonSpNu(S.muz)});
 async function spTerug(){
   if(!location.hash.startsWith("#sp="))return;
   const q=new URLSearchParams(location.hash.slice(1)),rt=q.get("sp")||"",ci=q.get("ci")||"",n=q.get("n")||"";
@@ -1551,10 +1639,10 @@ async function spTerug(){
   try{await api("/api/spotify",{ci,rt});schrijf("lk_spn","");schrijf("lk_spci",ci);$("spCi").value=ci;toast("Spotify is gekoppeld");kiesTab("scherm");$("s-muziek").open=true;ververs()}
   catch(e){toast("Koppelen mislukt: "+e.message)}
 }
-// Hoe het nummer op het scherm staat (5.57): 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes
-const MST=["Titel en artiest staan onder de klok, met een balkje dat meeloopt.","Een plaat die ronddraait, met titel en artiest ernaast. De arm schuift mee met het nummer.","De hoes van het album, met titel, artiest en een balk hoe ver het nummer is."];
+// Hoe het nummer op het scherm staat (5.57): 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes, 3 = om en om (5.59)
+const MST=["Titel en artiest staan onder de klok, met een balkje dat meeloopt.","Een plaat die ronddraait, met titel en artiest ernaast. De arm schuift mee met het nummer.","De hoes van het album, met titel, artiest en een balk hoe ver het nummer is.","Het ene nummer krijgt de draaiende plaat, het volgende de albumhoes."];
 function toonMst(v){v=+v||0;for(const b of $("mstKeus").children){const aan=+b.dataset.v===v;b.setAttribute("aria-checked",aan);b.tabIndex=aan?0:-1}
-  $("mstUitleg").textContent=MST[v]+(v?" \u2019s\u00a0Nachts, met de rode klok aan, staat het nummer onder de klok.":"")}
+  $("mstUitleg").textContent=(MST[v]||"")+(v?" \u2019s\u00a0Nachts, met de rode klok aan, staat het nummer onder de klok.":"")}
 for(const b of $("mstKeus").children){
   b.onclick=()=>{toonMst(b.dataset.v);zet("mst",+b.dataset.v)};
   b.onkeydown=e=>{const r={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!r)return;e.preventDefault();const l=[...$("mstKeus").children],n=l[(l.indexOf(b)+r+l.length)%l.length];n.focus();n.click()};
@@ -1576,10 +1664,10 @@ function toonExtra(s){
   if(m){
     if(s.inst.mst!==undefined)toonMst(s.inst.mst);$("mstKeus").hidden=$("mstUitleg").hidden=s.inst.mst===undefined;
     const hoes=m.st===1&&m.p&&s.inst.mst&&m.h===0&&m.hf?" De albumhoes ophalen lukt nog niet (fout "+m.hf+").":"";
-    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke halve minuut opnieuw.":m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
+    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke paar seconden opnieuw.":m.st===1?"":m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
       :m.st===4?(m.f===-1||m.f<-4?"Geen verbinding met Spotify (fout "+m.f+"), ik probeer het later weer.":m.f===429?"Spotify vraagt om even te wachten (fout 429). Daarna gaat het vanzelf verder.":"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer."):m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
-    $("spStatus").textContent=t+hoes;
-    const los=m.st>0;$("spLos").hidden=!los;$("spHulp").hidden=m.st===1||m.st===5;$("spKoppel").hidden=m.st===1||m.st===5;
+    $("spStatus").textContent=(t+hoes).trim();$("spStatus").hidden=!(t+hoes);toonSpNu(m);
+    const los=m.st>0,dicht=(m.st===1||m.st===5)&&!spHulpOpen;$("spLos").hidden=!los;$("spHulp").hidden=dicht;$("spKoppel").hidden=dicht;
   }
 }
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
@@ -1604,7 +1692,8 @@ function datumTekst(d){if(!d)return"";const y=Math.floor(d/10000),m=Math.floor(d
 async function laadJaar(){try{const r=await api("/api/dag");jaarInfo=r.jaar;tekenKlok();return r}catch(e){return null}}
 async function laadDag(){
   const r=await laadJaar();const d=$("dag");
-  if(!r){d.innerHTML='<p class="mut">Niet gelukt</p>';return}
+  if(!r){laadFout(d,"Kon het dagoverzicht niet laden.",laadDag);return}
+  d.removeAttribute("aria-busy");
   const rij=(x,vet)=>`<tr${vet?' style="font-weight:600"':""}><td>${vet?"Vandaag":datumTekst(x.d)}</td><td>${x.tot}</td><td>${x.ambu}</td><td>${x.brw}</td><td>${x.pol}</td><td>${x.mmt}</td><td>${x.a1}</td></tr>`;
   const j=r.jaar||{};
   tekenWeek(r);
@@ -1716,7 +1805,7 @@ function balk(rssi){const n=rssi>-55?4:rssi>-65?3:rssi>-75?2:1;return'<span clas
 $("zoek").onclick=zoekNetwerken;
 function alsKnop(e,doe){e.setAttribute("role","button");e.tabIndex=0;e.onclick=doe;e.onkeydown=t=>{if(t.key==="Enter"||t.key===" "){t.preventDefault();doe()}};return e}
 async function zoekNetwerken(){
-  const lijst=$("netwerken");lijst.innerHTML='<p class="mut"><span class="draai"></span> Zoeken&hellip;</p>';
+  const lijst=$("netwerken");lijst.innerHTML='<p class="mut" role="status">Netwerken zoeken&hellip;</p>'+skelet(3);
   try{
     let r;for(let i=0;i<20;i++){r=await api("/api/wifi/scan");if(r.netwerken)break;await new Promise(z=>setTimeout(z,700))}
     lijst.innerHTML="";
@@ -1738,7 +1827,7 @@ $("verbind").onclick=async()=>{
   const ssid=$("ssid").value.trim(),pw=$("pw").value;
   if(!ssid){toast("Kies of typ een netwerk");return}
   const m=$("wifiMelding");
-  m.className="";m.innerHTML='<span class="draai"></span> Verbinden met <b>'+esc(ssid)+'</b>&hellip; kijk ook op het scherm van de lichtkrant.';
+  m.className="";m.innerHTML='Verbinden met <b>'+esc(ssid)+'</b>&hellip; kijk ook op het scherm van de lichtkrant.';
   try{await api("/api/wifi",{ssid,pw})}catch(e){if(e&&e.http){m.className="fout";m.textContent="Niet gelukt: "+e.message;return}}  // geen antwoord is normaal: hij wisselt dan al
   const ap=S&&S.modus==="ap";
   for(let i=0;i<40;i++){
@@ -1869,9 +1958,14 @@ async function verversNu(){
   const u=s.uptime,uu=Math.floor(u/3600),mm=Math.floor(u%3600/60);
   $("over").innerHTML=`Versie ${esc(s.v)} · aan sinds ${uu} uur ${mm} min · vrij geheugen ${Math.round((s.ram||s.heap)/1024)} kB<br>Adres: lichtkrant.local of ${esc(s.ip)}`;
 }
-function toonChips(s){
+function geladen(){$("hoofd").removeAttribute("aria-busy");$("laadT").textContent=""}
+$("chips").onclick=e=>{if(!e.target.closest("button"))return;toast(verversBezig?"Nog bezig met verbinden…":"Opnieuw proberen…");ververs().catch(x=>console.error(x))};
+function toonChips(s,wacht){
   const c=$("chips");
-  if(!s){c.innerHTML='<span class="chip fout">Geen verbinding met de lichtkrant</span>'+(laatsteFout?'<span class="chip">'+esc(laatsteFout)+'</span>':'');return}
+  if(!s&&!S&&!wacht){geladen();$("status").innerHTML='<p class="mut" style="grid-column:1/-1">Nog geen gegevens van de lichtkrant.</p>';if(!leesStand())$("favBlok").hidden=true}
+  if(s)geladen();
+  if(!s){const h='<span class="chip fout">'+(wacht||"Geen verbinding met de lichtkrant")+'</span>'+(laatsteFout?'<span class="chip">'+esc(laatsteFout)+'</span>':'')+'<button class="klein" type="button">Opnieuw proberen</button>';if(c._h!==h){c.innerHTML=c._h=h}return}
+  c._h="";
   const l=[];
   if(s.modus==="ap")l.push(["warn","Wifi instellen"]);
   else l.push([s.feed?"ok":"fout",s.feed?'<i class="punt"></i>Meldingen binnen':'<i class="punt"></i>Geen verbinding met feed']);
@@ -1892,6 +1986,9 @@ function frame(t){
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
+bouwBericht();  // hangt niet af van de lichtkrant: meteen tonen, anders verspringt de pagina en blijft hij leeg zonder verbinding (5.58)
+{const o=leesStand();if(o&&o.fav&&o.fav.length){$("favBlok").hidden=false;$("favs").innerHTML='<div class="fav skelet" style="min-height:58px" aria-hidden="true"></div>'.repeat(o.fav.length)}}
+setTimeout(()=>{if(eersteKeer&&!mislukt)toonChips(null,"De lichtkrant antwoordt nog niet")},10000);
 ververs().catch(e=>console.error(e)).then(()=>{requestAnimationFrame(frame);spTerug()});
 // elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
 // Gaat er onderweg iets mis, dan toch doorgaan: anders ververste de pagina nooit meer (5.54)
