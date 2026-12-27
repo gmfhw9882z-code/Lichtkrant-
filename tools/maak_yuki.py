@@ -27,7 +27,7 @@ def index(c):
         cache[c] = 1 + min(range(15), key=lambda i: sum((c[k] - pal[3 * i + k]) ** 2 for k in range(3)))
     return cache[c]
 
-data, info = bytearray(), []
+data, info, kop = bytearray(), [], []
 for im in ims:
     g = [[index(p[:3]) if p[3] >= 128 else 0 for p in (im.getpixel((x, y)) for x in range(W))] for y in range(H)]
     ys = [y for y in range(H) if any(g[y])]
@@ -35,6 +35,12 @@ for im in ims:
     x0, x1, y0, y1 = xs[0], xs[-1] + 1, ys[0], ys[-1] + 1
     flat = [g[y][x] for y in range(y0, y1) for x in range(x0, x1)]
     info.append((len(data), x0, y0, x1 - x0, y1 - y0))
+    # kruin (voor het feesthoedje en de brief): het dal tussen de twee oren
+    top = {x: next(y for y in range(H) if g[y][x]) for x in xs}
+    p1 = min(xs, key=lambda x: top[x])
+    p2 = min((x for x in xs if abs(x - p1) >= 9), key=lambda x: top[x])
+    dal = max(range(min(p1, p2) + 2, max(p1, p2) - 1), key=lambda x: (top.get(x, 0), -abs(x - (p1 + p2) / 2)))
+    kop.append((dal, top[dal]))
     i = 0
     while i < len(flat):  # per byte: aantal-1 (hoog) en kleur (laag); 0 = doorzichtig
         n = 1
@@ -53,6 +59,7 @@ with open(uit, "w") as f:
     f.write("static const uint8_t YUKI_PAL[15][3] = {%s};\n" % ",".join("{%d,%d,%d}" % tuple(pal[3 * i:3 * i + 3]) for i in range(15)))
     f.write("static const YukiBeeld YUKI_BEELD[%d] = {\n" % len(info))
     f.write("".join("  {%d,%d,%d,%d,%d},\n" % i for i in info) + "};\n")
+    f.write("static const uint8_t YUKI_KRUIN[%d][2] = {%s};\n" % (len(kop), ",".join("{%d,%d}" % k for k in kop)))
     f.write("static const uint8_t YUKI_DATA[%d] = {\n" % len(data))
     for i in range(0, len(data), 24):
         f.write("  " + ",".join("%d" % b for b in data[i:i + 24]) + ",\n")

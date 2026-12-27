@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.66 (27 dec)"
+#define VERSIE "5.67 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -327,6 +327,8 @@ void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend,
 void extrasStatus(String &o);
 void yukiStatus(String &o);
 void yukiStap(uint32_t nu);
+void yukiPost();
+bool yukiPostBezig(uint32_t nu);
 void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
@@ -4466,6 +4468,7 @@ void startBericht(const String &tekst, const char *kleur, const char *rtttl, lon
   bericht.start = millis();
   bericht.actief = true;
   schermOpnieuw = true;
+  yukiPost();  // Yuki komt het brengen (5.67)
   speler.volume(inst.volume);
   speler.speel(rtttl);  // eigen bericht: altijd het gekozen deuntje (ook 's nachts)
   Serial.printf("Bericht: %s\n", bericht.tekst);
@@ -6049,7 +6052,7 @@ void loop() {
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
+                : feestTot ? S_FEEST : kaartNu ? S_KAART : yukiPostBezig(nu) ? S_YUKI : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
                 : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
