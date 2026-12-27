@@ -99,9 +99,10 @@
 #include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
 #include "Geheugen.h"
 #include <new>
+#include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.58 (27 dec)"
+#define VERSIE "5.60 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -301,6 +302,7 @@ void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend,
 void extrasStatus(String &o);
 extern bool mzToon, mzStaat;
 void herstartMet(const char *reden);
+void bewaarReden(const char *reden);
 volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
 // pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
@@ -388,6 +390,8 @@ volatile bool otaBezig = false;
 // automatisch bijwerken (versie 5.3)
 char herstartLaatste[100] = "";  // reden van de herstart hiervoor (door de firmware zelf gezet)
 char herstartLog[160] = "";      // laatste herstarten, nieuwste voorop
+HerstartStand herstartStand = {};  // 5.60: wat de app nog moet laten zien, tot je op Begrepen tikt
+bool herstartTijdOpen = false;     // deze start staat daarin, maar de klok liep nog niet
 char crashInfo[220] = "";        // 5.42: plek van de laatste crash (uit het coredump van de chip), blijft bewaard tot de volgende
 char updInfo[72] = "nog niet gekeken";
 // Uitslag van de laatste update (5.23): 0 = geen update gezien, 1 = nieuwe versie in proeftijd, 2 = goedgekeurd,
@@ -3989,9 +3993,13 @@ void apiPapaEffect() {  // alle ingebouwde effecten, 30 seconden, emoji 0-31 of 
   if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
+void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
+  if (inst.geluid && !aan) speler.stop();
+  inst.geluid = aan;
+}
 void apiPapaGeluid() {
   if (!server.hasArg("gl")) { stuurFout("geen keuze"); return; }
-  inst.geluid = server.arg("gl").toInt() ? 1 : 0;
+  zetGeluid(server.arg("gl").toInt());
   bewaarInstellingen();
   if (opslagFoutNu) { stuurFout("opslaan mislukt"); return; }
   stuurOk();
@@ -4050,6 +4058,18 @@ String bouwStatus() {
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
   jsVeld(o, "crash", crashInfo, true);
+  o += ",\"hs\":{";  // 5.60: herstart die je nog niet gezien hebt
+  jsGetal(o, "n", herstartStand.n, false);
+  if (herstartStand.n) {
+    const HerstartUitleg u = herstartUitleg(herstartStand.regel);
+    jsGetal(o, "s", u.soort, true);
+    jsVeld(o, "t", u.tekst, true);
+    jsVeld(o, "r", u.raad, true);
+    jsGetal(o, "w", herstartStand.wanneer, true);
+    jsGetal(o, "m", herstartMinuten(herstartStand.regel), true);
+    jsVeld(o, "k", herstartStand.regel, true);
+  }
+  o += '}';
   jsGetal(o, "dg", diagBits, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)(verstreken(millis(), laatsteSucces) / 1000) : -1, true);
   jsGetal(o, "laatsteMelding", logN ? (long)logboek.lees((logPos - 1 + MAX_LOG) % MAX_LOG).wanneer : 0, true);
@@ -4216,7 +4236,7 @@ void apiInstellingen() {
   inst.helderRust = argGetal("hr", 1, 60, inst.helderRust);
   inst.nachtBegin = argGetal("nb", 0, 23, inst.nachtBegin);
   inst.nachtEind = argGetal("ne", 0, 23, inst.nachtEind);
-  inst.geluid = argGetal("gl", 0, 1, inst.geluid);
+  zetGeluid(argGetal("gl", 0, 1, inst.geluid));
   inst.lichtsensor = argGetal("ls", 0, 1, inst.lichtsensor);
   inst.volume = argGetal("vol", 1, 10, inst.volume);
   inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
@@ -5305,6 +5325,17 @@ void apiHerstart() {
   delay(300);
   herstartMet("app");
 }
+void apiHerstartGezien() {  // 5.60: op Begrepen getikt
+  if (herstartStand.n) {
+    herstartStand.n = 0;
+    herstartTijdOpen = false;
+    Preferences hp;
+    hp.begin("herstart", false);
+    hp.putUShort("nn", 0);
+    hp.end();
+  }
+  stuurOk();
+}
 
 // ---------- wifi via de telefoon
 
@@ -5396,7 +5427,7 @@ void netwerkKlaar() {
     scherm->fillScreen(ZWART);
     inMidden("UPDATE...", 28, 1, DATUM);
   });
-  ArduinoOTA.onEnd([]() { inMidden("KLAAR", 40, 1, DATUM); });
+  ArduinoOTA.onEnd([]() { bewaarReden("update van computer"); inMidden("KLAAR", 40, 1, DATUM); });
   ArduinoOTA.onError([](ota_error_t) { herstartMet("ota-fout"); });
   if (!(diagBits & 8)) {
     ArduinoOTA.begin();  // start ook de naam lichtkrant.local
@@ -5717,6 +5748,7 @@ void setup() {
   server.on("/api/nood/test", HTTP_POST, apiNoodTest);
   server.on("/api/nood/stop", HTTP_POST, apiNoodStop);
   server.on("/api/herstart", HTTP_POST, apiHerstart);
+  server.on("/api/herstart/gezien", HTTP_POST, apiHerstartGezien);
   server.on("/api/diag", HTTP_GET, apiDiag);
   server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
   server.on("/api/wifi", HTTP_POST, apiWifi);
@@ -5770,7 +5802,7 @@ const char *resetNaam() {
     default: return "onbekend";
   }
 }
-void herstartMet(const char *reden) {
+void bewaarReden(const char *reden) {
   char r[64];
   snprintf(r, sizeof(r), "%s hp%uk min%uk bl%uk up%um", reden, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMinFreeHeap() / 1024),
            (unsigned)(ESP.getMaxAllocHeap() / 1024), (unsigned)(millis() / 60000));
@@ -5778,6 +5810,9 @@ void herstartMet(const char *reden) {
   hp.begin("herstart", false);
   hp.putString("laatste", r);
   hp.end();
+}
+void herstartMet(const char *reden) {
+  bewaarReden(reden);
   delay(100);
   ESP.restart();
 }
@@ -5860,6 +5895,15 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   if (nieuw.length() > 150) nieuw = nieuw.substring(0, 150);
   hp.putString("log", nieuw);
   hp.remove("laatste");
+  if (log.length()) {  // 5.60: voor de melding in de app; de allereerste start ooit telt niet
+    herstartStand.n = hp.getUShort("nn", 0);
+    herstartStand.wanneer = hp.getULong("nw", 0);
+    kopie(herstartStand.regel, hp.getString("nr", "").c_str(), sizeof(herstartStand.regel));
+    uint16_t n = herstartStand.n;
+    herstartTijdOpen = herstartErbij(herstartStand, ingang);
+    if (herstartStand.n != n) hp.putUShort("nn", herstartStand.n);
+    if (herstartTijdOpen) { hp.putString("nr", herstartStand.regel); hp.putULong("nw", 0); }
+  }
   hp.end();
   kopie(herstartLog, nieuw.c_str(), sizeof(herstartLog));
 }
@@ -5876,6 +5920,14 @@ void bewaak() {
       if (a < rtcStapelLus) rtcStapelLus = a;
       if (b < rtcStapelFeed) rtcStapelFeed = b;
     }
+  }
+  if (herstartTijdOpen && tijdGeldig()) {  // 5.60: de klok loopt: nu is bekend wanneer hij opnieuw opstartte
+    herstartTijdOpen = false;
+    herstartStand.wanneer = time(nullptr) - nu / 1000;
+    Preferences hp;
+    hp.begin("herstart", false);
+    hp.putULong("nw", herstartStand.wanneer);
+    hp.end();
   }
   {  // 5.42: is het interne geheugen heel? Een kapotte geheugenlijst (stukje buiten zijn plek geschreven) geeft later een
      // crash op een willekeurige plek, ook in de webserver. Elke 30 s controleren: dan weten we dat dit de oorzaak is,

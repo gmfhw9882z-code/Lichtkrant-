@@ -16,6 +16,7 @@ ruil('void herstartMet(const char *reden) {\n', 'void herstartMet(const char *re
 ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verlies=N (procent), ?vrij=N (kB bruikbaar geheugen overlaten; echte wifi eet ook geheugen)
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
+    if (server.hasArg("crash")) abort();  // een echte crash, voor de herstartmelding in de app (5.60)
     static void *hap[400]; static int nHap = 0;
     if (server.hasArg("vrij")) {  // zoveel kB bruikbaar geheugen overlaten, de rest bezet houden
       size_t doel = server.arg("vrij").toInt() * 1000;
