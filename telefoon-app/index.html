@@ -363,6 +363,9 @@ html.papa nav button{font-size:16px}
     <div class="rij" style="margin-top:8px"><button class="klein" type="button" style="flex:1" data-yuki="speel">Spelen</button><button class="klein" type="button" style="flex:1" data-yuki="roep">Roepen</button></div>
     </div>
     <div id="ykStandVak">
+      <label class="veld">Yuki brengt berichten</label>
+      <div class="seg" id="ykPost"><button type="button" data-v="1">Aan</button><button type="button" data-v="0">Uit</button></div>
+      <p class="mut">Ze rent eerst met een brief het beeld in. Op een verjaardag draagt ze een feesthoedje.</p>
       <label class="veld">Hoe vaak komt Yuki in beeld</label>
       <div class="seg" id="ykStand"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
       <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts slaapt ze. Na een melding spitst ze haar oren, bij muziek danst ze, en ze reageert op regen en warmte. Uit zet haar helemaal uit, ook in de app van papa.</p>
@@ -917,7 +920,7 @@ const demo={
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,h:130,ep:1,ey:1}
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,po:1,h:130,ep:1,ey:1}
 };
 let demoJarigen=[{d:"14-03",j:2008,n:"SAM"},{d:"02-01",j:0,n:"PAPA"}];
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
@@ -927,7 +930,7 @@ const VOORAF={};
 // Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
 const PAPA=location.pathname==="/papa";
 const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","yuki","badges/toon"].map(x=>"/api/"+x);
-const papaMag=(pad,data)=>PAPA_MAG.includes(pad)&&data.doe!=="stand"||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
+const papaMag=(pad,data)=>PAPA_MAG.includes(pad)&&data.doe!=="stand"&&data.doe!=="post"||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
   if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
   if(DEMO)return demoApi(pad,data);
@@ -1383,6 +1386,7 @@ function toonYuki(s){
   $("ykKnoppen").hidden=!y.st;
   $("ykInfo").textContent=!y.st?(PAPA?"Yuki staat uit.":"Yuki staat uit. Kies hieronder hoe vaak ze weer komt."):hoe+toen+" Vandaag gevoerd: "+(PAPA?"jij ":"papa ")+y.ep+" keer, "+(PAPA?"de ander ":"jij ")+y.ey+" keer.";
   [...$("ykStand").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.st));
+  [...$("ykPost").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.po));
 }
 const YUKI_DOE={voer:"Yuki krijgt eten",aai:"Yuki wordt geaaid",speel:"Yuki gaat spelen",roep:"Yuki komt eraan"};
 async function yukiDoe(data,tekst){
@@ -1391,6 +1395,7 @@ async function yukiDoe(data,tekst){
 }
 document.querySelectorAll("[data-yuki]").forEach(b=>b.onclick=()=>yukiDoe({doe:b.dataset.yuki,wie:PAPA?"papa":"ik"},YUKI_DOE[b.dataset.yuki]));
 [...$("ykStand").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"stand",v:b.dataset.v},"Bewaard"));
+[...$("ykPost").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"post",v:b.dataset.v},"Bewaard"));
 
 function toonStatus(s){
   const r=[];
@@ -2882,7 +2887,8 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.68",NIEUW=[
+const NIEUW_VAN="5.69",NIEUW=[
+  ["Yuki brengt je berichten","En ze draagt een feesthoedje op verjaardagen","s-yuki"],
   ["Berichten met stijl","Typemachine, golven, branden of uit pixels",()=>kiesTab("bericht")],
   ["Badges","Een medaille bij je eerste Lifeliner of 1000e melding","s-badges"],
   ["Splitflap","Meldingen klappen om als een stationsbord","s-overgang"],
