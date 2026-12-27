@@ -103,6 +103,7 @@
 #include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
 #include "Geheugen.h"
 #include <new>
+#include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
 #define VERSIE "5.61 (27 dec)"
@@ -234,7 +235,7 @@ struct Instellingen {
   uint8_t codeVanaf = 1;        // 1 vanaf geel, 2 vanaf oranje, 3 alleen rood
   bool reaAan = true;           // dagen zonder reanimatie in de wisselregel
   bool muziekLijn = true;       // Spotify op het scherm (werkt pas na koppelen)
-  uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57)
+  uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57), 3 = om en om plaat en hoes (5.59)
   // versie 5.61
   bool welkomAan = true;        // korte groet als je telefoon thuiskomt (werkt pas als telIp bekend is)
   char welkomNaam[24] = "";     // leeg = alleen "WELKOM THUIS"
@@ -319,6 +320,7 @@ bool nieuwsStap(uint32_t nu);
 bool klokKleurStap(uint32_t nu);
 void klokOnthoud(const char *tijd, int16_t yTijd, uint8_t sz, const char *datum, int16_t yDatum);
 void herstartMet(const char *reden);
+void bewaarReden(const char *reden);
 volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
 // pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
 struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
@@ -397,6 +399,7 @@ RTC_NOINIT_ATTR volatile uint32_t rtcMinuten, rtcStapelLus, rtcStapelFeed;
 // 5.48: de laatste drie regels die de chip zelf afdrukte (ROM-printf, bv. "CORRUPT HEAP: ..." of de assert-tekst). Overleeft een crash.
 RTC_NOINIT_ATTR char rtcRegels[3][80];
 RTC_NOINIT_ATTR volatile uint8_t rtcRegelN;
+RTC_NOINIT_ATTR char rtcReden[64];  // 5.60: waarom hij zelf herstart; dit lukt ook als het geheugen op is
 TaskHandle_t feedHandle = nullptr;
 volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
 const uint32_t FEED_VAST_MS = 5UL * 60 * 1000;   // 5 minuten geen ronde = vastgelopen
@@ -406,6 +409,8 @@ volatile bool otaBezig = false;
 // automatisch bijwerken (versie 5.3)
 char herstartLaatste[100] = "";  // reden van de herstart hiervoor (door de firmware zelf gezet)
 char herstartLog[160] = "";      // laatste herstarten, nieuwste voorop
+HerstartStand herstartStand = {};  // 5.60: wat de app nog moet laten zien, tot je op Begrepen tikt
+bool herstartTijdOpen = false;     // deze start staat daarin, maar de klok liep nog niet
 char crashInfo[220] = "";        // 5.42: plek van de laatste crash (uit het coredump van de chip), blijft bewaard tot de volgende
 char updInfo[72] = "nog niet gekeken";
 // Uitslag van de laatste update (5.23): 0 = geen update gezien, 1 = nieuwe versie in proeftijd, 2 = goedgekeurd,
@@ -510,7 +515,7 @@ void laadInstellingen() {
   inst.muziekKleur = prefs.getBool("mk", true);
   inst.weekAan = prefs.getBool("mw", true);
   inst.nieuwsAan = prefs.getBool("nk", true);
-  if (inst.muziekStijl > MB_HOES) inst.muziekStijl = MB_KLOK;
+  if (inst.muziekStijl > MB_OM) inst.muziekStijl = MB_KLOK;
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
@@ -4026,9 +4031,13 @@ void apiPapaEffect() {  // alle ingebouwde effecten, 30 seconden, emoji 0-31 of 
   if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
+void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
+  if (inst.geluid && !aan) speler.stop();
+  inst.geluid = aan;
+}
 void apiPapaGeluid() {
   if (!server.hasArg("gl")) { stuurFout("geen keuze"); return; }
-  inst.geluid = server.arg("gl").toInt() ? 1 : 0;
+  zetGeluid(server.arg("gl").toInt());
   bewaarInstellingen();
   if (opslagFoutNu) { stuurFout("opslaan mislukt"); return; }
   stuurOk();
@@ -4087,6 +4096,18 @@ String bouwStatus() {
   jsVeld(o, "start", herstartLaatste, true);
   jsVeld(o, "herstarts", herstartLog, true);
   jsVeld(o, "crash", crashInfo, true);
+  o += ",\"hs\":{";  // 5.60: herstart die je nog niet gezien hebt
+  jsGetal(o, "n", herstartStand.n, false);
+  if (herstartStand.n) {
+    const HerstartUitleg u = herstartUitleg(herstartStand.regel);
+    jsGetal(o, "s", u.soort, true);
+    jsVeld(o, "t", u.tekst, true);
+    jsVeld(o, "r", u.raad, true);
+    jsGetal(o, "w", herstartStand.wanneer, true);
+    jsGetal(o, "m", herstartMinuten(herstartStand.regel), true);
+    jsVeld(o, "k", herstartStand.regel, true);
+  }
+  o += '}';
   jsGetal(o, "dg", diagBits, true);
   jsGetal(o, "feedGeleden", ooitSucces ? (long)(verstreken(millis(), laatsteSucces) / 1000) : -1, true);
   jsGetal(o, "laatsteMelding", logN ? (long)logboek.lees((logPos - 1 + MAX_LOG) % MAX_LOG).wanneer : 0, true);
@@ -4258,7 +4279,7 @@ void apiInstellingen() {
   inst.helderRust = argGetal("hr", 1, 60, inst.helderRust);
   inst.nachtBegin = argGetal("nb", 0, 23, inst.nachtBegin);
   inst.nachtEind = argGetal("ne", 0, 23, inst.nachtEind);
-  inst.geluid = argGetal("gl", 0, 1, inst.geluid);
+  zetGeluid(argGetal("gl", 0, 1, inst.geluid));
   inst.lichtsensor = argGetal("ls", 0, 1, inst.lichtsensor);
   inst.volume = argGetal("vol", 1, 10, inst.volume);
   inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
@@ -4278,7 +4299,7 @@ void apiInstellingen() {
   inst.codeVanaf = argGetal("wg", 1, 3, inst.codeVanaf);
   inst.reaAan = argGetal("rt", 0, 1, inst.reaAan);
   inst.muziekLijn = argGetal("mz", 0, 1, inst.muziekLijn);
-  inst.muziekStijl = argGetal("mst", 0, 2, inst.muziekStijl);
+  inst.muziekStijl = argGetal("mst", 0, 3, inst.muziekStijl);
   inst.welkomAan = argGetal("wt", 0, 1, inst.welkomAan);
   if (server.hasArg("wm")) schoonTekst(inst.welkomNaam, server.arg("wm"), sizeof(inst.welkomNaam));
   inst.muziekKleur = argGetal("mk", 0, 1, inst.muziekKleur);
@@ -5352,6 +5373,17 @@ void apiHerstart() {
   delay(300);
   herstartMet("app");
 }
+void apiHerstartGezien() {  // 5.60: op Begrepen getikt
+  if (herstartStand.n) {
+    herstartStand.n = 0;
+    herstartTijdOpen = false;
+    Preferences hp;
+    hp.begin("herstart", false);
+    hp.putUShort("nn", 0);
+    hp.end();
+  }
+  stuurOk();
+}
 
 // ---------- wifi via de telefoon
 
@@ -5443,7 +5475,7 @@ void netwerkKlaar() {
     scherm->fillScreen(ZWART);
     inMidden("UPDATE...", 28, 1, DATUM);
   });
-  ArduinoOTA.onEnd([]() { inMidden("KLAAR", 40, 1, DATUM); });
+  ArduinoOTA.onEnd([]() { bewaarReden("update van computer"); inMidden("KLAAR", 40, 1, DATUM); });
   ArduinoOTA.onError([](ota_error_t) { herstartMet("ota-fout"); });
   if (!(diagBits & 8)) {
     ArduinoOTA.begin();  // start ook de naam lichtkrant.local
@@ -5766,6 +5798,7 @@ void setup() {
   server.on("/api/nood/test", HTTP_POST, apiNoodTest);
   server.on("/api/nood/stop", HTTP_POST, apiNoodStop);
   server.on("/api/herstart", HTTP_POST, apiHerstart);
+  server.on("/api/herstart/gezien", HTTP_POST, apiHerstartGezien);
   server.on("/api/diag", HTTP_GET, apiDiag);
   server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
   server.on("/api/wifi", HTTP_POST, apiWifi);
@@ -5819,14 +5852,18 @@ const char *resetNaam() {
     default: return "onbekend";
   }
 }
-void herstartMet(const char *reden) {
+void bewaarReden(const char *reden) {
   char r[64];
   snprintf(r, sizeof(r), "%s hp%uk min%uk bl%uk up%um", reden, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMinFreeHeap() / 1024),
            (unsigned)(ESP.getMaxAllocHeap() / 1024), (unsigned)(millis() / 60000));
+  kopie(rtcReden, r, sizeof(rtcReden));  // 5.60: eerst hier, want als het geheugen op is, lukt bewaren in NVS niet meer
   Preferences hp;
   hp.begin("herstart", false);
   hp.putString("laatste", r);
   hp.end();
+}
+void herstartMet(const char *reden) {
+  bewaarReden(reden);
   delay(100);
   ESP.restart();
 }
@@ -5891,6 +5928,9 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   Preferences hp;
   hp.begin("herstart", false);
   String l = hp.getString("laatste", "");
+  rtcReden[sizeof(rtcReden) - 1] = 0;
+  if (!l.length() && rtcMagie == RTC_MAGIE) l = rtcReden;
+  rtcReden[0] = 0;
   String log = hp.getString("log", "");
   char ingang[100];
   snprintf(ingang, sizeof(ingang), "b%d %s%s%s", (int)BOUW, resetNaam(), l.length() ? ": " : "", l.c_str());
@@ -5909,6 +5949,15 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   if (nieuw.length() > 150) nieuw = nieuw.substring(0, 150);
   hp.putString("log", nieuw);
   hp.remove("laatste");
+  if (log.length()) {  // 5.60: voor de melding in de app; de allereerste start ooit telt niet
+    herstartStand.n = hp.getUShort("nn", 0);
+    herstartStand.wanneer = hp.getULong("nw", 0);
+    kopie(herstartStand.regel, hp.getString("nr", "").c_str(), sizeof(herstartStand.regel));
+    uint16_t n = herstartStand.n;
+    herstartTijdOpen = herstartErbij(herstartStand, ingang);
+    if (herstartStand.n != n) hp.putUShort("nn", herstartStand.n);
+    if (herstartTijdOpen) { hp.putString("nr", herstartStand.regel); hp.putULong("nw", 0); }
+  }
   hp.end();
   kopie(herstartLog, nieuw.c_str(), sizeof(herstartLog));
 }
@@ -5925,6 +5974,14 @@ void bewaak() {
       if (a < rtcStapelLus) rtcStapelLus = a;
       if (b < rtcStapelFeed) rtcStapelFeed = b;
     }
+  }
+  if (herstartTijdOpen && tijdGeldig()) {  // 5.60: de klok loopt: nu is bekend wanneer hij opnieuw opstartte
+    herstartTijdOpen = false;
+    herstartStand.wanneer = time(nullptr) - nu / 1000;
+    Preferences hp;
+    hp.begin("herstart", false);
+    hp.putULong("nw", herstartStand.wanneer);
+    hp.end();
   }
   {  // 5.42: is het interne geheugen heel? Een kapotte geheugenlijst (stukje buiten zijn plek geschreven) geeft later een
      // crash op een willekeurige plek, ook in de webserver. Elke 30 s controleren: dan weten we dat dit de oorzaak is,

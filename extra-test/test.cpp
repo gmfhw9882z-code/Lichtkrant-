@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "MuziekWeek.h"
 #include "Thuis.h"
 #include "KlokKleur.h"
+#include "Herstart.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
 
@@ -251,6 +253,25 @@ static void testMuziek() {
   l.begin(); l.lees((const uint8_t *)lang.data(), lang.size()); CHECK(strlen(l.m.titel) == 94);
   std::string diep(400, '['); diep += std::string(400, ']');
   l.begin(); l.lees((const uint8_t *)diep.data(), diep.size());
+  // de wachtrij (5.59): alleen de nummers onder "queue", in volgorde, en niet meer dan we vragen
+  static std::vector<std::string> rij;
+  static size_t hoeveel;
+  auto op = [](const Muziek &m) { rij.push_back(std::string(m.titel) + "|" + m.artiest); return rij.size() < hoeveel; };
+  std::string q = R"({"currently_playing":{"name":"Nu","artists":[{"name":"X"}],"album":{"name":"Fout","images":[{"url":"https://a/64","width":64}]}},"queue":[
+   {"album":{"name":"Album","artists":[{"name":"Fout"}],"images":[{"url":"https://a/64","width":64}]},"artists":[{"name":"Bl\u00f8f"},{"name":"Counting Crows"}],"duration_ms":1000,"name":"Holiday in Spain","type":"track"},
+   {"artists":[{"name":"Adele"}],"name":"Someone Like You","external_ids":{"name":"fout"}},{"name":"Aflevering","show":{"name":"De Podcast","images":[]}},{"name":"Vier","artists":[]}],"name":"fout"})";
+  for (size_t stuk : {(size_t)1, (size_t)7, q.size()}) for (size_t wil : {(size_t)2, (size_t)9}) {
+    rij.clear(); hoeveel = wil;
+    l.begin(op);
+    for (size_t i = 0; i < q.size(); i += stuk) l.lees((const uint8_t *)q.data() + i, std::min(stuk, q.size() - i));
+    CHECK(l.klaar && rij.size() == std::min(wil, (size_t)4));
+    CHECK(rij[0] == "Holiday in Spain|Bl\xC3\xB8" "f, Counting Crows" && rij[1] == "Someone Like You|Adele");
+    if (wil > 2) CHECK(rij[2] == "Aflevering|De Podcast" && rij[3] == "Vier|");
+  }
+  for (const char *x : {R"({"currently_playing":null,"queue":[]})", R"({"queue":null})", R"({"queue":{"name":"x"}})", R"({"item":{"name":"x"}})"}) {
+    rij.clear(); hoeveel = 9; l.begin(op); l.lees((const uint8_t *)x, strlen(x)); CHECK(l.klaar && rij.empty());
+  }
+  l.begin();
   uint32_t r = 7;
   for (int k = 0; k < 20000; k++) { r = r * 1103515245 + 12345; uint8_t c = "{}[]\",:\\u0n1a\xC3"[(r >> 16) % 15]; l.lees(&c, 1); }
   CHECK(strlen(l.m.titel) < sizeof(l.m.titel) && strlen(l.m.artiest) < sizeof(l.m.artiest));
@@ -260,8 +281,13 @@ static void testMuziek() {
 struct Scherm {
   uint16_t p[64][128] = {};
   int buiten = 0;
+  // stroommeting van Scherm128 (5.59)
+  uint32_t som = 0, vul = 0;
+  void telBegin() { som = 0; }
+  uint32_t telEind() { return som; }
+  void zetVul(uint32_t v) { vul = v; }
   uint16_t color565(uint8_t r, uint8_t g, uint8_t b) { return (r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3; }
-  void drawPixel(int16_t x, int16_t y, uint16_t k) { if (x < 0 || y < 0 || x > 127 || y > 63) { buiten++; return; } p[y][x] = k; }
+  void drawPixel(int16_t x, int16_t y, uint16_t k) { som += (k >> 11) + (k >> 6 & 31) + (k & 31); if (x < 0 || y < 0 || x > 127 || y > 63) { buiten++; return; } p[y][x] = k; }
   void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t k) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) drawPixel(x + i, y + j, k); }
   void drawChar(int16_t x, int16_t y, unsigned char c, uint16_t k, uint16_t, uint8_t sz) { for (int j = 0; j < 7 * sz; j++) for (int i = 0; i < 5 * sz; i++) if ((c * 7 + i / sz * 3 + j / sz * 5) % 3) drawPixel(x + i, y + j, k); }
 };
@@ -279,8 +305,16 @@ static void testMuziekBeeld() {
   HoesKleur hk;
   CHECK(hk.kleur(0, 0, 0, 0, 0) == 0 && hk.kleur(8, 8, 8, 1, 1) == 0 && hk.kleur(255, 255, 255, 3, 2) == 0xFFDF);
   for (int i = 0; i < 4096; i++) woordZet16(hoes, i, hk.kleur(i % 256, i / 16, 255 - i % 256, i % 64, i / 64));
-  uint8_t kr, kg, kb;
-  mbOpvallend(hoes, kr, kg, kb);
+  uint8_t kr = 200, kg = 90, kb = 40;
+  // de hoes meten en dimmen (5.59): wit geeft het meeste licht en wordt gedimd, een donkere hoes blijft zoals hij is
+  HoesMaat wit, donker, rood;
+  for (int i = 0; i < 4096; i++) { wit.punt(255, 255, 255); donker.punt(20, 20, 24); rood.punt(i < 400 ? 200 : 30, 30, 30); }
+  CHECK(wit.licht() == 100 && wit.deel(20) == 51 && wit.deel(50) == 128 && donker.licht() < 2 && donker.deel(20) == 256 && HoesMaat().deel(20) == 256);
+  uint8_t c1, c2, c3;
+  wit.opvallend(c1, c2, c3); CHECK(c1 == 200 && c2 == 200 && c3 == 200);
+  HoesMaat().opvallend(c1, c2, c3); CHECK(c1 == 200 && c2 == 200 && c3 == 200);
+  rood.opvallend(c1, c2, c3); CHECK(c1 == 255 && c2 < 80 && c3 < 80);
+  hk.dim(51); CHECK((hk.kleur(255, 255, 255, 0, 0) >> 11) < 20 && hk.kleur(255, 255, 255, 0, 0) != 0); hk.dim(256);
   const char *titels[] = {"", "A", "HOLIDAY IN SPAIN", "BOHEMIAN RHAPSODY - REMASTERED 2011", "NEDERLANDSTALIGHEIDSLIEDJE MET EEN HELE LANGE TITEL", "          ", "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z",
                           "EEN TWEE DRIE VIER VIJF ZES ZEVEN ACHT NEGEN TIEN ELF TWAALF DERTIEN VEERTIEN VIJFTIEN ZESTIEN ZEVE"};
   int fout = 0, buiten = 0;
@@ -289,28 +323,76 @@ static void testMuziekBeeld() {
     b.plaat.maat(v1); c.plaat.maat(v2);
     static Scherm x, y;
     x = Scherm(); y = Scherm();
+    bool volg = duur == 201000 || duur == 36000000;
     MuziekBeeld<Scherm>::Kleuren k = {1, 2, 3, 4, 5};
     MbStand m = {t, a, "22:31", duur / 3, duur, duur == 4000 ? nullptr : hoes, kr, kg, kb};
+    m.metVolg = volg; m.volgT = a; m.volgA = t; m.volgR = a;
     uint32_t nu = 0xFFFFFF00u;  // ook als millis() rondloopt (na 49 dagen)
     if (stijl == MB_KLOK) b.beginBlok(&x, proefLetter, m, 41, k, nullptr, 0, nu, true); else b.begin(&x, proefLetter, stijl, m, nu, true);
     for (int i = 0; i < 30; i++) {
       nu += 40 + i * 7; m.plek += 40 + i * 7;
       if (stijl == MB_KLOK) b.stapBlok(&x, proefLetter, m, nu); else b.stap(&x, proefLetter, m, nu);
     }
-    // lopende tekst begint bij een nieuw beeld weer vooraan: daarom alleen vergelijken waar de plaat, hoes en balk staan
+    // lopende tekst begint bij een nieuw beeld weer vooraan, en de plaat draait: daarom alleen vergelijken waar de hoes, het teken en de balk staan
     if (stijl != MB_KLOK) {
       c.begin(&y, proefLetter, stijl, m, nu, true);
-      for (int py = 0; py < 64; py++) for (int px = 0; px < 128; px++) if ((px < 64 || py < 11 || (stijl == MB_HOES && py >= 55)) && x.p[py][px] != y.p[py][px]) fout++;
+      for (int py = 0; py < 64; py++) for (int px = 0; px < 128; px++)
+        if (((px < 64 && stijl == MB_HOES) || (px > 66 && (py < 14 || (stijl == MB_HOES && py >= (volg ? 47 : 55) && py < (volg ? 56 : 64))))) && x.p[py][px] != y.p[py][px]) fout++;
+      // een ander nummer met een andere weergave, tussendoor pauze, en op willekeurige momenten komt de hoes binnen (5.59)
+      int naar = stijl == MB_HOES ? MB_PLAAT : (int)(duur / 1000) % 2 ? MB_HOES : MB_PLAAT;
+      m.titel = a; m.artiest = t; m.plek = 0; m.past = false; m.komt = true; m.volgVersie++;
+      b.wissel(&x, proefLetter, naar, m, nu);
+      for (int i = 0; i < 160; i++) {
+        nu += 25; m.plek += 25;
+        if (i == (int)(duur / 1000 % 37)) { m.past = true; m.komt = false; }
+        m.pauze = i > 90 && i < 110;
+        b.stap(&x, proefLetter, m, nu);
+      }
+      y = Scherm();
+      c.begin(&y, proefLetter, naar, m, nu, true);
+      for (int py = 0; py < 64; py++) for (int px = 0; px < 128; px++)
+        if (((px < 64 && naar == MB_HOES) || (px > 66 && (py < 14 || (naar == MB_HOES && py >= (volg ? 47 : 55) && py < (volg ? 56 : 64))))) && x.p[py][px] != y.p[py][px]) fout++;
+      if (b.weg()) fout++;
     }
     buiten += x.buiten + y.buiten;
+  }
+  // de plaat: bijgewerkt = in een keer getekend, waar de arm ook hangt en hoe ver de plaat ook weggeschoven is (5.59)
+  {
+    static Scherm x, y;
+    x = Scherm();
+    Plaat p, q;
+    p.maat(v1); q.maat(v2); p.kleuren(&x, 200, 90, 40); q.kleuren(&x, 200, 90, 40);
+    uint32_t z = 5;
+    int anders = 0;
+    for (int i = 0; i < 400; i++) {
+      z = z * 1103515245 + 12345;
+      uint16_t hoek = z >> 16;
+      int ver = (z >> 7) % 1001, op = i % 3 ? 1000 : (z >> 3) % 1001, af = i % 4 ? 0 : (z >> 9) % 65;
+      p.teken(&x, hoek, ver, i == 0, op, af);
+      y = Scherm();
+      q.teken(&y, hoek, ver, true, op, af);
+      if (!gelijk(x, y)) anders++;
+    }
+    CHECK(anders == 0 && x.buiten == 0);
+  }
+  // de wachtrij op het scherm
+  for (const char *t : titels) {
+    static Scherm x;
+    x = Scherm();
+    WachtrijBeeld<Scherm> *w = new WachtrijBeeld<Scherm>;
+    for (int i = 0; i < MB_RIJ; i++) { snprintf(w->t[i], sizeof(w->t[i]), "%s", t); snprintf(w->a[i], sizeof(w->a[i]), "%s", t); }
+    w->begin(&x, proefLetter, 7, 4, "22:31", 1, 2, 3, 4, 0xFFFFFF00u);
+    for (int i = 0; i < 300; i++) w->stap(&x, proefLetter, 0xFFFFFF00u + i * 40);
+    buiten += x.buiten;
+    delete w;
   }
   static Scherm h, l;  // de hoes heeft rechte hoeken en de bogen in het teken van Spotify staan recht (5.57.1)
   for (int i = 0; i < 4096; i++) woordZet16(hoes, i, 0xFFFF);
   mbHoes(&h, hoes);
-  mbLogo(&l, 0, 0, 1);
+  mbLogo(&l, 0, 0, 0xFFFF);
   int leeg = 0, scheef = 0;
   for (int i = 0; i < 4096; i++) if (!h.p[i / 64][i % 64]) leeg++;
-  for (int i = 0; i < 121; i++) if (l.p[i / 11][i % 11] != l.p[i / 11][10 - i % 11]) scheef++;
+  for (int i = 0; i < 169; i++) if (l.p[i / 13][i % 13] != l.p[i / 13][12 - i % 13]) scheef++;
   CHECK(leeg == 0 && scheef == 0);
   Muziek w;  // hoe snel we Spotify weer vragen (5.57.1)
   w.speelt = true; w.duurMs = 200000; w.plekMs = 1000;
@@ -647,7 +729,60 @@ static void testKlokKleur() {
     if (licht < 100 || onder < 55 || t1[0] < t2[0] || t2[1] < dat[1]) { CHECK(false); return; }
   }
 }
+static bool heeft(const char *regel, uint8_t soort, const char *woord) {  // uitleg van deze startregel: soort en een woord eruit
+  HerstartUitleg u = herstartUitleg(regel);
+  return u.soort == soort && strstr(u.tekst, woord);
+}
+static void testHerstart() {
+  // zelf gedaan: hier hoeft de app niets over te zeggen
+  for (const char *r : {"b160 software: app hp90k min40k bl60k up12m", "b160 software: update hp90k min40k bl60k up800m", "b160 software: update uit app hp9k min4k bl6k up1m",
+                        "b160 software: update van computer hp9k min4k bl6k up1m", "b160 software: terug naar vorige versie hp9k min4k bl6k up1m"})
+    CHECK(herstartUitleg(r).soort == HS_ZELF);
+  // van buiten: stroom, knop, wifi. Er staat bij wat je zelf kunt nakijken
+  CHECK(heeft("b160 stroom aan", HS_BUITEN, "stroom"));
+  CHECK(heeft("b160 spanning te laag", HS_BUITEN, "spanning"));
+  CHECK(heeft("b160 reset-knop", HS_BUITEN, "resetknop"));
+  CHECK(heeft("b160 software: wifi 10 min weg hp90k min40k bl60k up30m", HS_BUITEN, "wifi"));
+  for (const char *r : {"b160 stroom aan", "b160 spanning te laag", "b160 software: wifi 10 min weg hp9k min4k bl6k up30m"}) CHECK(herstartUitleg(r).raad[0]);
+  // fouten in het programma
+  CHECK(heeft("b160 software: geheugen op hp40k min3k bl20k up1449m", HS_FOUT, "geheugen"));
+  CHECK(heeft("b160 software: heap kapot hp40k min3k bl20k up1449m", HS_FOUT, "geheugen"));
+  CHECK(heeft("b160 software: beeld vast hp40k min3k bl20k up1449m", HS_FOUT, "beeld"));
+  CHECK(heeft("b160 software: feed-taak vast hp40k min3k bl20k up1449m", HS_FOUT, "meldingen"));
+  CHECK(heeft("b160 software: ota-fout hp40k min3k bl20k up1449m", HS_FOUT, "Bijwerken"));
+  CHECK(heeft("b160 software: terug mislukt hp40k min3k bl20k up1449m", HS_FOUT, "vorige versie"));
+  CHECK(heeft("b160 crash L2F3P100 up1449m stk5000/4000", HS_FOUT, "crash"));
+  CHECK(heeft("b160 waakhond taak L2F3P100 up1449m stk5000/4000", HS_FOUT, "reageerde"));
+  CHECK(heeft("b160 software", HS_FOUT, "reden"));
+  // een reden die (nog) niet in de lijst staat, wordt nooit verzwegen
+  CHECK(herstartUitleg("b160 software: iets nieuws hp40k min3k bl20k up5m").soort == HS_FOUT);
+  CHECK(herstartUitleg("b160 onbekend").soort == HS_FOUT && herstartUitleg("").soort == HS_FOUT);
+  // hoe lang hij ervoor aan stond
+  CHECK(herstartMinuten("b160 software: geheugen op hp40k min3k bl20k up1449m") == 1449);
+  CHECK(herstartMinuten("b160 crash L2F3P100 up0m stk5000/4000") == 0);
+  CHECK(herstartMinuten("b160 stroom aan") == -1 && herstartMinuten("b160 software: update up") == -1 && herstartMinuten("") == -1);
+
+  HerstartStand s = {};
+  CHECK(!herstartErbij(s, "b160 software: app hp9k min4k bl6k up1m") && s.n == 0);       // zelf gedaan telt niet
+  CHECK(herstartErbij(s, "b160 stroom aan") && s.n == 1 && !strcmp(s.regel, "b160 stroom aan"));
+  s.wanneer = 1798000000;
+  CHECK(herstartErbij(s, "b160 crash L2F3P100 up9m stk1/1") && s.n == 2 && strstr(s.regel, "crash") && s.wanneer == 0);  // van deze is de tijd nog niet bekend
+  s.wanneer = 1798000500;
+  // stekker eruit na een crash: de crash blijft staan, anders zie je hem nooit
+  CHECK(!herstartErbij(s, "b160 stroom aan") && s.n == 3 && strstr(s.regel, "crash") && s.wanneer == 1798000500);
+  CHECK(!herstartErbij(s, "b161 software: update hp9k min4k bl6k up1m") && s.n == 3 && strstr(s.regel, "crash"));
+  CHECK(herstartErbij(s, "b161 software: geheugen op hp9k min4k bl6k up1m") && s.n == 4 && strstr(s.regel, "geheugen"));
+  s.n = 0;  // weggetikt: dan telt de oude fout niet meer mee
+  CHECK(herstartErbij(s, "b161 stroom aan") && s.n == 1 && strstr(s.regel, "stroom"));
+  s.n = 65535;
+  herstartErbij(s, "b161 stroom aan");
+  CHECK(s.n == 65535);
+  std::string lang = "b161 software: " + std::string(200, 'x');
+  s.n = 0;
+  CHECK(herstartErbij(s, lang.c_str()) && strlen(s.regel) == sizeof(s.regel) - 1);
+}
 int main(int argc, char **argv) {
+  testHerstart();
   testTijd();
   testAfkappen();
   testMeldingen();

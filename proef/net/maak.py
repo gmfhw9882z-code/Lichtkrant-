@@ -13,9 +13,11 @@ def ruil(a, b):
 ruil('#include "Bouw.h"', '#include "NepNet.h"\n#include "Bouw.h"')
 ruil('  laadPlanning();\n  laadTellingen();', '  if (!wifiSsid.length()) { wifiSsid = "PROEF"; wifiPw = "proefproef"; }\n  laadPlanning();\n  laadTellingen();')
 ruil('void herstartMet(const char *reden) {\n', 'void herstartMet(const char *reden) {\n  ets_printf("\\nHERSTART %s ram %u min %u tcp %s\\n", reden, (unsigned)ramVrij(), (unsigned)ramMin(), nepTcp());\n')
+ruil('  bewaarReden(reden);\n  delay(100);\n  ESP.restart();', '  bewaarReden(reden);\n  delay(100);\n  nepTimerUit();\n  ESP.restart();')
 ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verlies=N (procent), ?vrij=N (kB bruikbaar geheugen overlaten; echte wifi eet ook geheugen)
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
+    if (server.hasArg("crash")) { nepTimerUit(); abort(); }  // een echte crash, voor de herstartmelding in de app (5.60)
     static void *hap[400]; static int nHap = 0;
     if (server.hasArg("vrij")) {  // zoveel kB bruikbaar geheugen overlaten, de rest bezet houden
       size_t doel = server.arg("vrij").toInt() * 1000;
@@ -96,6 +98,7 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
 if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
     ruilIn('Thuis.h', '1200000UL', '60000UL')
     ruilIn('Thuis.h', '180000UL', '15000UL')
+    ruilIn('Extras2.h', 't.minuten >= 20 && t.nummers >= 3', 't.minuten >= 1 && t.nummers >= 2')
     ruilIn('Extras2.h', 'NIEUWS_OM = 5UL * 60 * 1000', 'NIEUWS_OM = 25000')
     ruilIn('Extras2.h', 'nieuwsBeurtOm = 180000', 'nieuwsBeurtOm = 20000')
     ruilIn('Extras2.h', 'static uint32_t volgende = 90000;', 'static uint32_t volgende = 15000;')

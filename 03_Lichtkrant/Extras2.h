@@ -323,7 +323,7 @@ bool haalNieuws() {  // in de feed-taak
 void extras2Net() {  // één keer per ronde van de feed-taak
   static uint32_t volgende = 90000;
   if (!inst.nieuwsAan || isNacht() || !isTijd(millis(), volgende)) return;
-  rtcFeed = 17;
+  rtcFeed = 19;
   volgende = millis() + (haalNieuws() ? 30UL * 60 * 1000 : 5UL * 60 * 1000);
 }
 bool nieuwsLoopt() { return nieuwsBand.loopt(); }
@@ -399,7 +399,9 @@ bool klokKleurStap(uint32_t nu) {
   klokTint(th);
   scherm->tellen(false);
   tekenTijd(klokStaat.tijd, klokStaat.yTijd, klokStaat.sz, th);
-  if (klokStaat.datum[0]) inMidden(klokStaat.datum, klokStaat.yDatum, 1, rgb(th.dat[0], th.dat[1], th.dat[2]));
+  uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
+  if (klokStaat.datum[0]) inMidden(klokStaat.datum, klokStaat.yDatum, 1, kDatum);
+  if (mzStaat) mzBeeld.artiestKleur(kDatum);
   scherm->tellen(true);
   return false;
 }

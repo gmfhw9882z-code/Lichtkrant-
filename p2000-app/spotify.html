@@ -68,8 +68,8 @@ async function start(){
     const v={ci,terug,n,geheim:toeval(48),staat:toeval(16)};
     if(!onthoud.zet(v)){toon("Je browser bewaart niets (privévenster?). Open deze pagina in een gewoon venster.",null,null,null,true);return}
     const uitdaging=b64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v.geheim))));
-    const naar="https://accounts.spotify.com/authorize?"+new URLSearchParams({response_type:"code",client_id:ci,scope:"user-read-currently-playing",redirect_uri:HIER,state:v.staat,code_challenge_method:"S256",code_challenge:uitdaging});
-    toon("Log in bij Spotify en geef toestemming. De lichtkrant mag alleen zien welk nummer er speelt.","Inloggen bij Spotify",naar,"Daarna kom je vanzelf terug bij je lichtkrant op "+terug);
+    const naar="https://accounts.spotify.com/authorize?"+new URLSearchParams({response_type:"code",client_id:ci,scope:"user-read-currently-playing user-read-playback-state user-modify-playback-state",redirect_uri:HIER,state:v.staat,code_challenge_method:"S256",code_challenge:uitdaging});
+    toon("Log in bij Spotify en geef toestemming. De lichtkrant mag dan zien wat er speelt en wat er in de wachtrij staat, en je kunt vanaf de lichtkrant-app pauzeren en naar het volgende of vorige nummer. Meer niet.","Inloggen bij Spotify",naar,"Daarna kom je vanzelf terug bij je lichtkrant op "+terug);
     return;
   }
   const v=onthoud.lees();

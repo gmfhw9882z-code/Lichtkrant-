@@ -1,6 +1,7 @@
 // Muziek.h - welk nummer speelt er op Spotify (versie 5.52). Leest het antwoord van
 // https://api.spotify.com/v1/me/player/currently-playing teken voor teken: dat antwoord kan groot zijn (tientallen kB) en wij hebben
 // alleen titel, artiest(en), de tijd en het adres van de kleine albumhoes (5.57) nodig. Zo kost het bijna geen werkgeheugen.
+// Dezelfde lezer leest ook de wachtrij (https://api.spotify.com/v1/me/player/queue, 5.59).
 // Alleen rekenwerk, geen Arduino: te testen op de computer (extra-test/test.cpp).
 #pragma once
 #include <initializer_list>
@@ -17,6 +18,9 @@ struct Muziek {
   uint8_t hoofd = 0;        // zoveel tekens van artiest zijn de eerste (de hoofdartiest) (5.61)
   bool podcast = false;     // een aflevering van een show, geen muziek (5.61)
 };
+
+struct alignas(4) RijNummer { char titel[64], artiest[48]; };  // een nummer uit de wachtrij, afgekapt (5.59)
+#define RIJ_MAX 6                                               // zoveel nummers onthouden we
 
 // Alleen plaatjes van Spotify zelf ophalen, en alleen beveiligd (5.57)
 inline bool hoesAdresGoed(const char *u) {
@@ -42,14 +46,25 @@ inline uint32_t hoesNummer(const char *u) {  // kort kenmerk van het adres; 0 = 
 class MuziekLezer {
  public:
   Muziek m;
-  bool klaar = false;  // het hele antwoord gelezen (de haakjes zijn dicht)
-  void begin() { m = Muziek(); klaar = false; diep_ = 0; st_ = S_NIETS; wl_ = 0; verwachtSleutel_ = false; sleutel_ = K_ANDER; hoog_ = 0; hoesBreed_ = 0; plUrl_[0] = 0; plBreed_ = 0; }
-  void lees(const uint8_t *p, size_t n) { for (size_t i = 0; i < n; i++) teken((char)p[i]); }
+  bool klaar = false;  // het hele antwoord gelezen (de haakjes zijn dicht), of genoeg nummers uit de wachtrij
+  // opNummer: dan is dit de wachtrij, en komt elk nummer daar binnen (met m erin); hij geeft false als het er genoeg zijn
+  typedef bool (*OpNummer)(const Muziek &m);
+  void begin(OpNummer opNummer = nullptr) { m = Muziek(); op_ = opNummer; b_ = opNummer ? 2 : 1; klaar = false; diep_ = 0; st_ = S_NIETS; wl_ = 0; verwachtSleutel_ = false; sleutel_ = K_ANDER; hoog_ = 0; hoesBreed_ = 0; plUrl_[0] = 0; plBreed_ = 0; }
+  void lees(const uint8_t *p, size_t n) { for (size_t i = 0; i < n && !(klaar && b_ == 2); i++) teken((char)p[i]); }
+
+  static void zet(char *doel, size_t n, const char *bron) {  // afkappen zonder half teken
+    size_t l = strlen(bron);
+    if (l >= n) { l = n - 1; while (l && ((uint8_t)bron[l] & 0xC0) == 0x80) l--; }
+    memcpy(doel, bron, l);
+    doel[l] = 0;
+  }
 
  private:
-  enum Sleutel : uint8_t { K_ANDER, K_ITEM, K_ARTISTS, K_NAME, K_SHOW, K_SPEELT, K_PLEK, K_DUUR, K_ALBUM, K_IMAGES, K_URL, K_BREED };
+  enum Sleutel : uint8_t { K_ANDER, K_ITEM, K_ARTISTS, K_NAME, K_SHOW, K_SPEELT, K_PLEK, K_DUUR, K_ALBUM, K_IMAGES, K_URL, K_BREED, K_QUEUE };
   enum Stand : uint8_t { S_NIETS, S_TEKST, S_ESC, S_UNI, S_GETAL };
   static const uint8_t MAX_DIEP = 12;
+  OpNummer op_ = nullptr;
+  uint8_t b_ = 1;            // op deze diepte staan de gegevens van een nummer: {item:{...}} is 1, {queue:[{...}]} is 2
   uint8_t pad_[MAX_DIEP];    // onder welke sleutel staat elke { of [ (0 = de buitenste)
   bool lijst_[MAX_DIEP];
   uint8_t diep_ = 0;         // aantal open haakjes (telt door boven MAX_DIEP)
@@ -75,6 +90,7 @@ class MuziekLezer {
     else { bij((char)(0xF0 | (uni_ >> 18))); bij((char)(0x80 | ((uni_ >> 12) & 63))); bij((char)(0x80 | ((uni_ >> 6) & 63))); bij((char)(0x80 | (uni_ & 63))); }
   }
   bool in(uint8_t d, uint8_t k) const { return diep_ > d && d < MAX_DIEP && pad_[d] == k; }
+  bool inNummer() const { return op_ ? in(1, K_QUEUE) && lijst_[1] && diep_ > 2 : in(1, K_ITEM); }
   void kap() {  // een teken van meer bytes dat net niet paste, niet half laten staan
     int i = wl_;
     while (i > 0 && ((uint8_t)w_[i - 1] & 0xC0) == 0x80) i--;
@@ -85,15 +101,9 @@ class MuziekLezer {
     }
     w_[wl_] = 0;
   }
-  static void zet(char *doel, size_t n, const char *bron) {  // afkappen zonder half teken
-    size_t l = strlen(bron);
-    if (l >= n) { l = n - 1; while (l && ((uint8_t)bron[l] & 0xC0) == 0x80) l--; }
-    memcpy(doel, bron, l);
-    doel[l] = 0;
-  }
   // Zitten we in één plaatje van de hoes? Bij muziek item.album.images[], bij een podcast item.images[] of item.show.images[].
   bool inHoes() const {
-    if (!in(1, K_ITEM)) return false;
+    if (op_ || !in(1, K_ITEM)) return false;  // van de wachtrij hebben we de hoezen niet nodig
     if (diep_ == 5) return in(3, K_IMAGES) && (in(2, K_ALBUM) || in(2, K_SHOW));
     return diep_ == 4 && in(2, K_IMAGES);
   }
@@ -107,13 +117,14 @@ class MuziekLezer {
       const char *s = w_;
       sleutel_ = !strcmp(s, "item") ? K_ITEM : !strcmp(s, "artists") ? K_ARTISTS : !strcmp(s, "name") ? K_NAME : !strcmp(s, "show") ? K_SHOW
                : !strcmp(s, "is_playing") ? K_SPEELT : !strcmp(s, "progress_ms") ? K_PLEK : !strcmp(s, "duration_ms") ? K_DUUR
-               : !strcmp(s, "album") ? K_ALBUM : !strcmp(s, "images") ? K_IMAGES : !strcmp(s, "url") ? K_URL : !strcmp(s, "width") ? K_BREED : K_ANDER;
+               : !strcmp(s, "album") ? K_ALBUM : !strcmp(s, "images") ? K_IMAGES : !strcmp(s, "url") ? K_URL : !strcmp(s, "width") ? K_BREED
+               : !strcmp(s, "queue") ? K_QUEUE : K_ANDER;
       return;
     }
     if (sleutel_ == K_URL && inHoes()) { if (heel && strlen(w_) < sizeof(plUrl_)) strcpy(plUrl_, w_); return; }
-    if (sleutel_ != K_NAME) return;
-    if (diep_ == 2 && in(1, K_ITEM)) zet(m.titel, sizeof(m.titel), w_);                                           // item.name
-    else if ((diep_ == 4 && in(1, K_ITEM) && in(2, K_ARTISTS)) || (diep_ == 3 && in(1, K_ITEM) && in(2, K_SHOW))) {  // item.artists[].name of item.show.name
+    if (sleutel_ != K_NAME || !inNummer()) return;
+    if (diep_ == b_ + 1) zet(m.titel, sizeof(m.titel), w_);                                           // item.name
+    else if ((diep_ == b_ + 3 && in(b_ + 1, K_ARTISTS)) || (diep_ == b_ + 2 && in(b_ + 1, K_SHOW))) {  // item.artists[].name of item.show.name
       size_t a = strlen(m.artiest), b = strlen(w_);
       if (diep_ == 3) m.podcast = true;
       if (!a) { zet(m.artiest, sizeof(m.artiest), w_); m.hoofd = strlen(m.artiest); }
@@ -165,6 +176,10 @@ class MuziekLezer {
         return;
       case '}': case ']':
         if (c == '}' && inHoes()) plaatjeKlaar();
+        if (c == '}' && op_ && diep_ == 3 && inNummer()) {  // een nummer uit de wachtrij is compleet
+          if (m.titel[0] && !op_(m)) { klaar = true; op_ = nullptr; }
+          m.titel[0] = m.artiest[0] = 0;
+        }
         if (diep_) diep_--;
         verwachtSleutel_ = false;
         sleutel_ = K_ANDER;

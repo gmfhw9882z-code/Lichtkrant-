@@ -4,7 +4,7 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 
 - `03_Lichtkrant/` de schets voor de Arduino IDE (board "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS").
 - `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h`.
-- `extra-app/` de pagina voor de spellen en het tekenen. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
+- `extra-app/` de pagina voor de spellen, het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify, spellen) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
@@ -15,7 +15,14 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Dagen zonder reanimatie**: telt sinds de laatste A0 of reanimatie in de gekozen plaatsen.
 - **Pong en Snake**: open `http://lichtkrant.local/spel`; je telefoon is de controller. Een A0, MMT of GRIP zet het spel even stil.
 - **Tekenen**: `http://lichtkrant.local/teken`, met 8 bewaarplekken.
-- **Spotify**: welk nummer er speelt, op drie manieren: een draaiende plaat, de albumhoes met een voortgangsbalk, of onder de klok.
+- **Foto**: `http://lichtkrant.local/foto`: kies een foto op je telefoon, schuif en zoom tot hij goed staat, en zet hem op het scherm.
+- **Welkom thuis**: komt je telefoon na 20 minuten of langer weer op de wifi, dan staat er kort een groet met je naam.
+- **Nieuwskoppen**: om de 5 minuten loopt er een kop van de [NOS](https://nos.nl/feeds) onder de klok langs, niet 's nachts en niet als daar iets anders staat.
+- **Klok in de kleur van de muziek** en **Jouw muziekweek**: de klok krijgt de kleur van de albumhoes, en op zondag om 12, 17 en 20 uur
+  staan je meest gespeelde artiest en nummer van de week op het scherm (alleen op de lichtkrant zelf geteld).
+- **Herstartmelding**: start de lichtkrant vanzelf opnieuw op, dan staat in de app waarom en wanneer, met een knop om de gegevens te kopiëren.
+- **Spotify**: welk nummer er speelt: een draaiende plaat, de albumhoes met een voortgangsbalk, om en om, of onder de klok. Het volgende
+  nummer staat erbij, de wachtrij kan op het scherm, en in de app zitten vorige, pauze en volgende.
   Kiezen en koppelen gaat in de app (Scherm > Spotify). Daarvoor is nodig: Spotify Premium, een eigen
   app op [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) met als Redirect URI
   `https://gmfhw9882z-code.github.io/Lichtkrant-/spotify.html`, en de Client ID daarvan. De koppeling verloopt na 6 maanden;

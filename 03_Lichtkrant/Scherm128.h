@@ -102,6 +102,10 @@ class Scherm128 : public Adafruit_GFX {
   // meer. Anders lijkt het scherm na een halve minuut propvol en zet de stroombegrenzing het bijna uit.
   void beeldKlaar() { telFrame(); telt_ = false; }
   void tellen(bool aan) { telt_ = aan; }
+  // Zelf bijhouden hoe vol het scherm is, voor een beeld waarvan delen los van elkaar wisselen (5.59)
+  void telBegin() { som_ = 0; telt_ = true; }
+  uint32_t telEind() { uint32_t n = som_; som_ = 0; telt_ = false; return n; }
+  void zetVul(uint32_t som) { laatste_ = som; som_ = 0; telt_ = false; }
   void clearScreen() { telFrame(); dma_->clearScreen(); }
   // Hoe vol het laatste getekende beeld was: 0 = zwart, 1 = alles wit. Alleen een schatting (overtekenen telt dubbel).
   float vulling() const { return laatste_ / 761856.0f; }
