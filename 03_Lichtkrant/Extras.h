@@ -935,7 +935,6 @@ uint16_t mzBalkKleur(const MbStand &m) { return m.pauze ? rgb(136, 136, 136) : m
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook) {  // vanuit tekenRust
   static char dr[24];  // de lopende regel leest deze tekst elke ronde opnieuw
   if (dringend) kopie(dr, dringend, sizeof(dr));
-  neemVakOp(0, y - 1, 128, 65 - y);  // hier geen regen of sneeuw doorheen
   mzStaat = true;
   mzRood = rood;
   if (strook) return;  // alleen de klok rolt, dit blok staat er nog

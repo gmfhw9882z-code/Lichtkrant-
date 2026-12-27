@@ -1,4 +1,5 @@
-// ThemaAnim.h - levende achtergronden van het rustscherm (versie 5.64). Alles beweegt achter de tekst langs, net als het weer.
+// ThemaAnim.h - levende achtergronden van het rustscherm (versie 5.64). Alles beweegt achter de tekst langs, net als het weer
+// (per punt, niet per vak: zie Scherm128.h).
 //
 // Een beeld hangt alleen af van de tijd (ms): er wordt niets onthouden en dit kost geen werkgeheugen. Alles rekent met gehele
 // getallen, zodat het voorbeeld in de telefoon-app (thAnim in index.html) precies hetzelfde tekent. Alleen de skyline kijkt
@@ -20,7 +21,7 @@ enum { TA_AQUARIUM = 9, TA_RUIMTE, TA_MATRIX, TA_KAMPVUUR, TA_HERFST, TA_NOORDER
 inline bool themaAnimIs(uint8_t s) { return s >= TA_EERSTE && s <= TA_LAATSTE; }
 inline bool themaAnimVeld(uint8_t s) { return s == TA_MATRIX || s == TA_KAMPVUUR || s == TA_NOORDERLICHT || (s >= TA_ZWAAILICHT && s != TA_VUURVLIEG); }
 // minuten na middernacht; op/onder < 0 = onbekend (dan 7 en 19 uur)
-struct TaHemel { int min, op, onder; bool carnaval; };  // carnaval: in februari (5.71)
+struct TaHemel { int min, op, onder; bool carnaval, zwart; };  // carnaval: in februari (5.71); zwart: geen lucht achter de gebouwen (5.72)
 
 inline uint32_t taHusel(uint32_t n) { return (n * 2654435761u) >> 16; }  // vast "willekeurig" getal 0..65535
 inline int taGolf(uint32_t p) {  // golf van -64..64 met periode 256
@@ -273,8 +274,8 @@ void taVuurvlieg(uint32_t ms, F &zet) {
 }
 
 // ---------- lavalamp: vijf klodders die langzaam stijgen, zakken en samensmelten (veld, gedempt zodat de tekst leesbaar blijft)
-template <class F>
-void taLavalamp(uint32_t ms, F &zet) {
+template <class F, class Wil>
+void taLavalamp(uint32_t ms, F &zet, Wil &wil) {
   int bx[5], by[5], rr[5];
   for (int i = 0; i < 5; i++) {
     static const uint8_t PLEK[5] = {8, 34, 66, 96, 119}, STRAAL[5] = {11, 9, 8, 10, 12};
@@ -284,6 +285,7 @@ void taLavalamp(uint32_t ms, F &zet) {
   }
   for (int y = 0; y < 64; y++)
     for (int x = 0; x < 128; x++) {
+      if (!wil(x, y)) continue;
       int som = 0;
       for (int i = 0; i < 5; i++) {
         int dx = x - bx[i], dy = y - by[i];
@@ -324,17 +326,76 @@ inline void taCarnaval(uint32_t ms, int x, int y, int &r, int &g, int &b) {
   if (!val && taHusel(x * 13) % 3 == 0) k = taHusel(x * 29) % 3;
   if (k >= 0) { r = KL[k][0]; g = KL[k][1]; b = KL[k][2]; }
 }
-template <class F>
-void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
+// De gebouwen van links naar rechts (5.72): de Sint-Jan (bakstenen toren, kerk met steunberen, roosvenster en lantaarntoren),
+// De Moriaan met kantelen en hoektorentje, het stadhuis op de Markt, de Drakenfontein bij het station (het beeld van de draak
+// staat los in TA_DRAAK) en de koepel van de Sint-Cathrien, met gevels ertussen en de Binnendieze ervoor.
+// Elk stuk: x0, y0, x1, y1, vorm (R rechthoek, P puntdak, K koepel), stof (B baksteen, Z zandsteen, D leien, G goud, K koper,
+// H pleister, W raam van een huis, V kerkraam, C wijzerplaat, O donkere opening). Wat later staat, ligt erbovenop.
+// Dezelfde lijst staat als TA_STAD in de telefoon-app.
+struct TaStuk { uint8_t x0, y0, x1, y1; char vorm, stof; };
+static const TaStuk TA_STAD[] = {
+  // Sint-Jan: toren
+  {3,26,11,60,'R','B'}, {2,25,12,25,'R','Z'}, {5,21,9,24,'R','B'}, {4,16,10,20,'P','D'}, {6,13,8,15,'R','D'}, {7,8,7,12,'R','G'},
+  {5,29,5,33,'R','O'}, {9,29,9,33,'R','O'}, {6,28,8,30,'R','C'}, {6,38,8,45,'R','V'}, {6,50,8,55,'R','V'},
+  // schip met steunberen en pinakels
+  {12,46,35,60,'R','Z'}, {14,40,35,45,'R','Z'}, {14,37,35,39,'R','D'}, {13,33,13,39,'R','Z'}, {16,34,16,39,'R','Z'}, {19,33,19,39,'R','Z'}, {34,36,34,45,'R','Z'}, {38,37,38,44,'R','Z'},
+  {15,41,15,44,'R','V'}, {19,41,19,44,'R','V'}, {33,41,33,44,'R','V'}, {14,50,15,56,'R','V'}, {19,50,20,56,'R','V'}, {33,50,33,56,'R','V'},
+  // dwarsschip met gevel en roosvenster, daarachter de lantaarntoren
+  {29,26,33,36,'R','Z'}, {29,21,33,25,'K','D'}, {31,17,31,20,'R','G'}, {30,28,30,31,'R','V'}, {32,28,32,31,'R','V'},
+  {22,38,31,60,'R','Z'}, {21,30,32,38,'P','Z'}, {22,31,22,37,'R','Z'}, {31,31,31,37,'R','Z'}, {25,38,28,41,'R','V'}, {24,39,29,40,'R','V'}, {25,52,28,60,'R','O'}, {25,50,28,51,'P','O'},
+  // koor
+  {36,48,40,60,'R','Z'}, {35,42,41,47,'P','D'}, {38,51,38,56,'R','V'},
+  // De Moriaan
+  {43,48,53,60,'R','B'}, {43,46,44,47,'R','B'}, {46,46,47,47,'R','B'}, {49,46,50,47,'R','B'}, {51,41,54,60,'R','B'}, {50,34,55,40,'P','D'},
+  {45,51,46,54,'R','W'}, {49,51,49,54,'R','W'}, {47,57,48,60,'R','O'}, {52,44,53,45,'R','W'}, {52,51,53,53,'R','W'},
+  // trapgevel
+  {56,50,60,60,'R','H'}, {57,48,59,49,'R','H'}, {58,46,58,47,'R','H'}, {58,52,58,53,'R','W'}, {57,56,57,57,'R','W'}, {59,56,59,57,'R','W'},
+  // stadhuis met fronton, koepeltje van het carillon en bordes
+  {62,47,82,60,'R','Z'}, {62,46,82,46,'R','D'}, {67,40,77,46,'P','Z'}, {70,34,74,40,'R','Z'}, {70,29,74,33,'K','K'}, {72,25,72,28,'R','G'},
+  {72,36,72,37,'R','C'}, {64,49,64,51,'R','W'}, {67,49,67,51,'R','W'}, {70,49,70,51,'R','W'}, {74,49,74,51,'R','W'}, {77,49,77,51,'R','W'},
+  {80,49,80,51,'R','W'}, {64,54,64,56,'R','W'}, {67,54,67,56,'R','W'}, {77,54,77,56,'R','W'}, {80,54,80,56,'R','W'}, {71,54,73,60,'R','O'},
+  {69,59,75,60,'R','H'},
+  // huis met puntdak
+  {83,49,87,60,'R','B'}, {82,43,88,48,'P','D'}, {85,46,85,47,'R','W'}, {84,52,84,54,'R','W'}, {86,52,86,54,'R','W'}, {85,57,85,60,'R','O'},
+  // Drakenfontein: bak en zuil
+  {90,58,100,60,'R','Z'}, {94,47,96,57,'R','Z'}, {93,46,97,46,'R','Z'}, {93,56,97,57,'R','Z'},
+  // Sint-Cathrien
+  {102,49,113,60,'R','B'}, {104,44,111,48,'R','Z'}, {103,35,112,43,'K','K'}, {106,31,108,34,'R','Z'}, {107,28,107,30,'R','G'},
+  {105,45,105,47,'R','V'}, {110,45,110,47,'R','V'}, {105,52,106,56,'R','V'}, {109,52,110,56,'R','V'},
+  // gevels aan de Markt
+  {115,50,120,60,'R','B'}, {116,48,119,49,'R','B'}, {117,46,118,47,'R','B'}, {117,52,118,53,'R','W'}, {116,56,116,57,'R','W'}, {119,56,119,57,'R','W'},
+  {121,47,127,60,'R','H'}, {121,40,127,46,'P','D'}, {124,44,124,45,'R','W'}, {123,50,123,52,'R','W'}, {125,50,125,52,'R','W'}, {123,55,123,57,'R','W'},
+  {125,55,125,57,'R','W'}};
+static const char *const TA_DRAAK[8] = {".G.......", "GG....G..", ".GG..GG..", "..GGGGG..", "...GGGG.G", "..GGGGGG.", "..G..G...", ".GG.GG..."};
+
+inline int taStuk(int x, int y) {  // welk stuk staat hier (-1 = lucht)
+  for (int i = (int)(sizeof(TA_STAD) / sizeof(TA_STAD[0])) - 1; i >= 0; i--) {
+    const TaStuk &s = TA_STAD[i];
+    if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) continue;
+    int dx = 2 * x - s.x0 - s.x1, w = s.x1 - s.x0;
+    if (dx < 0) dx = -dx;
+    if (s.vorm == 'P' && dx > w * (y - s.y0) / (s.y1 - s.y0)) continue;
+    if (s.vorm == 'K') {
+      int dy = s.y1 - y, hh = s.y1 - s.y0 + 1, ww = w + 1;
+      if (dx * dx * hh * hh + dy * dy * ww * ww > ww * ww * hh * hh) continue;
+    }
+    return i;
+  }
+  return -1;
+}
+
+template <class F, class Wil>
+void taSkyline(uint32_t ms, const TaHemel &h, F &zet, Wil &wil) {
   int op = h.op >= 0 ? h.op : 420, onder = h.onder >= 0 ? h.onder : 1140, m = h.min < 0 ? 720 : h.min;
   int dag = m - op < onder - m ? m - op : onder - m;  // minuten na zonsopkomst of voor zonsondergang; negatief = nacht
   int licht = (dag + 40) * 256 / 90;                  // 0 nacht .. 256 volle dag
   licht = licht < 0 ? 0 : licht > 256 ? 256 : licht;
   int schemer = 256 - (dag < 0 ? -dag : dag) * 256 / 55;
   schemer = schemer < 0 ? 0 : schemer;
-  // boven en bij de horizon
+  // boven en bij de horizon; bij "zwarte lucht" niets
   int br = 0, bg = taMeng(0, 24, licht), bb = taMeng(14, 80, licht);
   int hr = taMeng(taMeng(6, 45, licht), 170, schemer), hg = taMeng(taMeng(4, 85, licht), 60, schemer), hb = taMeng(taMeng(28, 120, licht), 30, schemer);
+  if (h.zwart) br = bg = bb = hr = hg = hb = 0;
   // zon of maan
   int zx, zy, zonAan = m >= op && m < onder;
   if (zonAan) {
@@ -342,15 +403,18 @@ void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
     zx = 4 + f * 119 / 256;
     zy = 34 - 30 * 4 * f * (256 - f) / 65536;
   } else { zx = 110; zy = 8; }
-  // huizen: breedte 9, elk een eigen hoogte en gevel
-  static const uint8_t KOP[3][4] = {{0, 2, 4, 4}, {0, 1, 2, 3}, {0, 3, 3, 3}};  // trapgevel, puntgevel, klokgevel: rijen erbij vanaf de rand
+  // nacht- en dagkleur per stof
+  static const uint8_t STOF[6][6] = {{52, 16, 18, 135, 52, 32}, {120, 84, 34, 190, 165, 120}, {22, 20, 46, 70, 70, 88},
+                                     {170, 115, 0, 255, 200, 30}, {18, 80, 62, 70, 170, 135}, {58, 46, 58, 195, 185, 165}};
+  int boot = (int)((ms / 600) % 180) - 26;  // een rondvaartboot op de Dieze
   for (int y = 0; y < 64; y++) {
     int f = y * 256 / 56;
     if (f > 256) f = 256;
     f = f * f / 256;
     for (int x = 0; x < 128; x++) {
+      if (!wil(x, y)) continue;
       int r = taMeng(br, hr, f), g = taMeng(bg, hg, f), b = taMeng(bb, hb, f);
-      if (licht < 200 && y < 46 && taHusel(x * 71 + y * 131) % 97 == 0) {  // sterren
+      if (licht < 200 && y < 40 && taHusel(x * 71 + y * 131) % (h.zwart ? 131 : 97) == 0) {  // sterren
         int s = (256 - licht) * (90 + (taGolf(ms / 9 + x * 13 + y * 7) + 64)) / 256;
         r = s > r ? s : r; g = s > g ? s : g; b = s > b ? s : b;
       }
@@ -358,27 +422,45 @@ void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
       if (zonAan && d2 <= 18) { r = 255; g = taMeng(200, 110, schemer); b = 0; }
       else if (zonAan && d2 <= 34) { r = taMeng(r, 255, 70); g = taMeng(g, 180, 70); }
       else if (!zonAan && d2 <= 20 && (dx + 3) * (dx + 3) + (dy + 1) * (dy + 1) > 17) { r = 210; g = 210; b = 170; }  // maansikkel
-      // huizenrij
-      int nr = x / 9, in = x % 9, rand_ = in < 4 ? in : 8 - in;
-      int dak = 55 - taHusel(nr + 11) % 5 - KOP[taHusel(nr + 40) % 3][rand_ > 3 ? 3 : rand_];
-      bool huis = y >= dak;
-      // de Sint-Jan links: toren met spits, schip met steunberen en de koepel boven de viering
-      bool toren = (x >= 3 && x <= 11 && y >= 30) || (x >= 4 && x <= 10 && y >= 27) || (y >= 14 && y < 27 && x >= 7 - (y - 14) / 4 && x <= 7 + (y - 14) / 4) || (x == 7 && y >= 11 && y < 14);
-      bool schip = (x >= 12 && x <= 38 && y >= 44 - (x % 5 == 2 ? 3 : 0)) || (x >= 14 && x <= 36 && y >= 40 && (x + y) % 2 == 0 && y < 44 && x % 5 < 3) ||
-                   (x >= 22 && x <= 30 && y >= 36 + (x < 26 ? 26 - x : x - 26) && y < 44) || (x == 26 && y >= 32 && y < 36);
-      if (huis || toren || schip) {
-        r = taMeng(34, 75, licht); g = taMeng(10, 28, licht); b = taMeng(16, 20, licht);  // baksteen
-        if (toren || schip) { r = taMeng(105, 165, licht); g = taMeng(72, 135, licht); b = taMeng(30, 95, licht); }  // zandsteen, 's nachts aangelicht
-        bool raam = false;
-        if (toren) raam = x >= 6 && x <= 8 && ((y >= 33 && y <= 37) || (y >= 44 && y <= 49));
-        else if (schip) raam = x % 5 == 4 && y >= 48 && y <= 54;
-        else raam = (in == 2 || in == 6) && y > dak + 2 && (y - dak) % 4 >= 2 && y < 62;
-        if (raam) {  // licht aan?
-          bool kerk = toren || schip;
-          uint32_t nr_ = toren ? 900 + y / 8 : schip ? 950 + x : nr * 17 + in + (y - dak) / 4 * 5;
-          if ((kerk || taHusel(nr_ + 91) % 5 < 3) && taLampAan(nr_, m, op, onder, kerk)) { r = 255; g = 200; b = 60; }
+      int yy = y > 60 ? 121 - y : y, xx = x;  // in het water de spiegeling
+      if (y > 60) {
+        xx = x + taGolf(ms / 8 + y * 67) / 48;
+        xx = xx < 0 ? 0 : xx > 127 ? 127 : xx;
+      }
+      int nr = taStuk(xx, yy);
+      int sr = -1, sg = 0, sb = 0;  // kleur van het gebouw
+      if (nr >= 0) {
+        char c = TA_STAD[nr].stof;
+        if (c == 'W' || c == 'V') {
+          bool kerk = c == 'V';
+          uint32_t n = 900 + nr * 7 + (kerk ? 0 : yy / 4);
+          if ((kerk || taHusel(n + 91) % 5 < 3) && taLampAan(n, m, op, onder, kerk)) { sr = 255; sg = 196; sb = kerk ? 90 : 50; }
+          else { sr = taMeng(8, 45, licht); sg = taMeng(8, 60, licht); sb = taMeng(20, 90, licht); }
+        } else if (c == 'C') { sr = 255; sg = 255; sb = 215; }
+        else if (c == 'O') { sr = taMeng(6, 30, licht); sg = taMeng(2, 16, licht); sb = taMeng(8, 12, licht); }
+        else {
+          const uint8_t *k = STOF[c == 'B' ? 0 : c == 'Z' ? 1 : c == 'D' ? 2 : c == 'G' ? 3 : c == 'K' ? 4 : 5];
+          sr = taMeng(k[0], k[3], licht); sg = taMeng(k[1], k[4], licht); sb = taMeng(k[2], k[5], licht);
+          if ((c == 'B' || c == 'Z') && (yy % 4 == 0)) { sr = sr * 4 / 5; sg = sg * 4 / 5; sb = sb * 4 / 5; }  // lagen stenen
         }
-        if (toren && x >= 5 && x <= 9 && y >= 29 && y <= 31 && (x != 7 || y != 30)) { r = 255; g = 255; b = 220; }  // wijzerplaat
+      }
+      if (xx >= 91 && xx < 100 && yy >= 38 && yy < 46 && TA_DRAAK[yy - 38][xx - 91] == 'G') {  // de gouden draak
+        sr = taMeng(215, 255, licht); sg = taMeng(150, 200, licht); sb = taMeng(0, 30, licht);
+      }
+      if (y > 60) {  // water: donker blauw met wat van het gebouw erin, in rimpels
+        int wr = 0, wg = taMeng(8, 55, licht), wb = taMeng(30, 105, licht);
+        if (sr >= 0 && taGolf(ms / 5 + y * 90 + x * 3) > -30) { wr = sr / 3; wg = (wg + sg) / 3; wb = (wb + sb) / 3; }
+        r = wr; g = wg; b = wb;
+        int bx = x - boot;
+        if (bx >= 0 && bx < 14 && (y == 62 ? true : y == 61 ? bx > 1 && bx < 12 : bx > 0 && bx < 13)) {
+          r = y == 61 ? 150 : 95; g = y == 61 ? 95 : 55; b = 30;
+          if (y == 61 && (bx == 4 || bx == 9)) { r = 255; g = 220; b = 110; }
+        }
+      } else {
+        if (sr >= 0) { r = sr; g = sg; b = sb; }
+        // water uit de fontein
+        if (y >= 50 && y <= 57 && (x == 90 || x == 100 || x == 91 || x == 99) && ((y - 50 - (int)(ms / 500)) & 3) < 2 &&
+            (x == 90 || x == 100 ? y >= 53 : y >= 50 && y <= 52)) { r = 120; g = 190; b = 255; }
       }
       if (h.carnaval) taCarnaval(ms, x, y, r, g, b);
       zet(x, y, r, g, b);
@@ -386,8 +468,13 @@ void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
   }
 }
 
+struct TaAlles { bool operator()(int, int) const { return true; } };
 template <class F>
-void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet) {
+void taSkyline(uint32_t ms, const TaHemel &h, F &zet) { TaAlles alles; taSkyline(ms, h, zet, alles); }
+
+// wil(x, y): alleen die punten zijn nodig (bij de zware beelden scheelt dat rekenwerk)
+template <class F, class Wil>
+void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet, Wil &&wil) {
   switch (soort) {
     case TA_AQUARIUM: taAquarium(ms, zet); break;
     case TA_RUIMTE: taRuimte(ms, zet); break;
@@ -397,27 +484,45 @@ void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet) {
     case TA_NOORDERLICHT: taNoorderlicht(ms, zet); break;
     case TA_ZWAAILICHT: taZwaailicht(ms, zet); break;
     case TA_VUURVLIEG: taVuurvlieg(ms, zet); break;
-    case TA_LAVALAMP: taLavalamp(ms, zet); break;
-    case TA_SKYLINE: taSkyline(ms, hemel, zet); break;
+    case TA_LAVALAMP: taLavalamp(ms, zet, wil); break;
+    case TA_SKYLINE: taSkyline(ms, hemel, zet, wil); break;
   }
 }
+template <class F>
+void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet) { themaAnimTeken(soort, ms, hemel, zet, TaAlles()); }
 
 // Bijhouden wanneer er een nieuw beeld moet komen. vrij(x, y): staat daar geen tekst.
 class ThemaAnim {
  public:
   uint8_t soort = 0;  // 0 = geen levende achtergrond
-  TaHemel hemel = {-1, -1, -1, false};
+  TaHemel hemel = {-1, -1, -1, false, false};
   void kies(uint8_t s) { soort = themaAnimIs(s) ? s : 0; }
-  // opnieuw: het scherm is net leeggemaakt (niets te wissen); nuMeteen: niet op de volgende beurt wachten
+  // Een volgend beeld als het daar tijd voor is
   template <class G, class V>
-  void stap(G *g, V vrij, uint32_t nu, bool opnieuw, bool nuMeteen = false) {
+  void stap(G *g, V vrij, uint32_t nu) {
     if (!soort) return;
     uint32_t tussen = soort == TA_SKYLINE ? (hemel.carnaval ? 120 : 500) : soort == TA_LAVALAMP ? 120 : TA_TUSSEN_MS;  // hele scherm: rustiger
-    if (!opnieuw && !nuMeteen && nu - vorige_ < tussen) return;
-    if (!opnieuw && !themaAnimVeld(soort))
+    if (nu - vorige_ < tussen) return;
+    if (!themaAnimVeld(soort))
       themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int, int, int) { if (vrij(x, y)) g->drawPixel(x, y, 0); });
     themaAnimTeken(soort, nu, hemel, [&](int x, int y, int r, int gr, int b) { if (vrij(x, y)) g->drawPixel(x, y, g->color565(r, gr, b)); });
     vorige_ = nu;
+  }
+  // Na het tekenen van de voorgrond: op de vuile punten het beeld van nu terugzetten. opnieuw: het hele scherm is vernieuwd
+  template <class G>
+  void herstel(G *g, uint32_t nu, bool opnieuw) {
+    if (!soort) return;
+    if (opnieuw) vorige_ = nu;
+    if (!g->heeftVuil()) return;
+    g->achtergrond(true, opnieuw);
+    auto wil = [&](int x, int y) { return g->isVuil(x, y) && !g->tekstPunt(x, y); };
+    themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int r, int gr, int b) {
+      if (!wil(x, y)) return;
+      g->drawPixel(x, y, g->color565(r, gr, b));
+      g->gedaan(x, y);
+    }, wil);
+    g->vuilKlaar();
+    g->achtergrond(false);
   }
 
  private:

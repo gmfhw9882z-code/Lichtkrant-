@@ -82,12 +82,47 @@ class Scherm128 : public Adafruit_GFX {
 
   void strooi(int hoeveel) { strooi_ = hoeveel; }  // 0 = alles op zijn plek, 256 = helemaal uit elkaar
 
+  // ---------- tekst los voor de achtergrond (5.72)
+  // Het rustscherm onthoudt per punt waar tekst of een plaatje staat (tekst_), in plaats van een vak eromheen: de achtergrond loopt
+  // zo door tot tegen de letters. vuil_ = punten waar de achtergrond opnieuw moet, gedaan_ = werkruimte daarbij. Samen 3 kB.
+  bool maakMasker() {
+    if (!tekst_) {
+      uint32_t *p = woordPak(3 * 1024, true);
+      if (!p) return false;
+      tekst_ = p; vuil_ = tekst_ + 256; gedaan_ = vuil_ + 256;
+      for (int i = 0; i < 3 * 256; i++) tekst_[i] = 0;
+    }
+    return true;
+  }
+  // aan: wat er nu getekend wordt hoort bij de voorgrond. uitstel: achter de voorgrond beweegt een beeld, dus zwart niet echt
+  // tekenen maar onthouden; herstel (ThemaAnim.h) zet daar meteen de achtergrond neer, zonder zwarte flits.
+  void voorgrond(bool aan, bool uitstel = false) { opname_ = aan && tekst_; uitstel_ = opname_ && uitstel; }
+  // aan: wat er nu getekend wordt is de achtergrond: naast de letters veel zwakker (een dun randje, voor de leesbaarheid). tel: meetellen voor de stroombegrenzing
+  void achtergrond(bool aan, bool tel = false) { achter_ = aan; achterTel_ = tel; }
+  bool tekstPunt(int x, int y) const { return tekst_ && (tekst_[y * 4 + (x >> 5)] >> (x & 31) & 1); }
+  bool heeftVuil() const { return vuilIets_; }
+  bool isVuil(int x, int y) const { return vuil_[y * 4 + (x >> 5)] >> (x & 31) & 1; }
+  void gedaan(int x, int y) { gedaan_[y * 4 + (x >> 5)] |= 1u << (x & 31); }
+  // Wat vuil was en door de achtergrond niet is getekend, is daar gewoon zwart
+  void vuilKlaar() {
+    for (int i = 0; i < 256; i++) {
+      uint32_t rest = vuil_[i] & ~gedaan_[i] & ~tekst_[i];
+      for (int b = 0; rest; b++, rest >>= 1)
+        if (rest & 1) zet((i & 3) * 32 + b, i >> 2, 0);
+      vuil_[i] = gedaan_[i] = 0;
+    }
+    vuilIets_ = false;
+  }
+
   void zet(int16_t x, int16_t y, uint16_t kleur) {
-    if (telt_) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
+    if (opname_) merk(x, y, kleur != 0);
+    else if (achter_ && kleur && bijTekst(x, y)) kleur = (kleur >> 2) & 0x39E7;
+    if (telt_ && (!achter_ || achterTel_)) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
     if (sch_) {  // er ligt iets over het beeld, of er loopt een overgang: het beeld zelf ook in de kopie bijhouden
       woordZet16(sch_, (size_t)y * 128 + x, kleur);
-      if (vast_ || bedekt(x, y)) return;
     }
+    if (uitstel_ && !kleur) { maakVuil(x, y); return; }
+    if (sch_ && (vast_ || bedekt(x, y))) return;
     rauw(x, y, kleur);
   }
 
@@ -199,9 +234,13 @@ class Scherm128 : public Adafruit_GFX {
     }
     telt_ = true;
     telFrame();
+    if (opname_) {
+      for (int i = 0; i < 256; i++) { tekst_[i] = 0; if (uitstel_ && !kleur) vuil_[i] = 0xFFFFFFFF; }
+      if (uitstel_ && !kleur) vuilIets_ = true;
+    }
     if (sch_)
       for (int i = 0; i < 128 * 64 / 2; i++) ((volatile uint32_t *)sch_)[i] = (uint32_t)kleur << 16 | kleur;
-    if (!vast_) dma_->fillScreen(kleur);
+    if (!vast_ && !(uitstel_ && !kleur)) dma_->fillScreen(kleur);
     geenKlem();
     geenRolKlem();
     som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31));
@@ -229,6 +268,25 @@ class Scherm128 : public Adafruit_GFX {
   void geenRolKlem() { rx0_ = 0; ry0_ = 0; rx1_ = 127; ry1_ = 63; }
 
  private:
+  void maakVuil(int x, int y) { vuil_[y * 4 + (x >> 5)] |= 1u << (x & 31); vuilIets_ = true; }
+  void merk(int x, int y, bool aan) {
+    int i = y * 4 + (x >> 5);
+    uint32_t bit = 1u << (x & 31);
+    if (((tekst_[i] & bit) != 0) == aan) return;
+    if (aan) tekst_[i] |= bit; else tekst_[i] &= ~bit;
+    for (int yy = y - 1; yy <= y + 1; yy++)  // ook de rand eromheen verandert van sterkte
+      for (int xx = x - 1; xx <= x + 1; xx++)
+        if (xx >= 0 && yy >= 0 && xx < 128 && yy < 64) maakVuil(xx, yy);
+  }
+  bool bijTekst(int x, int y) const {
+    if (!tekst_) return false;
+    for (int yy = y ? y - 1 : 0; yy <= y + 1 && yy < 64; yy++)
+      for (int xx = x ? x - 1 : 0; xx <= x + 1 && xx < 128; xx++)
+        if (tekstPunt(xx, yy)) return true;
+    return false;
+  }
+  volatile uint32_t *tekst_ = nullptr, *vuil_ = nullptr, *gedaan_ = nullptr;
+  bool opname_ = false, uitstel_ = false, achter_ = false, achterTel_ = false, vuilIets_ = false;
   void telFrame() { if (som_ > 2000) { laatste_ = som_; } som_ = 0; }
   uint32_t som_ = 0, laatste_ = 0;
   bool telt_ = true;

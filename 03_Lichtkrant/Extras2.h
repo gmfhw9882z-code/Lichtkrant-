@@ -331,7 +331,6 @@ bool nieuwsBeurt(uint32_t nu, bool wisselt) {
   return true;
 }
 void nieuwsRegel(int16_t y, uint16_t kleur, int rand, bool strook) {  // vanuit tekenRust, in plaats van de onderste regel
-  neemVakOp(0, y - 1, 128, 9);  // hier geen regen of sneeuw doorheen
   nieuwsBand.verplaats(y, kleur, rand);
   if (!strook) nieuwsBand.vergeet();  // het scherm is leeggemaakt
 }
