@@ -1,4 +1,4 @@
-// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel, nieuws, muziekweek, thuiskomst) op een gewone computer:
+// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel, nieuws, muziekweek, thuiskomst, verjaardagen) op een gewone computer:
 //   g++ -std=c++17 -Wall -I../03_Lichtkrant test.cpp -o /tmp/extra-test && /tmp/extra-test [meteoalarm.xml [nieuws.xml]]
 #include <stdio.h>
 #include <fstream>
@@ -19,6 +19,7 @@
 #include "Thuis.h"
 #include "KlokKleur.h"
 #include "Herstart.h"
+#include "Jarigen.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
 
@@ -781,7 +782,35 @@ static void testHerstart() {
   s.n = 0;
   CHECK(herstartErbij(s, lang.c_str()) && strlen(s.regel) == sizeof(s.regel) - 1);
 }
+static void testJarigen() {
+  Jarige x = {};
+  CHECK(leesJarige("27-12 SAM", x) && x.d == 27 && x.m == 12 && x.j == 0 && !strcmp(x.n, "SAM"));
+  CHECK(leesJarige("  1-2-2008 Jo en Bo  \r\n", x) && x.d == 1 && x.m == 2 && x.j == 2008 && !strcmp(x.n, "Jo en Bo"));
+  CHECK(leesJarige("29-02 SCHRIKKEL", x) && x.d == 29 && x.m == 2);
+  CHECK(!leesJarige("31-04 X", x) && !leesJarige("0-1 X", x) && !leesJarige("12-13 X", x) && !leesJarige("vandaag", x) && !leesJarige("", x) && !leesJarige("12", x));
+  CHECK(leesJarige("12-03-12 X", x) && x.j == 0);  // onzinjaar: geen leeftijd
+  // naam die niet past: niet midden in een letter afbreken (é is twee bytes)
+  std::string naam = "01-01 " + std::string(22, 'a') + "\xc3\xa9zz";
+  CHECK(leesJarige(naam.c_str(), x) && strlen(x.n) == 22);
+  // vandaag jarig; 29 februari in een gewoon jaar op de 28e
+  CHECK(leesJarige("29-02 S", x) && jarigOp(x, 29, 2, 2028) && !jarigOp(x, 28, 2, 2028) && jarigOp(x, 28, 2, 2027) && !jarigOp(x, 1, 3, 2027));
+  CHECK(schrikkelJaar(2000) && schrikkelJaar(2028) && !schrikkelJaar(2100) && !schrikkelJaar(2027));
+  CHECK(dagNummer(1970, 1, 1) == 0 && dagNummer(2027, 1, 1) - dagNummer(2026, 1, 1) == 365 && dagNummer(2028, 3, 1) - dagNummer(2028, 2, 28) == 2);
+  CHECK(dagenTotDatum(27, 12, 27, 12, 2026) == 0 && dagenTotDatum(31, 12, 27, 12, 2026) == 4 && dagenTotDatum(1, 1, 27, 12, 2026) == 5);
+  CHECK(dagenTotDatum(26, 12, 27, 12, 2026) == 364 && dagenTotDatum(29, 2, 1, 1, 2027) == 58 && dagenTotDatum(29, 2, 1, 1, 2028) == 59);
+  char u[64];
+  vulDagen("NOG {31-12} DAGEN", u, sizeof(u), 27, 12, 2026);
+  CHECK(!strcmp(u, "NOG 4 DAGEN"));
+  vulDagen("{1-1}/{27-12}", u, sizeof(u), 27, 12, 2026);
+  CHECK(!strcmp(u, "5/0"));
+  vulDagen("{x} {99-99} {1-1 {", u, sizeof(u), 27, 12, 2026);  // wat niet klopt blijft staan
+  CHECK(!strcmp(u, "{x} {99-99} {1-1 {"));
+  char kort[6];
+  vulDagen("AB {26-12}", kort, sizeof(kort), 27, 12, 2026);  // 364 past niet: afkappen binnen de buffer
+  CHECK(!strcmp(kort, "AB 36"));
+}
 int main(int argc, char **argv) {
+  testJarigen();
   testHerstart();
   testTijd();
   testAfkappen();

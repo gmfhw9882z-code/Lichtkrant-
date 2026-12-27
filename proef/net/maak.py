@@ -14,14 +14,9 @@ ruil('#include "Bouw.h"', '#include "NepNet.h"\n#include "Bouw.h"')
 ruil('  laadPlanning();\n  laadTellingen();', '  if (!wifiSsid.length()) { wifiSsid = "PROEF"; wifiPw = "proefproef"; }\n  laadPlanning();\n  laadTellingen();')
 ruil('void herstartMet(const char *reden) {\n', 'void herstartMet(const char *reden) {\n  ets_printf("\\nHERSTART %s ram %u min %u tcp %s\\n", reden, (unsigned)ramVrij(), (unsigned)ramMin(), nepTcp());\n')
 ruil('  bewaarReden(reden);\n  delay(100);\n  ESP.restart();', '  bewaarReden(reden);\n  delay(100);\n  nepTimerUit();\n  ESP.restart();')
-ruil('  if (er) gezienNu();\n', '  ets_printf("AANWEZIG %u s %s er=%d\\n", (unsigned)(millis() / 1000), inst.telIp, er);\n  if (er) gezienNu();\n')
 ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verlies=N (procent), ?vrij=N (kB bruikbaar geheugen overlaten; echte wifi eet ook geheugen)
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
-    if (server.hasArg("tel")) {  // ?tel=IP: doe alsof dit de telefoon is (5.62); met &houd=1 blijft het MAC-adres bekend
-      kopie(inst.telIp, server.arg("tel").c_str(), sizeof(inst.telIp));
-      if (!server.hasArg("houd")) { telMacBekend = false; thuisLaatst = 0; }
-    }
     if (server.hasArg("crash")) { nepTimerUit(); abort(); }  // een echte crash, voor de herstartmelding in de app (5.60)
     if (server.hasArg("lijst")) {  // waar zit het geheugen: elke geheugenstreek, elk blok in gebruik (grootte), en per taak de kleinste stapelruimte ooit
       extern void nepLijst(bool blokken);
@@ -43,6 +38,13 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
   server.begin();
 ''')
 
+if 'bool telMacBekend' in s:  # 5.62: ?tel=IP doet alsof dit de telefoon is (met &houd=1 blijft het MAC-adres bekend)
+    ruil('    static void *hap[400];', '''    if (server.hasArg("tel")) {
+      kopie(inst.telIp, server.arg("tel").c_str(), sizeof(inst.telIp));
+      if (!server.hasArg("houd")) { telMacBekend = false; thuisLaatst = 0; }
+    }
+    static void *hap[400];''')
+    ruil('  if (er) gezienNu();\n', '  ets_printf("AANWEZIG %u s %s er=%d\\n", (unsigned)(millis() / 1000), inst.telIp, er);\n  if (er) gezienNu();\n')
 if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
     shutil.copy(os.path.join(os.path.dirname(__file__), 'Speur.cpp'), doel)
     ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
