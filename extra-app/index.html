@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0f14">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data:;connect-src 'self' ws:;form-action 'self';base-uri 'none'">
-<meta name="description" content="Speel Pong of Snake op de lichtkrant, of teken er zelf een plaatje voor.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data: blob:;connect-src 'self' ws:;form-action 'self';base-uri 'none'">
+<meta name="description" content="Speel Pong of Snake op de lichtkrant, teken een plaatje of zet er een foto op.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Lichtkrant: spelen en tekenen</title>
+<title>Lichtkrant: spelen, tekenen en foto</title>
 <style>
 :root{--sq:1}
 /* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
@@ -37,13 +37,14 @@ button.hoofd:active{background:var(--acc-druk)}
 .seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:4px;gap:4px}
 .seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:calc(8px*var(--sq));color:var(--mut);min-height:44px}
 .seg button.aan{background:var(--acc);color:var(--op-acc);font-weight:500}
-.top .seg{min-width:190px}
+.top .seg{flex:0 1 270px}
 .instel{display:flex;align-items:center;gap:12px;margin-top:16px}.instel .t{flex:1}.instel small{display:block;color:var(--mut);font-size:14px}
 .knop{position:relative;width:52px;height:44px;flex:none}.knop input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:1}
 .knop span{position:absolute;inset:6px 0;background:#3a3f4b;border-radius:calc(9px*var(--sq));transition:background-color .2s var(--ease)}
 .knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:calc(8px*var(--sq));transition:transform .2s var(--ease)}
 .knop input:checked+span{background:var(--acc)}.knop input:checked+span:before{transform:translateX(20px)}
 .knop input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0;display:block}
 input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:11px 12px;min-height:44px;appearance:none;-webkit-appearance:none}
 #toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;padding:12px 16px;border-radius:calc(22px*var(--sq));font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:30;max-width:calc(100vw - 32px);text-align:center}
 #toast.zie{opacity:1;transform:translateX(-50%)}
@@ -85,6 +86,15 @@ input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaa
 .werk .naam{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .werk .knoppen{grid-column:1/-1;display:flex;gap:8px}.werk .knoppen button{flex:1;font-size:14px;padding:0 8px;background:var(--kaart)}
 button.rood{color:var(--fout)}
+/* foto */
+#fdoek{width:100%;aspect-ratio:2/1;display:block;touch-action:none;border-radius:4px;cursor:grab}
+#fdoek:active{cursor:grabbing}#fdoek:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.bestand{position:relative;display:grid;place-items:center;min-height:52px;border-radius:calc(12px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);font-size:16px;cursor:pointer;overflow:hidden}
+.bestand.eerst{background:var(--acc);border-color:transparent;color:var(--op-acc);font-weight:600}
+.bestand:active{transform:scale(.99)}
+.bestand input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.bestand:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.schuif{display:block;margin-top:12px;font-size:14px;color:var(--mut)}
 .skelet{color:transparent!important;background:var(--sk);border-color:transparent;border-radius:calc(6px*var(--sq));-webkit-user-select:none;user-select:none;animation:skelet 1.4s ease-in-out infinite alternate}
 .skelet *{visibility:hidden}
 @keyframes skelet{to{opacity:.5}}
@@ -96,7 +106,7 @@ button.rood{color:var(--fout)}
 <main>
   <div class="top">
     <a class="terug" href="/"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Terug</a>
-    <div class="seg" id="tabs"><button data-t="spel">Spelen</button><button data-t="teken">Tekenen</button></div>
+    <div class="seg" id="tabs"><button data-t="spel">Spelen</button><button data-t="teken">Tekenen</button><button data-t="foto">Foto</button></div>
   </div>
 
   <section id="t-spel" hidden>
@@ -159,6 +169,24 @@ button.rood{color:var(--fout)}
       <div class="lijst" id="werken" style="margin-top:12px"></div>
     </div>
   </section>
+
+  <section id="t-foto" hidden>
+    <h1>Foto op de lichtkrant</h1>
+    <div class="paneel"><canvas id="fdoek" tabindex="0" role="img" aria-label="Voorbeeld van de lichtkrant"></canvas></div>
+    <p class="mut" id="fotoT" aria-live="polite">Kies een foto van je telefoon. Hij gaat over je eigen wifi rechtstreeks naar de lichtkrant.</p>
+    <label class="bestand eerst" id="kiesFoto"><span id="kiesFotoT">Kies een foto</span><input type="file" id="fotoBestand" accept="image/*" aria-label="Kies een foto"></label>
+    <div class="kaart" id="fotoKeus" hidden>
+      <label class="schuif" style="margin-top:0">Inzoomen<input type="range" id="fzoom" min="0" max="100"></label>
+      <label class="schuif">Helderheid van de foto<input type="range" id="flicht" min="-10" max="10" value="0"></label>
+    </div>
+    <div class="kaart" id="fotoZet" hidden>
+      <div class="veld">Hoe lang op de lichtkrant?</div>
+      <div class="seg" id="k-fduur"><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="600">10 min</button><button data-v="0">Tot ik stop</button></div>
+      <button class="hoofd" id="ftoon">Zet op de lichtkrant</button>
+      <button id="fweg" style="width:100%;margin-top:8px" hidden>Haal van de lichtkrant</button>
+      <button id="fwis" class="rood" style="width:100%;margin-top:8px" hidden>Wis de foto</button>
+    </div>
+  </section>
 </main>
 
 <div id="veld" hidden role="dialog" aria-label="Controller">
@@ -189,7 +217,7 @@ async function api(pad,post){
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
   try{
     const r=await fetch(pad,{method:post?"POST":"GET",body:post===true?undefined:post,signal:ac.signal,cache:"no-store"});
-    if(pad.startsWith("/api/teken?")&&!post&&r.ok&&(r.headers.get("content-type")||"").includes("octet"))return new Uint8Array(await r.arrayBuffer());
+    if((pad.startsWith("/api/teken?")||pad==="/api/foto")&&!post&&r.ok&&(r.headers.get("content-type")||"").includes("octet"))return new Uint8Array(await r.arrayBuffer());
     const j=await r.json();
     if(!r.ok||j.fout)throw new Error(j.fout||"dat lukte niet");
     return j;
@@ -206,13 +234,13 @@ function seg(id,bij,cb){
   zet(bij);
 }
 
-// ---------------------------------------------------------------- tabbladen: /spel en /teken zijn dezelfde pagina
+// ---------------------------------------------------------------- tabbladen: /spel, /teken en /foto zijn dezelfde pagina
 function tab(t,schrijf){
   for(const b of $("tabs").children){b.classList.toggle("aan",b.dataset.t===t);b.setAttribute("aria-pressed",b.dataset.t===t)}
-  $("t-spel").hidden=t!=="spel";$("t-teken").hidden=t!=="teken";
-  document.title=t==="spel"?"Spelen op de lichtkrant":"Tekenen voor de lichtkrant";
+  for(const x of["spel","teken","foto"])$("t-"+x).hidden=t!==x;
+  document.title={spel:"Spelen op de lichtkrant",teken:"Tekenen voor de lichtkrant",foto:"Foto op de lichtkrant"}[t];
   if(schrijf)history.replaceState(null,"","/"+t);
-  if(t==="spel")kijkSpel();else{maat();lijst()}
+  if(t==="spel")kijkSpel();else if(t==="teken"){maat();lijst()}else openFoto()
 }
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t,true)});
 
@@ -498,7 +526,7 @@ async function lijst(){
   if(!w.querySelector(".werk:not(.skelet)"))w.innerHTML='<span class="alleenlezer" role="status">Tekeningen laden</span>'+'<div class="werk skelet" style="height:118px" aria-hidden="true"></div>'.repeat(2);
   try{
     const j=await api("/api/teken/lijst");if(mijn!==beurt)return;
-    vakken=j.vakken.filter(x=>x.i>0);$("weg").hidden=j.nu<0;
+    vakken=j.vakken.filter(x=>x.i>0);$("weg").hidden=j.nu<0||j.nu>8;
     if(!j.kan)toast("Deze lichtkrant heeft geen plek om tekeningen te bewaren.");
     bewaarTekst();
     const rijen=vakken.map(v=>{
@@ -533,8 +561,149 @@ async function lijst(){
   if(v)try{pal=v.k.length===16?v.k:STD.slice();uitpak(Uint8Array.from(atob(v.p),c=>c.charCodeAt(0)));$("naam").value=v.n||"";vakNu=v.v}catch(e){}
 })();
 toonPalet();zetGereed("pen");knopStand();
-let mT;addEventListener("resize",()=>{clearTimeout(mT);mT=setTimeout(maat,120)});
-tab(location.pathname.includes("teken")||location.hash==="#teken"?"teken":"spel");
+
+// ---------------------------------------------------------------- foto
+// De telefoon maakt de foto klein (128x64) en zet hem om naar de 32 standen per kleur die de panelen kennen. De tussentinten ontstaan door
+// het verschil steeds door te geven aan de buurlampjes (Floyd-Steinberg). De lichtkrant hoeft hem alleen nog te bewaren en te tonen.
+const helder=v=>{const l=v*100;return l<=8?l/902.3:((l+16)/116)**3};  // zo rekent de lichtkrant een kleur om naar licht (0-1)
+const STAND=[],TERUG=[];  // STAND: het licht (0-31) dat elke waarde 0-31 echt geeft. TERUG: dat licht als schermkleur voor het voorbeeld
+for(let i=0;i<32;i++){STAND.push(Math.round(helder(i*8/255)*31));const l=STAND[i]/31;TERUG.push(Math.round(255*(l<=.0031308?12.92*l:1.055*l**(1/2.4)-.055)))}
+const LICHT=new Float32Array(256);for(let i=0;i<256;i++){const v=i/255;LICHT[i]=v<=.04045?v/12.92:((v+.055)/1.055)**2.4}
+const fd=$("fdoek"),fx=fd.getContext("2d"),klein=document.createElement("canvas"),kx=klein.getContext("2d",{willReadFrequently:true}),beeldje=document.createElement("canvas"),bx=beeldje.getContext("2d");
+klein.width=B*4;klein.height=H*4;beeldje.width=B;beeldje.height=H;
+let foto=null,fs=1,fcx=0,fcy=0,fmin=1,fmax=1,fduur=bewaard.lees("fduur",60),fpix=null,fT=0,fBeurt=0;
+function toonPix(){  // fpix = waarde 0-31 per kleur, zoals het naar de lichtkrant gaat
+  const w=fd.clientWidth;if(!w)return;
+  const c=Math.max(1,Math.floor(w*Math.min(3,window.devicePixelRatio||1)/B)),b=c*B;
+  if(fd.width!==b){fd.width=b;fd.height=b/2}
+  fx.fillStyle="#050507";fx.fillRect(0,0,b,b/2);
+  if(!fpix)return;
+  const im=bx.createImageData(B,H);
+  for(let i=0;i<B*H;i++){for(let k=0;k<3;k++)im.data[i*4+k]=TERUG[fpix[i*3+k]];im.data[i*4+3]=255}
+  bx.putImageData(im,0,0);
+  fx.imageSmoothingEnabled=false;fx.drawImage(beeldje,0,0,b,b/2);
+  if(c>3){const g=Math.max(1,Math.round(c*.14));fx.fillStyle="#050507";for(let x=1;x<=B;x++)fx.fillRect(x*c-g,0,g,b/2);for(let y=1;y<=H;y++)fx.fillRect(0,y*c-g,b,g)}
+}
+function reken(){  // van de gekozen uitsnede naar lampjes
+  fT=0;if(!foto)return;
+  const N=4,W=B*N,HH=H*N,q=fs*N;
+  kx.fillStyle="#000";kx.fillRect(0,0,W,HH);kx.imageSmoothingEnabled=true;kx.imageSmoothingQuality="high";
+  kx.drawImage(foto,W/2-fcx*q,HH/2-fcy*q,foto.width*q,foto.height*q);
+  const d=kx.getImageData(0,0,W,HH).data,l=new Float32Array(B*H*3),vak=[];
+  for(let y=0;y<H;y++)for(let x=0;x<B;x++){
+    let r=0,g=0,b=0;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const p=((y*N+j)*W+x*N+i)*4;r+=LICHT[d[p]];g+=LICHT[d[p+1]];b+=LICHT[d[p+2]]}
+    const p=(y*B+x)*3;l[p]=r/N/N;l[p+1]=g/N/N;l[p+2]=b/N/N;
+    if(Math.abs(x+.5-B/2)<foto.width*fs/2&&Math.abs(y+.5-H/2)<foto.height*fs/2)vak.push(Math.max(l[p],l[p+1],l[p+2]));  // de zwarte rand telt niet mee
+  }
+  // Een donkere of vale foto wat oprekken: het lichtste stukje bijna vol, het donkerste bijna uit
+  vak.sort((a,b)=>a-b);
+  const lo=Math.min(.03,vak[Math.floor(vak.length*.01)]||0),hi=Math.max(lo+.15,vak[Math.floor(vak.length*.99)]||1),m=2**(-$("flicht").value/6);
+  for(let i=0;i<l.length;i++)l[i]=Math.min(1,Math.max(0,(l[i]-lo)/(hi-lo)))**m;
+  // Iets scherper: op 128 bij 64 lampjes vervagen ogen en randen anders
+  const z=new Float32Array(l.length);
+  for(let y=0;y<H;y++)for(let x=0;x<B;x++)for(let k=0;k<3;k++){
+    const a=(X,Y)=>l[(Math.max(0,Math.min(H-1,Y))*B+Math.max(0,Math.min(B-1,X)))*3+k],v=a(x,y);
+    z[(y*B+x)*3+k]=Math.max(0,Math.min(1,v+.3*(v-(a(x-1,y)+a(x+1,y)+a(x,y-1)+a(x,y+1))/4)))*31;
+  }
+  const uit=new Uint8Array(B*H*3);
+  for(let y=0;y<H;y++)for(let x=0;x<B;x++)for(let k=0;k<3;k++){
+    const p=(y*B+x)*3+k,v=z[p];let i=0;
+    if(v>.4){let best=99;for(let n=0;n<32;n++){const e=Math.abs(STAND[n]-v);if(e<best){best=e;i=n}}}  // bijna zwart blijft uit
+    uit[p]=i;
+    const e=v>.4?v-STAND[i]:0;
+    if(x<B-1)z[p+3]+=e*7/16;
+    if(y<H-1){if(x)z[p+B*3-3]+=e*3/16;z[p+B*3]+=e*5/16;if(x<B-1)z[p+B*3+3]+=e/16}
+  }
+  fpix=uit;toonPix();
+}
+const straks=()=>{if(!fT)fT=requestAnimationFrame(reken)};
+function binnen(){  // de foto niet uit beeld laten schuiven
+  const hw=B/2/fs,hh=H/2/fs;
+  fcx=foto.width<=2*hw?foto.width/2:Math.max(hw,Math.min(foto.width-hw,fcx));
+  fcy=foto.height<=2*hh?foto.height/2:Math.max(hh,Math.min(foto.height-hh,fcy));
+}
+function zoomNaar(s,x=B/2,y=H/2){  // het punt onder je vinger (in lampjes) blijft op zijn plek
+  s=Math.max(fmin,Math.min(fmax,s));
+  const px=fcx+(x-B/2)/fs,py=fcy+(y-H/2)/fs;
+  fs=s;fcx=px-(x-B/2)/fs;fcy=py-(y-H/2)/fs;binnen();
+  $("fzoom").value=Math.log(fs/fmin)/Math.log(fmax/fmin)*100;straks();
+}
+$("fzoom").oninput=e=>zoomNaar(fmin*(fmax/fmin)**(e.target.value/100));
+$("flicht").oninput=straks;
+const fv=new Map();
+const flamp=e=>{const r=fd.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*B,y:(e.clientY-r.top)/r.height*H}};
+fd.addEventListener("pointerdown",e=>{if(!foto)return;e.preventDefault();fd.focus({preventScroll:true});try{fd.setPointerCapture(e.pointerId)}catch(x){}if(fv.size<2)fv.set(e.pointerId,flamp(e))});
+fd.addEventListener("pointermove",e=>{
+  if(!fv.has(e.pointerId))return;
+  const oud=[...fv.values()],n=flamp(e),v=fv.get(e.pointerId);
+  if(oud.length===1){fcx-=(n.x-v.x)/fs;fcy-=(n.y-v.y)/fs;fv.set(e.pointerId,n);binnen();straks();return}
+  fv.set(e.pointerId,n);
+  const nu=[...fv.values()],af=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),mid=a=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}),a=mid(oud),b=mid(nu);
+  fcx-=(b.x-a.x)/fs;fcy-=(b.y-a.y)/fs;zoomNaar(fs*af(nu)/Math.max(1,af(oud)),b.x,b.y);
+});
+for(const n of["pointerup","pointercancel"])fd.addEventListener(n,e=>fv.delete(e.pointerId));
+fd.addEventListener("keydown",e=>{
+  if(!foto)return;
+  const r={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key];
+  if(r){fcx+=r[0]/fs;fcy+=r[1]/fs;binnen();straks()}else if(e.key==="+"||e.key==="=")zoomNaar(fs*1.15);else if(e.key==="-")zoomNaar(fs/1.15);else return;
+  e.preventDefault();
+});
+$("fotoBestand").onchange=async e=>{
+  const b=e.target.files[0];e.target.value="";if(!b)return;
+  const mijn=++fBeurt;$("kiesFotoT").textContent="Foto openen…";
+  const u=URL.createObjectURL(b);
+  try{
+    const im=new Image();im.src=u;await im.decode();
+    if(mijn!==fBeurt)return;
+    const s=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");  // kleiner werkt vlotter en past altijd in het geheugen
+    c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    foto=c;fmin=Math.min(B/c.width,H/c.height);fs=Math.max(B/c.width,H/c.height);fmax=Math.max(fs*5,fmin*1.01);fcx=c.width/2;fcy=c.height/2;
+    $("flicht").value=0;$("fotoKeus").hidden=$("fotoZet").hidden=false;$("fwis").hidden=true;$("kiesFoto").classList.remove("eerst");
+    fd.setAttribute("aria-label","Voorbeeld van je foto op de lichtkrant. Schuif met de pijltjestoetsen.");
+    $("fotoT").textContent="Schuif met je vinger om het goede stuk te kiezen, en knijp om in of uit te zoomen.";
+    zoomNaar(fs);
+  }catch(x){toast("Deze foto kan ik niet openen. Kies een andere.")}
+  finally{URL.revokeObjectURL(u);if(mijn===fBeurt)$("kiesFotoT").textContent=foto?"Kies een andere foto":"Kies een foto"}
+};
+seg("k-fduur",fduur,v=>{fduur=v;bewaard.zet("fduur",v)});
+$("ftoon").onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;
+  try{
+    if(foto){
+      if(fT){cancelAnimationFrame(fT);reken()}
+      const u=new Uint8Array(B*H*2);for(let i=0;i<B*H;i++){const v=fpix[i*3]<<11|fpix[i*3+1]<<6|fpix[i*3+2];u[i*2]=v&255;u[i*2+1]=v>>8}
+      const f=new FormData();f.append("f",new Blob([u],{type:"application/octet-stream"}),"foto.bin");
+      await api(`/api/foto?toon=1&duur=${fduur}`,f);
+    }else await api("/api/foto/toon?duur="+fduur,true);
+    $("fweg").hidden=false;toast("Je foto staat op de lichtkrant.");
+  }catch(x){fout(x)}
+  b.disabled=false;
+};
+$("fweg").onclick=async()=>{try{await api("/api/teken/stop",true);$("fweg").hidden=true;toast("De klok staat er weer.")}catch(e){fout(e)}};
+$("fwis").onclick=async e=>{
+  const b=e.currentTarget;
+  if(!b.dataset.zeker){b.dataset.zeker=1;b.textContent="Echt wissen?";setTimeout(()=>{delete b.dataset.zeker;b.textContent="Wis de foto"},3500);return}
+  try{await api("/api/foto/wis",true);fpix=null;toonPix();$("fotoZet").hidden=true;$("fweg").hidden=true;$("kiesFoto").classList.add("eerst");$("kiesFotoT").textContent="Kies een foto";$("fotoT").textContent="De foto is gewist."}catch(x){fout(x)}
+};
+async function openFoto(){  // staat er nog een foto op de lichtkrant, dan die laten zien
+  toonPix();if(foto)return;
+  const mijn=++fBeurt;fd.classList.add("skelet");
+  try{
+    const j=await api("/api/teken/lijst");if(mijn!==fBeurt)return;
+    $("fweg").hidden=j.nu!==9;
+    if(!j.foto)return;
+    const u=await api("/api/foto");if(mijn!==fBeurt||!(u instanceof Uint8Array)||u.length!==B*H*2)return;
+    fpix=new Uint8Array(B*H*3);for(let i=0;i<B*H;i++){const v=u[i*2]|u[i*2+1]<<8;fpix.set([v>>11,v>>6&31,v&31],i*3)}
+    $("fotoZet").hidden=$("fwis").hidden=false;$("kiesFoto").classList.remove("eerst");$("kiesFotoT").textContent="Kies een andere foto";
+    $("fotoT").textContent="Dit is je laatste foto. Hij staat nog op de lichtkrant bewaard.";
+    toonPix();
+  }catch(e){if(mijn===fBeurt)fout(e)}
+  finally{fd.classList.remove("skelet")}
+}
+let mT;addEventListener("resize",()=>{clearTimeout(mT);mT=setTimeout(()=>{maat();toonPix()},120)});
+tab(location.pathname.includes("foto")||location.hash==="#foto"?"foto":location.pathname.includes("teken")||location.hash==="#teken"?"teken":"spel");
 </script>
 </body>
 </html>

@@ -15,6 +15,8 @@ struct Muziek {
   char artiest[96] = "";    // meer artiesten: met een komma ertussen; bij een podcast de naam van de show
   uint32_t duurMs = 0, plekMs = 0;
   char hoes[100] = "";      // adres van het plaatje van 64x64 (5.57); leeg = geen
+  uint8_t hoofd = 0;        // zoveel tekens van artiest zijn de eerste (de hoofdartiest) (5.61)
+  bool podcast = false;     // een aflevering van een show, geen muziek (5.61)
 };
 
 struct alignas(4) RijNummer { char titel[64], artiest[48]; };  // een nummer uit de wachtrij, afgekapt (5.59)
@@ -124,7 +126,8 @@ class MuziekLezer {
     if (diep_ == b_ + 1) zet(m.titel, sizeof(m.titel), w_);                                           // item.name
     else if ((diep_ == b_ + 3 && in(b_ + 1, K_ARTISTS)) || (diep_ == b_ + 2 && in(b_ + 1, K_SHOW))) {  // item.artists[].name of item.show.name
       size_t a = strlen(m.artiest), b = strlen(w_);
-      if (!a) zet(m.artiest, sizeof(m.artiest), w_);
+      if (diep_ == 3) m.podcast = true;
+      if (!a) { zet(m.artiest, sizeof(m.artiest), w_); m.hoofd = strlen(m.artiest); }
       else if (a + b + 3 <= sizeof(m.artiest)) { strcat(m.artiest, ", "); strcat(m.artiest, w_); }
     }
   }

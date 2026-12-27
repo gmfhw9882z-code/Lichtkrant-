@@ -137,3 +137,13 @@ void ruimDodeVerbindingen(bool nu) {
   }
   UNLOCK_TCPIP_CORE();
 }
+
+// Hoeveel bytes staan er voor deze telefoon klaar die hij nog niet heeft bevestigd? Elke verbinding mag er tot 5,7 kB vasthouden. (5.61)
+size_t webOnderweg(uint32_t ip, uint16_t poort) {
+  size_t n = 0;
+  LOCK_TCPIP_CORE();
+  for (struct tcp_pcb *p = tcp_active_pcbs; p; p = p->next)
+    if (p->local_port == 80 && p->remote_port == poort && ip_2_ip4(&p->remote_ip)->addr == ip) { n = TCP_SND_BUF - p->snd_buf; break; }
+  UNLOCK_TCPIP_CORE();
+  return n;
+}

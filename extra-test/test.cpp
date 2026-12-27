@@ -1,9 +1,10 @@
-// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel) op een gewone computer:
-//   g++ -std=c++17 -Wall -I../03_Lichtkrant test.cpp -o /tmp/extra-test && /tmp/extra-test [meteoalarm.xml]
+// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel, nieuws, muziekweek, thuiskomst) op een gewone computer:
+//   g++ -std=c++17 -Wall -I../03_Lichtkrant test.cpp -o /tmp/extra-test && /tmp/extra-test [meteoalarm.xml [nieuws.xml]]
 #include <stdio.h>
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 #include "Tijd.h"
@@ -13,6 +14,10 @@
 #include "Muziek.h"
 #include "MuziekBeeld.h"
 #include "Spel.h"
+#include "Nieuws.h"
+#include "MuziekWeek.h"
+#include "Thuis.h"
+#include "KlokKleur.h"
 #include "Herstart.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
@@ -474,6 +479,256 @@ static void testSpel() {
   CHECK(s.fase == SF_SPEEL);
   delete a;
 }
+// --- 5.61: nieuwskoppen, muziekweek, thuiskomst en de kleur van de klok ---
+static void testNieuws(const char *bestand) {
+  static KoppenLezer l;
+  auto lees = [&](const std::string &x, size_t blok) { l.begin(); for (size_t i = 0; i < x.size(); i += blok) l.lees((const uint8_t *)x.data() + i, std::min(blok, x.size() - i)); };
+  std::string x = "<?xml version=\"1.0\"?><rss><channel><title><![CDATA[NOS Nieuws]]></title><image><title>NOS</title></image>"
+    "<item><title><![CDATA[Isra\xC3\xABl & 'de rest'  praten\n verder]]></title><description><![CDATA[<p>Tekst met <b>vet</b> en a < b</p>]]></description></item>"
+    "<item><description><![CDATA[<p>Eerst de tekst</p>]]></description><title>Caf&eacute; &amp; bar: 5 &lt; 6 &#233;&#xE9;n Q&A</title></item>"
+    "<item><title><![CDATA[Isra\xC3\xABl & 'de rest'  praten\n verder]]></title></item>"
+    "<item><title></title></item><item><title><![CDATA[Haken [1] en ]] erin]]]></title></item></channel></rss>";
+  for (size_t blok : {1, 3, 700}) {
+    lees(x, blok);
+    CHECK(l.n == 3);
+    CHECK(!strcmp(l.kop[0].t, "Isra\xC3\xABl & 'de rest' praten verder"));
+    CHECK(!strcmp(l.kop[1].t, "Caf & bar: 5 < 6 \xC3\xA9\xC3\xA9n Q&A"));  // onbekende code valt weg, de rest blijft goed
+    CHECK(!strcmp(l.kop[2].t, "Haken [1] en ]] erin]"));
+  }
+  std::string lang = "<item><title><![CDATA[";
+  for (int i = 0; i < 60; i++) lang += "w\xC3\xB6" "ord ";
+  lees(lang + "]]></title></item>", 64);
+  size_t n = strlen(l.kop[0].t);
+  CHECK(l.n == 1 && heleUtf8(l.kop[0].t) && n < NK_LANG && n > 100 && !strcmp(l.kop[0].t + n - 5, "rd..."));
+  std::string een = "<item><title>";
+  for (int i = 0; i < 200; i++) een += "\xC3\xB6";
+  lees(een + "</title></item>", 9);
+  CHECK(l.n == 1 && heleUtf8(l.kop[0].t) && strlen(l.kop[0].t) < NK_LANG);
+  std::string veel;
+  for (int i = 0; i < 30; i++) veel += "<item><title>Kop nummer " + std::to_string(i) + "</title></item>";
+  lees(veel, 50);
+  CHECK(l.n == NK_MAX && l.klaar() && !strcmp(l.kop[7].t, "Kop nummer 7"));
+  uint32_t r = 5;  // rommel mag niets stukmaken
+  l.begin();
+  for (int k = 0; k < 400000; k++) {
+    r = r * 1103515245 + 12345;
+    static const char *stuk[] = {"<", ">", "<item>", "<title>", "</title>", "<![CDATA[", "]]>", "]", "&", ";", "&#x", "&#99999999999;", "tekst ", "\xC3", "\n", "title", "/"};
+    const char *q = stuk[(r >> 16) % 17];
+    l.lees((const uint8_t *)q, strlen(q));
+    if (l.klaar()) l.begin();
+  }
+  for (int i = 0; i < l.n; i++) CHECK(strlen(l.kop[i].t) < NK_LANG);
+  if (bestand) {
+    std::ifstream f(bestand); std::stringstream b; b << f.rdbuf();
+    lees(b.str(), 512);
+    CHECK(l.n == NK_MAX);
+    for (int i = 0; i < l.n; i++) printf("  %s\n", l.kop[i].t);
+  }
+}
+struct Strook {  // namaakscherm van één regel
+  uint8_t p[9][128] = {};
+  int buiten = 0, gezet = 0;
+  void drawPixel(int x, int y, uint16_t c) { if (x < 0 || y < 0 || x > 127 || y > 8) buiten++; else p[y][x] = c != 0; gezet++; }
+};
+static void testLoopBand() {
+  static LoopBand<Strook> b;
+  Strook s;
+  auto f = [](char c, int k) -> uint8_t { return c == ' ' ? 0 : (uint8_t)(c * 7 + k * 13) | 1; };
+  const char *t = "NOS: EEN KOP VAN HET NIEUWS";
+  int lang = strlen(t) * 6;
+  b.begin(t, 1, 0xFFFF, 1000);
+  uint32_t nu = 1000, eind = 1000 + b.duur();
+  bool goed = true, bezig = true;
+  int meest = 0;
+  for (; bezig && nu < eind + 5000; nu += 25) {
+    int voor = s.gezet;
+    bezig = b.stap(&s, f, nu);
+    meest = std::max(meest, s.gezet - voor);
+    int plek = std::min((int)((nu - 1000) / 32) - 128, lang);
+    for (int x = 0; x < 128; x++) {
+      int q = x + plek;
+      uint8_t k = q >= 0 && q < lang && q % 6 < 5 ? f(t[q / 6], q % 6) & 0x7F : 0;
+      for (int y = 0; y < 7; y++) goed &= s.p[1 + y][x] == (k >> y & 1);
+    }
+  }
+  int over = 0;
+  for (auto &r : s.p) for (uint8_t q : r) over += q;
+  CHECK(goed && !bezig && !over && !s.buiten && !b.loopt() && nu >= eind && nu < eind + 100);
+  CHECK(meest < 128 * 7);
+  // halverwege opnieuw tekenen (het scherm is leeggemaakt) en daarna op een andere regel
+  b.begin(t, 1, 0xFFFF, 0);
+  b.stap(&s, f, 5000);
+  Strook s2;
+  b.vergeet();
+  b.stap(&s2, f, 5000);
+  CHECK(!memcmp(s.p, s2.p, sizeof(s.p)));
+  Strook s3;  // met een versierde rand om het scherm: daar blijft hij af
+  b.verplaats(1, 0xFFFF, 3);
+  b.vergeet();
+  b.stap(&s3, f, 5000);
+  bool vrij = true, zelfde = true;
+  for (int y = 0; y < 9; y++) for (int x = 0; x < 128; x++) if (x < 3 || x > 124) vrij &= !s3.p[y][x]; else zelfde &= s3.p[y][x] == s2.p[y][x];
+  CHECK(vrij && zelfde);
+  b.stop();
+  CHECK(!b.stap(&s, f, 5100) && !b.duur());
+}
+struct Flits {  // namaakflash: schrijven kan alleen bitjes uitzetten, wissen gaat per sector; na 'stroom' bytes valt de stroom weg
+  uint8_t d[MW_SECTOREN * 4096];
+  int gewist = 0, geschreven = 0;
+  long stroom = -1;
+  Flits() { memset(d, 0xFF, sizeof(d)); }
+  bool lees(size_t p, void *w, size_t n) { CHECK(p + n <= sizeof(d)); memcpy(w, d + p, n); return true; }
+  bool zet(size_t p, const void *b, size_t n) {
+    CHECK(p + n <= sizeof(d));
+    geschreven++;
+    for (size_t i = 0; i < n; i++) { if (!stroom) return false; if (stroom > 0) stroom--; d[p + i] &= ((const uint8_t *)b)[i]; }
+    return true;
+  }
+  bool wis(int s) { if (!stroom) return false; if (stroom > 0) stroom--; gewist++; memset(d + s * 4096, 0xFF, 4096); return true; }
+};
+struct Werk { uint32_t w[MW_RIJEN]; void zet(int i, uint32_t v) { w[i] = v; } uint32_t lees(int i) const { return w[i]; } };
+static Muziek nummer(const char *titel, const char *artiest, uint32_t duur, int hoofd = 0) {
+  Muziek m;
+  kopie(m.titel, titel, sizeof(m.titel));
+  kopie(m.artiest, artiest, sizeof(m.artiest));
+  m.hoofd = hoofd ? hoofd : strlen(m.artiest);
+  m.duurMs = duur;
+  m.speelt = true;
+  return m;
+}
+template <class M> static void speel(M &w, Muziek m, long week, uint32_t &nu, uint32_t van, uint32_t tot, uint32_t stap = 4000) {
+  for (uint32_t p = van; p < tot; p += stap) { m.plekMs = p; w.kijk(m, week, nu); nu += stap; }
+}
+static void testMuziekWeek() {
+  static Werk werk;
+  WeekTop t;
+  uint32_t nu = 100000;
+  auto *f = new Flits;
+  auto *w = new MuziekWeek<Flits>(*f);
+  Muziek a = nummer("Nummer A", "Artiest Een", 200000), b = nummer("Nummer B", "Artiest Twee, Artiest Een", 180000, 12), c = nummer("Nummer C", "Artiest Twee", 240000);
+  CHECK(!w->top(20261221, t, werk));
+  for (int i = 0; i < 3; i++) speel(*w, a, 20261221, nu, 0, 200000);
+  // hetzelfde nummer drie keer achter elkaar = drie keer
+  for (int i = 0; i < 2; i++) { speel(*w, b, 20261221, nu, 0, 180000); speel(*w, c, 20261221, nu, 0, 240000); }
+  speel(*w, nummer("Overgeslagen", "Niemand", 200000), 20261221, nu, 0, 20000);
+  w->kijk(Muziek(), 20261221, nu);
+  CHECK(w->top(20261221, t, werk));
+  printf("  %s (%s) %d keer %d min; %s %d min; totaal %d min, %d nummers\n", t.titel, t.titelArtiest, t.keer, t.titelMin, t.artiest, t.artiestMin, t.minuten, t.nummers);
+  CHECK(!strcmp(t.titel, "Nummer A") && t.keer == 3 && t.titelMin >= 9 && t.titelMin <= 10 && !strcmp(t.titelArtiest, "Artiest Een"));
+  CHECK(!strcmp(t.artiest, "Artiest Twee") && t.artiestMin >= 13 && t.artiestMin <= 15);  // B en C samen: de hoofdartiest telt
+  CHECK(t.nummers == 3 && t.minuten >= 23 && t.minuten <= 25);
+  // stroom eraf en weer aan: alles staat er nog
+  MuziekWeek<Flits> w2(*f);
+  WeekTop t2;
+  CHECK(w2.top(20261221, t2, werk) && !memcmp(&t, &t2, sizeof(t)));
+  // op pauze, doorspoelen en terugspoelen
+  speel(w2, c, 20261221, nu, 0, 60000);
+  Muziek p = c; p.speelt = false; p.plekMs = 60000;
+  for (int i = 0; i < 100; i++) { w2.kijk(p, 20261221, nu); nu += 8000; }
+  speel(w2, c, 20261221, nu, 200000, 230000);  // doorgespoeld
+  w2.kijk(Muziek(), 20261221, nu);
+  w2.top(20261221, t2, werk);
+  CHECK(t2.artiestMin - t.artiestMin >= 1 && t2.artiestMin - t.artiestMin <= 2);
+  // een andere week: leeg, en een podcast of een klok die niet goed staat telt niet
+  CHECK(!w2.top(20261228, t2, werk));
+  Muziek pod = nummer("Aflevering", "Show", 900000); pod.podcast = true;
+  int voor = f->geschreven;
+  speel(w2, pod, 20261228, nu, 0, 900000);
+  speel(w2, a, 0, nu, 0, 200000);
+  CHECK(f->geschreven == voor && f->gewist == 1);
+  speel(w2, a, 20261228, nu, 0, 200000);
+  speel(w2, b, 20261228, nu, 0, 100000);
+  CHECK(w2.top(20261228, t2, werk) && t2.nummers == 2 && f->gewist == 2 + 0);  // alleen de sector die gebruikt was
+  // over de weekgrens heen spelen
+  speel(w2, c, 20261228, nu, 0, 120000);
+  speel(w2, c, 20270104, nu, 120000, 240000);
+  CHECK(w2.top(20270104, t2, werk) && t2.nummers == 1 && !strcmp(t2.titel, "Nummer C"));
+  // heel veel verschillende nummers: vol is vol, en niets loopt over
+  int gewist = f->gewist;
+  for (int i = 0; i < 400; i++) speel(w2, nummer(("Titel " + std::to_string(i)).c_str(), ("Artiest " + std::to_string(i % 40)).c_str(), 100000), 20270111, nu, 0, 100000, 10000);
+  CHECK(w2.top(20270111, t2, werk) && t2.nummers == MW_RIJEN - 1 && f->gewist > gewist);
+  gewist = f->gewist;
+  speel(w2, a, 20270118, nu, 0, 100000);
+  CHECK(f->gewist == gewist + MW_SECTOREN);
+  // een week lang hetzelfde nummer: de turflijsten lopen vol, verder niets
+  for (int i = 0; i < 400; i++) speel(w2, a, 20270118, nu, 0, 200000);
+  CHECK(w2.top(20270118, t2, werk) && t2.keer == 64 && t2.titelMin == 256);
+  // lange namen worden netjes afgekapt
+  std::string lt, la;
+  for (int i = 0; i < 40; i++) { lt += "\xC3\xA9"; la += "\xE2\x82\xAC"; }
+  Muziek l = nummer(lt.c_str(), la.c_str(), 200000);
+  for (int i = 0; i < 70; i++) speel(w2, l, 20270125, nu, 0, 200000);
+  CHECK(w2.top(20270125, t2, werk) && heleUtf8(t2.titel) && heleUtf8(t2.artiest) && strlen(t2.titel) == 42 && strlen(t2.artiest) == 39);
+  delete w;
+  // stroom eraf op elk moment: daarna leest hij nooit onzin en telt hij gewoon door
+  int stuk = 0;
+  for (long weg = 0; weg < 700; weg++) {
+    memset(f->d, 0xFF, sizeof(f->d));
+    f->stroom = -1;
+    { MuziekWeek<Flits> v(*f); speel(v, b, 20261221, nu, 0, 100000); }  // de vorige week
+    f->stroom = weg;
+    { MuziekWeek<Flits> v(*f); speel(v, a, 20261228, nu, 0, 100000); speel(v, c, 20261228, nu, 0, 100000); }
+    f->stroom = -1;
+    MuziekWeek<Flits> v(*f);
+    if (v.top(20261228, t2, werk)) for (const char *q : {t2.titel, t2.artiest, t2.titelArtiest}) stuk += !*q || (strcmp(q, "Nummer A") && strcmp(q, "Nummer C") && strcmp(q, "Artiest Een") && strcmp(q, "Artiest Twee"));
+    speel(v, a, 20261228, nu, 0, 200000); speel(v, a, 20261228, nu, 0, 200000); speel(v, a, 20261228, nu, 0, 200000);
+    if (!v.top(20261228, t2, werk) || strcmp(t2.titel, "Nummer A") || t2.keer < 3 || strcmp(t2.artiest, "Artiest Een") || t2.nummers > 2) stuk++;
+  }
+  CHECK(!stuk);
+  // rommel in de flash (er stond nog iets anders): eerst wissen
+  uint32_t r = 9;
+  for (auto &q : f->d) { r = r * 1103515245 + 12345; q = r >> 16; }
+  MuziekWeek<Flits> v(*f);
+  CHECK(!v.top(20261228, t2, werk));
+  gewist = f->gewist;
+  speel(v, a, 20261228, nu, 0, 200000);
+  CHECK(v.top(20261228, t2, werk) && t2.nummers == 1 && !strcmp(t2.titel, "Nummer A") && f->gewist == gewist + MW_SECTOREN);
+  delete f;
+}
+static void testThuis() {
+  const uint32_t MIN = 60000;
+  auto proef = [&](std::vector<std::pair<int, bool>> minuten, bool nacht) {  // elke stap: tot deze minuut, telefoon er wel of niet
+    ThuisWacht t;
+    int groeten = 0;
+    uint32_t nu = 0xFFFFFFFF - 5 * MIN;  // en meteen over de 49 dagen heen
+    int m = 0;
+    for (auto &d : minuten) for (; m < d.first; m++) { groeten += t.kijk(d.second, nu, nacht); nu += MIN; }
+    return groeten;
+  };
+  CHECK(proef({{60, true}}, false) == 0);
+  CHECK(proef({{60, true}, {75, false}, {90, true}}, false) == 0);   // even geen antwoord: de telefoon sliep
+  CHECK(proef({{60, true}, {85, false}, {120, true}}, false) == 1);  // weg geweest: één groet
+  CHECK(proef({{60, true}, {85, false}, {120, true}}, true) == 0 && proef({{60, true}, {125, false}, {150, true}}, true) == 1);
+  CHECK(proef({{5, false}, {20, true}}, false) == 0);                // lichtkrant net aan, telefoon was er even niet
+  CHECK(proef({{300, false}, {305, true}, {400, false}, {410, true}}, false) == 2);
+  ThuisWacht t;  // de lichtkrant zelf had een uur geen wifi
+  t.kijk(true, 0, false);
+  CHECK(!t.weg(60000) && !t.kijk(true, 60 * MIN, false));
+  t.kijk(false, 61 * MIN, false);
+  CHECK(!t.weg(61 * MIN) && t.weg(64 * MIN));
+}
+static void testKlokKleur() {
+  KlokKleur k;
+  uint8_t groen[3] = {0, 200, 90}, rood[3] = {255, 0, 0}, blauw[3] = {0, 0, 255};
+  CHECK(!k.stap(0));
+  k.zet(rood, groen, 1000);
+  CHECK(k.aan && !memcmp(k.nu, groen, 3));  // begint bij de kleur die er stond
+  k.zet(rood, groen, 1100);                 // dezelfde kleur nog eens: niet opnieuw beginnen
+  CHECK(k.stap(1750) && k.nu[0] > 110 && k.nu[0] < 145 && k.nu[1] > 85 && k.nu[1] < 115);
+  uint8_t half[3]; memcpy(half, k.nu, 3);
+  k.zet(blauw, groen, 1750);                // halverwege een ander nummer: vanaf hier verder, geen sprong
+  CHECK(k.stap(1751) && abs(k.nu[0] - half[0]) < 3);
+  CHECK(k.stap(9000) && !memcmp(k.nu, blauw, 3) && !k.stap(9100));
+  k.uit();
+  CHECK(!k.aan && !k.stap(9200));
+  uint8_t t1[3], t2[3], dat[3];
+  for (int r = 0; r < 256; r += 15) for (int g = 0; g < 256; g += 15) for (int b = 0; b < 256; b += 15) {  // altijd goed te lezen
+    uint8_t q[3] = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
+    klokTinten(q, t1, t2, dat);
+    int licht = (t1[0] * 54 + t1[1] * 183 + t1[2] * 19) >> 8, onder = (t2[0] * 54 + t2[1] * 183 + t2[2] * 19) >> 8;
+    if (licht < 100 || onder < 55 || t1[0] < t2[0] || t2[1] < dat[1]) { CHECK(false); return; }
+  }
+}
 static bool heeft(const char *regel, uint8_t soort, const char *woord) {  // uitleg van deze startregel: soort en een woord eruit
   HerstartUitleg u = herstartUitleg(regel);
   return u.soort == soort && strstr(u.tekst, woord);
@@ -536,6 +791,11 @@ int main(int argc, char **argv) {
   testMuziek();
   testMuziekBeeld();
   testSpel();
+  testNieuws(argc > 2 ? argv[2] : nullptr);
+  testLoopBand();
+  testMuziekWeek();
+  testThuis();
+  testKlokKleur();
   if (fouten) printf("%d FOUTEN van %d\n", fouten, gedaan); else printf("alles goed (%d controles)\n", gedaan);
   return fouten ? 1 : 0;
 }

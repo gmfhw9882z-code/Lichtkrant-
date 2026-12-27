@@ -28,6 +28,7 @@ template <class S> class LoopRegel {
   }
   void wissel(const char *t) { t_ = t; plek_ = -1; }  // andere tekst op dezelfde plek, zonder eerst te wissen
   void uit() { t_ = nullptr; }
+  void kleur(uint16_t k) { if (k != k_) { k_ = k; alles_ = true; plek_ = -1; } }  // zelfde tekst, andere kleur (5.61)
   void stap(S *s, LetterKolom f, uint32_t nu) {
     if (!t_) return;
     int n = (int)strlen(t_), w = n * 6 - 1, rond = w + GAT;
@@ -349,6 +350,7 @@ struct MbStand {
   bool metVolg = false;                // houd een regel vrij voor het volgende nummer (dan verspringt er niets als dat binnenkomt)
   const char *volgT = "", *volgA = "", *volgR = "";  // het volgende nummer: titel, artiest en samen op één regel
   uint16_t volgVersie = 0;
+  bool klokMee = false;                // de kleine klok in de kleur van de hoes (5.61)
 };
 #define MB_HIERNA_MS 10000  // zo lang voor het eind staat het volgende nummer groot in beeld
 
@@ -421,6 +423,7 @@ template <class S> class MuziekBeeld {
     anders_ = inPlaats != nullptr;
     stapBlok(s, f, m, nu);
   }
+  void artiestKleur(uint16_t k) { if (!anders_) artiest_.kleur(k); }  // de klok verkleurt en de artiest gaat mee (5.61)
   void balkKleur(uint16_t k) { if (k != k_.vol) { k_.vol = k; balk_ = -1; } }  // de kleur van de hoes is er
   void stapBlok(S *s, LetterKolom f, const MbStand &m, uint32_t nu) {
     titel_.stap(s, f, nu);
@@ -502,7 +505,7 @@ template <class S> class MuziekBeeld {
     sec_ = 0xFFFFFFFF;
     mbLogo(s, MB_X, 0, s->color565(30, 215, 96), m.pauze);
     if (hierna_) klok_.zet("HIERNA", 92, 36, 3, s->color565(255, 255, 255), nu, true, leeg);
-    else klok_.zet(m.klok, 99, 29, 3, s->color565(150, 150, 150), nu, true, leeg);
+    else klok_.zet(m.klok, 99, 29, 3, klokKleur(s, m), nu, true, leeg);
     klok_.stap(s, f, nu);
     kleur(s, f, m, nu, nieuw, leeg);
     if (leeg) volgend(s, m, nu, false);
@@ -510,11 +513,13 @@ template <class S> class MuziekBeeld {
     if (leeg) somR_ = som + 12000;  // de balk, de tijden en de lopende regels erbij geschat
     s->zetVul(somL_ + somR_);
   }
+  static uint16_t klokKleur(S *s, const MbStand &m) { return m.klokMee && m.past ? s->color565(m.r, m.g, m.b) : s->color565(150, 150, 150); }  // 5.61
   // Titel en artiest, en de kleur van de balk. Staat dezelfde tekst er al, dan verandert alleen de kleur.
   void kleur(S *s, LetterKolom f, const MbStand &m, uint32_t nu, bool nieuw = false, bool leeg = false) {
     uint8_t r = m.past ? m.r : m.komt ? 200 : 30, g = m.past ? m.g : m.komt ? 200 : 215, b = m.past ? m.b : m.komt ? 200 : 96;
     uint16_t vol = m.pauze ? s->color565(136, 136, 136) : s->color565(r, g, b);
     if (vol != kBalk_) { kBalk_ = vol; balk_ = -1; }
+    if (!hierna_) klok_.kleur(klokKleur(s, m));
     if (hierna_) r = g = b = 200;  // van het volgende nummer kennen we de kleur nog niet
     const char *t = hierna_ ? m.volgT : m.titel, *a = hierna_ ? m.volgA : m.artiest;
     // hoes: balk en tijden onderaan; metVolg: daaronder nog een regel met het volgende nummer
