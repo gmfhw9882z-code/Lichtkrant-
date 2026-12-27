@@ -8,7 +8,7 @@
 
 #define NK_MAX 8     // zoveel koppen bewaren
 #define NK_LANG 120  // bytes per kop, met de 0 erbij
-struct Kop { char t[NK_LANG]; };
+struct alignas(4) Kop { char t[NK_LANG]; };
 static_assert(sizeof(Kop) % 4 == 0, "past in het woordgeheugen");
 
 class KoppenLezer {
@@ -125,11 +125,11 @@ class KoppenLezer {
 // Eén regel die één keer van rechts naar links langsloopt en dan klaar is. Tekent alleen de puntjes die veranderen (knippert niet).
 template <class S, int BREED = 128> class LoopBand {
  public:
-  void begin(const char *t, int16_t y, uint16_t kleur, uint32_t nu) { t_ = t; y_ = y; k_ = kleur; start_ = nu; vergeet(); }
+  void begin(const char *t, int16_t y, uint16_t kleur, uint32_t nu) { t_ = t; y_ = y; k_ = kleur; start_ = nu; r_ = 0; vergeet(); }
   void vergeet() { memset(kol_, 0, sizeof(kol_)); plek_ = -30000; }  // de regel is zojuist zwart gemaakt: alles opnieuw tekenen
   bool loopt() const { return t_ != nullptr; }
   void stop() { t_ = nullptr; }
-  void verplaats(int16_t y, uint16_t kleur) { y_ = y; k_ = kleur; }
+  void verplaats(int16_t y, uint16_t kleur, int rand) { y_ = y; k_ = kleur; r_ = rand; }  // rand = zoveel puntjes links en rechts vrijlaten
   uint32_t duur() const { return t_ ? ((uint32_t)strlen(t_) * 6 + BREED) * MS : 0; }
   template <class F> bool stap(S *s, F f, uint32_t nu) {  // false = helemaal voorbij
     if (!t_) return false;
@@ -137,7 +137,7 @@ template <class S, int BREED = 128> class LoopBand {
     if (plek >= lang) plek = lang;  // nog één keer: alles leeg
     if (plek != plek_) {
       plek_ = plek;
-      for (int x = 0; x < BREED; x++) {
+      for (int x = r_; x < BREED - r_; x++) {
         int p = x + plek;
         uint8_t k = p >= 0 && p < lang && p % 6 < 5 ? f(t_[p / 6], p % 6) & 0x7F : 0, v = k ^ kol_[x];
         if (!v) continue;
@@ -153,7 +153,7 @@ template <class S, int BREED = 128> class LoopBand {
   static const uint32_t MS = 32;
   const char *t_ = nullptr;
   int16_t y_ = 0;
-  int plek_ = -30000;
+  int plek_ = -30000, r_ = 0;
   uint16_t k_ = 0;
   uint32_t start_ = 0;
   uint8_t kol_[BREED];

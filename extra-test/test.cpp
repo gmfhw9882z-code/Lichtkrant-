@@ -480,6 +480,13 @@ static void testLoopBand() {
   b.vergeet();
   b.stap(&s2, f, 5000);
   CHECK(!memcmp(s.p, s2.p, sizeof(s.p)));
+  Strook s3;  // met een versierde rand om het scherm: daar blijft hij af
+  b.verplaats(1, 0xFFFF, 3);
+  b.vergeet();
+  b.stap(&s3, f, 5000);
+  bool vrij = true, zelfde = true;
+  for (int y = 0; y < 9; y++) for (int x = 0; x < 128; x++) if (x < 3 || x > 124) vrij &= !s3.p[y][x]; else zelfde &= s3.p[y][x] == s2.p[y][x];
+  CHECK(vrij && zelfde);
   b.stop();
   CHECK(!b.stap(&s, f, 5100) && !b.duur());
 }
@@ -632,6 +639,13 @@ static void testKlokKleur() {
   CHECK(k.stap(9000) && !memcmp(k.nu, blauw, 3) && !k.stap(9100));
   k.uit();
   CHECK(!k.aan && !k.stap(9200));
+  uint8_t t1[3], t2[3], dat[3];
+  for (int r = 0; r < 256; r += 15) for (int g = 0; g < 256; g += 15) for (int b = 0; b < 256; b += 15) {  // altijd goed te lezen
+    uint8_t q[3] = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
+    klokTinten(q, t1, t2, dat);
+    int licht = (t1[0] * 54 + t1[1] * 183 + t1[2] * 19) >> 8, onder = (t2[0] * 54 + t2[1] * 183 + t2[2] * 19) >> 8;
+    if (licht < 100 || onder < 55 || t1[0] < t2[0] || t2[1] < dat[1]) { CHECK(false); return; }
+  }
 }
 int main(int argc, char **argv) {
   testTijd();

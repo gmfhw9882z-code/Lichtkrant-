@@ -77,6 +77,7 @@ inline int16_t berichtBreedte(const char *s, uint8_t sz, int n = -1) {
 
 // Tekens die op de lichtkrant niet bestaan maar er wel op lijken (U+00C0..U+00FF)
 static const char LATIJN1[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+static const char LATIJN2[] = "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlLlLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";  // U+0100..U+017F
 
 // Tekst van de telefoon (UTF-8) omzetten naar wat de lichtkrant kan tekenen: gewone letters, Enter,
 // teken 3 (hartje in tekstkleur), en emoji als 0x80 + nummer. Accenten gaan eraf. Onbekende emoji en
@@ -111,7 +112,9 @@ inline void utf8NaarIntern(const char *bron, size_t lengte, char *doel, size_t n
     else if (cp >= 0xC0 && cp <= 0xFF) doel[j++] = LATIJN1[cp - 0xC0];
     else if (cp == 0x2018 || cp == 0x2019) doel[j++] = '\'';
     else if (cp == 0x201C || cp == 0x201D) doel[j++] = '"';
-    else if (cp == 0x2013 || cp == 0x2014) doel[j++] = '-';
+    else if (cp >= 0x2010 && cp <= 0x2015) doel[j++] = '-';
+    else if (cp >= 0x100 && cp <= 0x17F) doel[j++] = LATIJN2[cp - 0x100];  // zoals in Erdogan, Dvorak en Lodz (5.61)
+    else if (cp == 0x2026 || cp == 0x20AC) for (const char *q = cp == 0x2026 ? "..." : "EUR "; *q && j < n - 1;) doel[j++] = *q++;
     else if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || (cp >= 0x1F3FB && cp <= 0x1F3FF) || cp == 0x20E3) continue;
     else if (cp >= 0x1F000 || (cp >= 0x2190 && cp <= 0x2BFF) || (cp >= 0xE0000)) continue;  // andere emoji
     else if (cp == 0xA0) doel[j++] = ' ';

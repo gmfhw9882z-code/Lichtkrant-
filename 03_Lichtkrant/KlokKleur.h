@@ -3,6 +3,18 @@
 #include <stdint.h>
 #include <string.h>
 
+// Van de kleur van de hoes naar de kleuren van de klok: bovenin lichter, onderin de kleur zelf, en de datum iets donkerder.
+// Donkerblauw en paars zijn op een ledscherm slecht te lezen: daar gaat wat wit bij.
+inline void klokTinten(const uint8_t *k, uint8_t *t1, uint8_t *t2, uint8_t *dat) {
+  int licht = (k[0] * 54 + k[1] * 183 + k[2] * 19) >> 8, wit = licht < 90 ? 90 - licht : 0;
+  for (int i = 0; i < 3; i++) {
+    int v = k[i] + (255 - k[i]) * wit / 255;
+    t2[i] = v;
+    t1[i] = v + (255 - v) * 35 / 100;
+    dat[i] = v * 7 / 10;
+  }
+}
+
 class KlokKleur {
  public:
   bool aan = false;

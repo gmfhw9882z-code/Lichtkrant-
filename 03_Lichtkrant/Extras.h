@@ -8,6 +8,19 @@
 #pragma once
 #include <esp_partition.h>
 #include <new>
+#include <memory>
+
+// versie 5.61, staan in Extras2.h
+void extras2Net();
+void extras2Stap(uint32_t nu);
+void extras2Kaart(uint32_t nu);
+void extras2Status(String &o);
+void extras2Routes();
+void tekenKaartWelkom(uint32_t nu, bool alles);
+void tekenKaartWeek(uint32_t nu, bool alles);
+void weekKijk(const Muziek &m);
+void welkomTussendoor();
+bool tekenFoto();
 
 // Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
 // Gemeten in de simulator (5.57, met de kleine verzendbuffer uit Geheugen.cpp): Spotify, weer en NL-Alert gebruiken 30 tot 34 kB voor
@@ -371,6 +384,7 @@ void haalMuziek() {  // in de feed-taak
   uint32_t wil = nieuw.speelt ? hoesNummer(nieuw.hoes) : hoesWil;
   if (wil != hoesWil) { hoesWil = wil; hoesPoging = 0; hoesOud = wil != 0; hoesVolgende = millis(); }
   xSemaphoreGive(slot);
+  weekKijk(muziek);  // voor de muziekweek (5.61)
 }
 bool muziekSpeelt() {  // speelt er nu iets dat op het scherm mag? (kort na het einde van een nummer blijft het staan)
   if (!inst.muziekLijn || !muziekAan || !muziek.speelt || !muziek.titel[0]) return false;
@@ -468,6 +482,7 @@ void extrasNet() {
   }
   if (spNieuw || muziekMoet()) haalMuziek();
   if (hoesMoet()) haalHoes();
+  extras2Net();  // nieuwskoppen (5.61)
 }
 void muziekTussendoor() {  // ook tussen de andere klussen van de feed-taak door: die duren samen soms tien seconden (5.57.1)
   if (millis() < 60000 || otaBezig) return;
@@ -484,6 +499,7 @@ void wachtRonde(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(rest > 250 ? 250 : rest + 1));
     if (!otaBezig && lusHartslag && verstreken(millis(), lusHartslag) > 120000) herstartMet("beeld vast");  // 5.55
     muziekTussendoor();
+    if (!otaBezig) welkomTussendoor();  // is de telefoon van huis, dan vaker kijken (5.61)
     if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
       rtcFeed = 4;
       pushTest = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark") == 200 ? 2 : 3;
@@ -493,9 +509,9 @@ void wachtRonde(uint32_t ms) {
 }
 
 // ===================================================================== grote kaart op het scherm (bui of weercode)
-enum KaartSoort : uint8_t { KA_GEEN, KA_BUI, KA_CODE };
+enum KaartSoort : uint8_t { KA_GEEN, KA_BUI, KA_CODE, KA_WELKOM, KA_WEEK };
 uint8_t kaartNu = KA_GEEN;
-uint8_t kaartWacht = 0;      // bit 1 = bui, bit 2 = weercode: wacht tot het scherm vrij is
+uint8_t kaartWacht = 0;      // 1 = bui, 2 = weercode, 4 = welkom thuis, 8 = muziekweek: wacht tot het scherm vrij is
 bool kaartTest = false, kaartPiep = false;
 uint32_t kaartStart = 0, kaartDuur = 15000;
 WeerCode kaartCode = {0, 0, 0, 0};
@@ -513,7 +529,7 @@ void extraPiep() {
 void startKaart(uint8_t s, uint32_t nu) {
   kaartNu = s;
   kaartStart = nu;
-  kaartDuur = s == KA_CODE && kaartCode.kleur >= WC_ORANJE ? 20000 : 15000;
+  kaartDuur = s == KA_CODE && kaartCode.kleur >= WC_ORANJE ? 20000 : s == KA_WELKOM ? 10000 : s == KA_WEEK ? 16000 : 15000;
   memset(kaartBalk, 0, sizeof(kaartBalk));
   schermOpnieuw = true;
   if (kaartPiep) extraPiep();
@@ -592,7 +608,14 @@ void tekenKaartBui(uint32_t nu, bool alles) {
     kaartBalk[plek] = nuH;
   }
 }
-void tekenKaart(uint32_t nu, bool alles) { if (kaartNu == KA_CODE) tekenKaartCode(nu, alles); else tekenKaartBui(nu, alles); }
+void tekenKaart(uint32_t nu, bool alles) {
+  switch (kaartNu) {
+    case KA_CODE: tekenKaartCode(nu, alles); break;
+    case KA_WELKOM: tekenKaartWelkom(nu, alles); break;
+    case KA_WEEK: tekenKaartWeek(nu, alles); break;
+    default: tekenKaartBui(nu, alles);
+  }
+}
 
 // Elke ronde van loop(), binnen het slot. vrij = er staat nu niets belangrijkers op het scherm.
 void extrasStap(uint32_t nu, bool vrij) {
@@ -611,6 +634,7 @@ void extrasStap(uint32_t nu, bool vrij) {
     if (codesOk) codeGemeld.opruimen(codes, nCodes);
     bool nieuw;
     if (codeKaart(nu, nieuw) >= 0) kaartWacht |= 2; else kaartWacht &= ~2;
+    extras2Stap(nu);
   }
   if (!vrij || kaartNu || !kaartWacht) return;
   if (kaartWacht & 2) {
@@ -624,7 +648,8 @@ void extrasStap(uint32_t nu, bool vrij) {
       kaartPiep = nieuw;
       startKaart(KA_CODE, nu);
     }
-  } else {
+  } else if (!(kaartWacht & 1)) extras2Kaart(nu);  // welkom thuis of de muziekweek (5.61)
+  else {
     kaartWacht &= ~1;
     kaartBui = buien;
     kaartNuMin = nuMinuut();
@@ -757,6 +782,7 @@ void muziekRustStap(uint32_t nu) {  // elke ronde, als alleen de klok er staat
 // Ze staan in een stuk flashgeheugen dat de lichtkrant nog niet gebruikte (de partitie "spiffs", 128 kB), dus ze kosten geen plek bij
 // de instellingen en geen werkgeheugen. Elk plaatje is 4224 bytes: een kop van 128 (naam en 16 kleuren) en 128x64 puntjes van een halve byte.
 #define TK_VAKKEN 9        // 0 = het laatst getoonde schetsje, 1-8 = bewaard
+#define TK_FOTO TK_VAKKEN  // geen vak, maar de foto (5.61, zie Extras2.h)
 #define TK_KOP 128
 #define TK_PIX 4096
 struct TekenKop { char magie[4]; char naam[24]; uint8_t palet[16][3]; uint32_t som; uint8_t vrij[48]; };
@@ -801,6 +827,10 @@ void startTekening(int vak, long sec) {
 void tekenTekening(bool alles) {
   if (!alles) return;
   scherm->fillScreen(ZWART);
+  if (tekening.vak == TK_FOTO) {
+    if (!tekenFoto()) { tekening.actief = false; schermOpnieuw = true; }
+    return;
+  }
   TekenKop k;
   if (!tkLeesKop(tekening.vak, k)) { tekening.actief = false; schermOpnieuw = true; return; }
   uint16_t pal[16];
@@ -1185,7 +1215,8 @@ void extrasStatus(String &o) {
   o += '}';
   xSemaphoreGive(slot);
   jsGetal(o, "spel", spel ? 1 : 0, true);
-  jsGetal(o, "teken", tekening.actief ? tekening.vak : -1, true);
+  jsGetal(o, "teken", tekening.actief ? tekening.vak : -1, true);  // 9 = de foto
+  extras2Status(o);
 }
 void extrasRoutes() {
   server.on("/spel", HTTP_GET, paginaExtra);
@@ -1204,4 +1235,5 @@ void extrasRoutes() {
   server.on("/api/rea", HTTP_POST, apiRea);
   server.on("/api/spotify", HTTP_POST, apiSpotify);
   server.on("/api/spotify/los", HTTP_POST, apiSpotifyLos);
+  extras2Routes();
 }

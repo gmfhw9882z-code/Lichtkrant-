@@ -94,6 +94,10 @@
 #include "Muziek.h"    // versie 5.52: het nummer dat op Spotify speelt
 #include "MuziekBeeld.h"  // versie 5.57: hoe dat op het scherm staat (plaat, albumhoes of onder de klok)
 #include "Hoes.h"
+#include "Nieuws.h"      // versie 5.61: nieuwskoppen
+#include "MuziekWeek.h"  // versie 5.61: meest gespeelde artiest en nummer van de week
+#include "Thuis.h"       // versie 5.61: komt de telefoon net thuis?
+#include "KlokKleur.h"   // versie 5.61: de klok in de kleur van de muziek
 #include "Spel.h"      // versie 5.52: Pong en Snake
 #include "Ws.h"        // versie 5.52: snelle verbinding met de telefoon tijdens een spel
 #include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
@@ -101,7 +105,7 @@
 #include <new>
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.58 (27 dec)"
+#define VERSIE "5.61 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -231,6 +235,12 @@ struct Instellingen {
   bool reaAan = true;           // dagen zonder reanimatie in de wisselregel
   bool muziekLijn = true;       // Spotify op het scherm (werkt pas na koppelen)
   uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57)
+  // versie 5.61
+  bool welkomAan = true;        // korte groet als je telefoon thuiskomt (werkt pas als telIp bekend is)
+  char welkomNaam[24] = "";     // leeg = alleen "WELKOM THUIS"
+  bool muziekKleur = true;      // speelt er muziek onder de klok, dan krijgt de klok de kleur van de albumhoes
+  bool weekAan = true;          // op zondag je meest gespeelde artiest en nummer
+  bool nieuwsAan = true;        // af en toe een nieuwskop langs de onderste regel
 } inst;
 
 // Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
@@ -300,6 +310,14 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
 extern bool mzToon, mzStaat;
+// versie 5.61, staan in Extras2.h
+void welkomKijk(bool er);
+bool nieuwsLoopt();
+bool nieuwsBeurt(uint32_t nu, bool wisselt);
+void nieuwsRegel(int16_t y, uint16_t kleur, int rand, bool strook);
+bool nieuwsStap(uint32_t nu);
+bool klokKleurStap(uint32_t nu);
+void klokOnthoud(const char *tijd, int16_t yTijd, uint8_t sz, const char *datum, int16_t yDatum);
 void herstartMet(const char *reden);
 volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
 // pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
@@ -487,6 +505,11 @@ void laadInstellingen() {
   inst.reaAan = prefs.getBool("rt", true);
   inst.muziekLijn = prefs.getBool("mz", true);
   inst.muziekStijl = prefs.getUChar("mst", MB_KLOK);
+  inst.welkomAan = prefs.getBool("wt", true);
+  kopie(inst.welkomNaam, prefs.getString("wm", "").c_str(), sizeof(inst.welkomNaam));
+  inst.muziekKleur = prefs.getBool("mk", true);
+  inst.weekAan = prefs.getBool("mw", true);
+  inst.nieuwsAan = prefs.getBool("nk", true);
   if (inst.muziekStijl > MB_HOES) inst.muziekStijl = MB_KLOK;
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
@@ -614,6 +637,11 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("rt", inst.reaAan));
   opslagCheck(prefs.putBool("mz", inst.muziekLijn));
   opslagCheck(prefs.putUChar("mst", inst.muziekStijl));
+  opslagCheck(prefs.putBool("wt", inst.welkomAan));
+  opslagTekst(prefs, "wm", inst.welkomNaam);
+  opslagCheck(prefs.putBool("mk", inst.muziekKleur));
+  opslagCheck(prefs.putBool("mw", inst.weekAan));
+  opslagCheck(prefs.putBool("nk", inst.nieuwsAan));
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     opslagTekst(prefs, k, inst.eigenThema[i]);
@@ -1471,6 +1499,7 @@ bool geenVerbinding() {
 // tweede kleur (voor een verloop of om en om), een kleur voor de datum en de regels eronder, en een effect:
 // 0 effen, 1 verloop van boven naar onder, 2 verloop van links naar rechts, 3 regenboog, 4 cijfers om en om.
 // (struct ThemaDef staat bovenaan, bij struct Vak, voor de Arduino IDE)
+void klokTint(ThemaDef &th);  // staat in Extras2.h (5.61)
 const ThemaDef THEMA[24] = {
     {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0, 0},    // 0 oranje (zoals eerst)
     {{255, 255, 255}, {255, 255, 255}, {150, 150, 150}, 0, 0}, // 1 wit
@@ -2306,9 +2335,11 @@ bool poortOpen(const char *ip, uint16_t poort, int ms) {
 }
 // iPhone: poort 62078 staat open zolang hij op de wifi is (ook vergrendeld, al antwoordt hij dan soms traag)
 void controleerAanwezig() {
-  if (inst.stilAfwezig && inst.telIp[0]) {
+  if ((inst.stilAfwezig || inst.welkomAan) && inst.telIp[0]) {
     rtcFeed = 14;  // 14 = telefoon controleren (11, 12 en 13 zijn buien, weercodes en muziek)
-    if (poortOpen(inst.telIp, 62078, 1500)) thuisLaatst = millis();
+    bool er = poortOpen(inst.telIp, 62078, 1500);
+    if (er) thuisLaatst = millis();
+    welkomKijk(er);  // 5.61
   }
   rtcFeed = 15;  // 15 = tv controleren
   if (inst.tvZachter && inst.tvIp[0] && inst.tvPoort) tvAan = poortOpen(inst.tvIp, inst.tvPoort, 600);
@@ -3480,7 +3511,7 @@ void tekenRust() {
   if (rood) {
     const ThemaDef vast = {{200, 0, 0}, {200, 0, 0}, {110, 0, 0}, 0, 0};
     th = vast;
-  }
+  } else klokTint(th);  // speelt er muziek, dan in de kleur van de hoes (5.61)
   uint16_t kKlok = rgb(th.t1[0], th.t1[1], th.t1[2]);
   uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
   uint16_t oudDatum = DATUM;
@@ -3512,11 +3543,14 @@ void tekenRust() {
   tekenTijd(tijdKopie, yTijd, szT, th);
   rolAf = 0;
   rolOudTijd = nullptr;
+  bool datumStaat = false;
   if (blok && metWeer && (wisselNr & 1)) rolWeerRegel(yDatum, rood);  // het weer wisselt dan af met de datum
   else if (t.ok) {
     snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
     rolRegel(rolDatum, buf, yDatum, kDatum, false);
+    datumStaat = true;
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
+  klokOnthoud(tijdKopie, yTijd, szT, datumStaat ? buf : "", yDatum);
   if (metWeer && !blok) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
@@ -3531,6 +3565,9 @@ void tekenRust() {
     char dr[24];
     bool d = dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend);
     muziekRustRegel(g ? 41 : 40, kDatum, rood, d ? dr : nullptr, rood ? kDatum : kDring, strook);
+  } else if (nieuwsLoopt()) {  // er loopt een nieuwskop langs (5.61)
+    rolOnder.huidig[0] = rolOnder.oud[0] = 0;
+    nieuwsRegel(yOnder, kDatum, !rood && (th.deco == 2 || th.deco == 6) ? 3 : 0, strook);
   } else if (char dr[24]; dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend)) {  // bui op komst of weercode (5.52)
     rolRegel(rolOnder, dr, yOnder, rood ? kDatum : kDring, false);
   } else {
@@ -4107,6 +4144,11 @@ String bouwStatus() {
   jsGetal(o, "rt", inst.reaAan, true);
   jsGetal(o, "mz", inst.muziekLijn, true);
   jsGetal(o, "mst", inst.muziekStijl, true);
+  jsGetal(o, "wt", inst.welkomAan, true);
+  jsVeld(o, "wm", inst.welkomNaam, true);
+  jsGetal(o, "mk", inst.muziekKleur, true);
+  jsGetal(o, "mw", inst.weekAan, true);
+  jsGetal(o, "nk", inst.nieuwsAan, true);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     jsVeld(o, k, inst.eigenThema[i], true);
@@ -4237,6 +4279,11 @@ void apiInstellingen() {
   inst.reaAan = argGetal("rt", 0, 1, inst.reaAan);
   inst.muziekLijn = argGetal("mz", 0, 1, inst.muziekLijn);
   inst.muziekStijl = argGetal("mst", 0, 2, inst.muziekStijl);
+  inst.welkomAan = argGetal("wt", 0, 1, inst.welkomAan);
+  if (server.hasArg("wm")) schoonTekst(inst.welkomNaam, server.arg("wm"), sizeof(inst.welkomNaam));
+  inst.muziekKleur = argGetal("mk", 0, 1, inst.muziekKleur);
+  inst.weekAan = argGetal("mw", 0, 1, inst.weekAan);
+  inst.nieuwsAan = argGetal("nk", 0, 1, inst.nieuwsAan);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     if (!server.hasArg(k)) continue;
@@ -5530,6 +5577,7 @@ void wifiStap() {
 
 // ===================================================================== buienalarm, weercodes, reanimatieteller, spellen, plaatjes en Spotify (5.52)
 #include "Extras.h"
+#include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -5600,6 +5648,7 @@ void setup() {
   if (crashInfo[0]) Serial.printf("Laatste crash: %s\n", crashInfo);
   slot = xSemaphoreCreateMutex();
   logboek.begin();
+  koppen.begin();
   recent.begin();
   ambuVak = woordPak(19 * 124 * 2, true);
   laadInstellingen();
@@ -6063,9 +6112,14 @@ void loop() {
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
+      static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)
+      bool nieuwsWissel = nieuwsBeurt(nu, wissel != vorigeWissel) || nieuwsKlaar;
+      nieuwsKlaar = false;
+      if (nieuwsLoopt() && !alles) wissel = vorigeWissel;  // zolang de kop loopt, wisselt er niets
+      if (klokKleurStap(nu)) nieuwsWissel = true;
       // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
       if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || geenWifiScherm() != vorigeGeenWifi || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
-          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel) {
+          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel || nieuwsWissel) {
         controleerTellerDag();
         if (fase != vorigeFase) rolReset = true;  // klok en overzicht wisselen: de letters rollen dan niet
         anim.kies(fase ? WA_GEEN : soort, fase ? 0 : sterkte, nacht);
@@ -6087,6 +6141,7 @@ void loop() {
         anim.stap(scherm, rustVrij, nu, false);
       } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); }
       if (mzStaat) muziekRustStap(nu);
+      if (nieuwsStap(nu)) nieuwsKlaar = true;
       break;
     }
   }
