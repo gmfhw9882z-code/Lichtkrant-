@@ -245,6 +245,17 @@ input[type=file]::file-selector-button{font:inherit;font-size:14px;min-height:44
 #fxEmoji button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px}
 input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(10px*var(--sq))}
 .moment{flex-wrap:wrap}.moment select{width:auto;flex:1 1 150px}
+/* De versie voor papa (/papa): dezelfde app en dezelfde knoppen, zonder de instellingen, met grotere tekst. */
+html.papa :is(#s-plaatsen,#s-duur,#s-strip,#s-nood,#s-helder,#s-klok,#s-klokx,#s-regels,#s-kleuren,#s-momenten,#s-overgang,#s-weer,#s-bui,#s-welkom,#s-aanzet,#s-soort,#s-stilte),
+html.papa :is(nav button[data-tab=meer],#t-meer,#zoekRij,#zoekUit,#nieuwKaart,#herPlek,#chips),
+html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
+html.papa body,html.papa .item,html.papa input,html.papa textarea,html.papa select{font-size:19px}
+html.papa button,html.papa .doorlink,html.papa summary b{font-size:19px}
+html.papa button.hoofd{font-size:21px;height:64px}
+html.papa button.klein,html.papa .seg button,html.papa .snelvak .kn>button:first-child{font-size:18px;min-height:56px}
+html.papa .mut,html.papa .veld,html.papa .teller,html.papa summary small,html.papa .instel .t small{font-size:17px}
+html.papa h2{font-size:19px}
+html.papa nav button{font-size:16px}
 </style>
 </head>
 <body>
@@ -565,6 +576,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
     <p class="mut" id="weekInfo" style="margin:8px 0">Elke week begint de telling op maandag opnieuw.</p>
     <button class="klein" id="weekTest" type="button">Bekijk op de lichtkrant</button>
     </div>
+    <p class="mut" id="spPapa" hidden>Speelt er muziek, dan kun je die hier stilzetten of een nummer verder.</p>
   </div>
 </details>
 </div>
@@ -866,7 +878,12 @@ const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify
 /*EINDE DEMO*/
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
 const VOORAF={};
+// Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
+const PAPA=location.pathname==="/papa";
+const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe"].map(x=>"/api/"+x);
+const papaMag=(pad,data)=>PAPA_MAG.includes(pad)||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
+  if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
   if(DEMO)return demoApi(pad,data);
   if(!data&&VOORAF[pad]!==undefined){const v=VOORAF[pad];delete VOORAF[pad];return v}
   const o=data?{method:"POST",body:new URLSearchParams(data)}:{};
@@ -2341,7 +2358,7 @@ function kiesTab(n){
   if($("zoekI").value)stopZoek();
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("aan",b.dataset.tab===n));
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("aan",t.id==="t-"+n));
-  $("zoekRij").hidden=n==="bericht";$("hoofd").classList.toggle("thuis",n==="bericht");$("paginaKop").textContent=n==="bericht"?"Lichtkrant":ZOEKT[n];
+  $("zoekRij").hidden=n==="bericht";$("hoofd").classList.toggle("thuis",n==="bericht");$("paginaKop").textContent=n==="bericht"?(PAPA?"Ultimate Old Man Control Panel":"Lichtkrant"):ZOEKT[n];
   if(wifi)openBlad($("s-wifi"));
   try{sessionStorage.setItem("lk_tab",n)}catch(e){}
   window.scrollTo({top:0});
@@ -2635,6 +2652,22 @@ function frame(t){
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);
+if(PAPA){
+  document.documentElement.classList.add("papa");
+  document.title="Ultimate Old Man Control Panel";
+  const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content="Old Man Panel";
+  ZOEKT.scherm="Muziek en jarigen";
+  $("spPapa").hidden=false;
+  document.querySelector("nav button[data-tab=scherm]").lastChild.textContent="Extra";
+  for(const a of document.querySelectorAll(".doorlink"))a.href="/papa"+a.getAttribute("href");
+  // een groep waarvan alle kaarten verborgen zijn, gaat met zijn kopje weg; een half verborgen groep krijgt geen kopje over instellingen
+  for(const v of document.querySelectorAll(".tab .groepvak")){
+    const k=[...v.querySelectorAll(":scope>details")];if(!k.length)continue;
+    const h=v.previousElementSibling,over=k.filter(d=>getComputedStyle(d).display!=="none").length;
+    if(!over)v.style.display="none";
+    if(h&&h.matches("h2")&&(!over||h.closest("#t-scherm")))h.style.display="none";
+  }
+}
 {let t="";try{t=sessionStorage.getItem("lk_tab")||t}catch(e){}kiesTab(t||"bericht")}
 toonNieuw();
 bouwBericht();  // hangt niet af van de lichtkrant: meteen tonen, anders verspringt de pagina en blijft hij leeg zonder verbinding (5.58)

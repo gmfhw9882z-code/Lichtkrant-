@@ -442,6 +442,7 @@ void extras2Status(String &o) {
 }
 const Route ROUTES3[] = {
   {"/foto", HTTP_GET, paginaExtra, nullptr},
+  {"/papa/foto", HTTP_GET, paginaExtra, nullptr},
   {"/api/foto", HTTP_GET, apiFotoHaal, nullptr},
   {"/api/foto", HTTP_POST, apiFoto, fotoDeelIn},
   {"/api/foto/toon", HTTP_POST, apiFotoToon, nullptr},

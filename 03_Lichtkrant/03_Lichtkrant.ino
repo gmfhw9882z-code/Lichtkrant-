@@ -81,7 +81,6 @@
 #include "Geluid.h"
 #include "Aanwezig.h"  // versie 5.62: is de telefoon op de wifi?
 #include "Pagina.h"
-#include "Papa.h"  // versie 5.42: simpele pagina voor papa (papa-app/maak_papa.py)
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Effecten.h"  // versie 5.46: vuurwerk, confetti, ballonnen, emoji-regen en meer
@@ -109,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.62 (27 dec)"
+#define VERSIE "5.63 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -4061,66 +4060,10 @@ void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lich
   stuurPagina((const uint8_t *)SEINPOST_GZ, SEINPOST_GZ_LEN);
 }
 
-// ---------- Papa-pagina (versie 5.42): http://lichtkrant.local/papa
-// Heel simpel: alleen een bericht neerzetten/weghalen en het geluid aan of uit. De pagina gebruikt alleen deze vier
-// paden; ze kunnen niets anders wijzigen (vaste kleur, geen deuntje, duur alleen 10 min / 1 uur / tot stop).
-void paginaPapa() {
-  if (server.header("If-None-Match") == PAPA_ETAG) {
-    server.sendHeader("ETag", PAPA_ETAG);
-    server.sendHeader("Cache-Control", "max-age=300");
-    server.send(304);
-    return;
-  }
-  server.sendHeader("Content-Encoding", "gzip");
-  server.sendHeader("ETag", PAPA_ETAG);
-  server.sendHeader("Cache-Control", "max-age=300");
-  stuurPagina((const uint8_t *)PAPA_GZ, PAPA_GZ_LEN);
-}
-void apiPapaStatus() {
-  String o = "{";
-  jsGetal(o, "geluid", inst.geluid ? 1 : 0, false);
-  jsGetal(o, "actief", bericht.actief ? 1 : 0, true);
-  char t[sizeof(bericht.tekst) * 4];
-  internNaarUtf8(bericht.actief ? bericht.tekst : "", t, sizeof(t));
-  jsVeld(o, "tekst", t, true);
-  jsVeld(o, "effect", effectAan && effectSoort >= 0 ? EF_NAAM[effectSoort] : "", true);
-  o += '}';
-  stuurJson(o);
-}
-// Kleuren die papa kan kiezen (vaste lijst, nummer 0-8)
-const char *const PAPA_KLEUR[9] = {"#ffffff", "#ff3030", "#ff8000", "#ffd000", "#30e060", "#4090ff", "#c050ff", "#ff60b0", "regenboog"};
-void apiPapaBericht() {
-  String t = server.arg("tekst");
-  t.trim();
-  if (!t.length()) { stuurFout("leeg bericht"); return; }
-  if (t.length() > 400) t = t.substring(0, 400);  // emoji nemen meer bytes dan letters; het scherm kapt zelf af
-  long d = server.arg("duur").toInt();
-  if (d != 0 && d != 600 && d != 3600) d = 600;
-  int k = server.arg("k").toInt();
-  if (k < 0 || k > 8) k = 0;
-  startBericht(t, PAPA_KLEUR[k], "", d);
-  stuurOk();
-}
-void apiPapaEffect() {  // alle ingebouwde effecten een keer, emoji 0-31 of allerlei
-  int soort = server.arg("soort").toInt();
-  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL || soort == EF_PIEMEL) { stuurFout("onbekend effect"); return; }
-  int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
-  if (emo < 0 || emo > 31) emo = 255;
-  if (!startEffect(soort, emo)) { stuurFout("geen geheugen vrij"); return; }
-  stuurOk();
-}
 void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
   if (inst.geluid && !aan) speler.stop();
   inst.geluid = aan;
 }
-void apiPapaGeluid() {
-  if (!server.hasArg("gl")) { stuurFout("geen keuze"); return; }
-  zetGeluid(server.arg("gl").toInt());
-  bewaarInstellingen();
-  if (opslagFoutNu) { stuurFout("opslaan mislukt"); return; }
-  stuurOk();
-}
-
 String bouwStatus() {
   String o;
   o.reserve(5400);
@@ -5467,13 +5410,7 @@ void geenIcoon() { server.sendHeader("Cache-Control", "max-age=86400"); server.s
 const Route ROUTES[] = {
   {"/", HTTP_GET, paginaHoofd, nullptr},
   {"/seinpost", HTTP_GET, paginaSeinpost, nullptr},
-  {"/papa", HTTP_GET, paginaPapa, nullptr},
-  {"/api/papa/status", HTTP_GET, apiPapaStatus, nullptr},
-  {"/api/papa/bericht", HTTP_POST, apiPapaBericht, nullptr},
-  {"/api/papa/bericht/stop", HTTP_POST, apiBerichtStop, nullptr},
-  {"/api/papa/geluid", HTTP_POST, apiPapaGeluid, nullptr},
-  {"/api/papa/effect", HTTP_POST, apiPapaEffect, nullptr},
-  {"/api/papa/effect/stop", HTTP_POST, apiEffectStop, nullptr},
+  {"/papa", HTTP_GET, paginaHoofd, nullptr},  // dezelfde app; op dit adres laat hij de instellingen weg (5.63)
   {"/api/status", HTTP_GET, apiStatus, nullptr},
   {"/api/start", HTTP_GET, apiStart, nullptr},
   {"/favicon.ico", HTTP_GET, geenIcoon, nullptr},
