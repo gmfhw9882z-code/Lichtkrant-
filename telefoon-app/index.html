@@ -1591,7 +1591,7 @@ function toonExtra(s){
   if(m){
     if(s.inst.mst!==undefined)toonMst(s.inst.mst);$("mstKeus").hidden=$("mstUitleg").hidden=s.inst.mst===undefined;
     const hoes=m.st===1&&m.p&&s.inst.mst&&m.h===0&&m.hf?" De albumhoes ophalen lukt nog niet (fout "+m.hf+").":"";
-    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke halve minuut opnieuw.":m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
+    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke paar seconden opnieuw.":m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
       :m.st===4?(m.f===-1||m.f<-4?"Geen verbinding met Spotify (fout "+m.f+"), ik probeer het later weer.":m.f===429?"Spotify vraagt om even te wachten (fout 429). Daarna gaat het vanzelf verder.":"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer."):m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
     $("spStatus").textContent=t+hoes;
     const los=m.st>0;$("spLos").hidden=!los;$("spHulp").hidden=m.st===1||m.st===5;$("spKoppel").hidden=m.st===1||m.st===5;
