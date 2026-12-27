@@ -37,6 +37,17 @@ static bool nepDoofIs(const uint8_t *b, size_t l, bool uit) {
   const uint8_t *t = b + 14 + (b[14] & 15) * 4;
   uint16_t van = t[0] << 8 | t[1], naar = t[2] << 8 | t[3], ver = uit ? naar : van;
   if ((uit ? van : naar) != 80 || (ver * 31u) % 100 >= (unsigned)nepDoof) return false;
+  // Een doof geworden verbinding blijft in het netwerk van QEMU bestaan. Gebruikt een nieuwe telefoon daarna hetzelfde poortnummer, dan
+  // stuurden QEMU en lwIP elkaar eindeloos hetzelfde afscheid (FIN) en antwoord toe: 2000 pakketten per seconde, en alles werd traag (27 dec).
+  // Een echte telefoon hergebruikt een poort niet zolang de oude verbinding nog loopt. Na acht keer hetzelfde afscheid: weg ermee.
+  if (!uit && (t[13] & 1)) {
+    static uint32_t vorig = 0;
+    static uint16_t poort = 0, keer = 0;
+    uint32_t nr = (uint32_t)t[4] << 24 | (uint32_t)t[5] << 16 | (uint32_t)t[6] << 8 | t[7];
+    if (nr != vorig || poort != ver) { vorig = nr; poort = ver; keer = 0; }
+    if (keer >= 8) return true;
+    keer++;
+  }
   uint8_t &n = nepTel[ver & 1023];
   if (!uit && (t[13] & 2)) n = 0;  // SYN: nieuwe verbinding
   if (n >= 3) return true;
