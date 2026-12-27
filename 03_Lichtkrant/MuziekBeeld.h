@@ -94,11 +94,28 @@ template <class S> void mbLetters(S *s, LetterKolom f, int16_t x, int16_t y, con
       for (int r = 0; r < 7; r++) if (k >> r & 1) s->drawPixel(x + i * 6 + c, y + r, kleur);
     }
 }
-// Het teken van Spotify, 11x11: groene schijf met drie bogen. In het echt hangen die bogen scheef; op zo weinig puntjes leek dat een foutje,
-// dus hier staan ze recht (5.57.1, op Yents verzoek).
+// Het teken van Spotify, 13x13: groene schijf met drie bogen. In het echt hangen die bogen scheef; op zo weinig puntjes leek dat een foutje,
+// dus hier staan ze recht (op Yents verzoek). De bogen blijven los van elkaar en van de rand, en de rand loopt zacht uit: 1 en 2 zijn
+// puntjes die maar voor een deel in de cirkel vallen en dus zwakker branden. Zo oogt hij rond in plaats van hoekig.
 template <class S> void mbLogo(S *s, int16_t x, int16_t y, uint16_t kleur) {
-  static const uint16_t RIJ[11] = {0x0F8, 0x3FE, 0x306, 0x4F9, 0x7FF, 0x707, 0x6FB, 0x7FF, 0x38E, 0x376, 0x0F8};
-  for (int r = 0; r < 11; r++) for (int c = 0; c < 11; c++) if (RIJ[r] >> (10 - c) & 1) s->drawPixel(x + c, y + r, kleur);
+  static const char RIJ[13][14] = {
+    "   1233321   ",
+    "  233333332  ",
+    " 23333333332 ",
+    "133       331",
+    "23 3333333 32",
+    "3333333333333",
+    "3333     3333",
+    "333 33333 333",
+    "2333333333332",
+    "13333   33331",
+    " 233 333 332 ",
+    "  233333332  ",
+    "   1233321   ",
+  };
+  int r = kleur >> 11, g = kleur >> 5 & 63, b = kleur & 31;
+  uint16_t k[3] = {(uint16_t)((r / 2) << 11 | (g / 2) << 5 | b / 2), (uint16_t)((r * 4 / 5) << 11 | (g * 4 / 5) << 5 | b * 4 / 5), kleur};
+  for (int j = 0; j < 13; j++) for (int i = 0; i < 13; i++) if (RIJ[j][i] != ' ') s->drawPixel(x + i, y + j, k[RIJ[j][i] - '1']);
 }
 // Kleine cijfers van 3x5 voor de tijden bij de balk
 template <class S> int16_t mbTijd(S *s, int16_t x, int16_t y, uint32_t sec, uint16_t kleur, bool rechts) {  // rechts: x = de laatste kolom
@@ -315,7 +332,7 @@ template <class S> class MuziekBeeld {
       plaat.teken(s, Plaat::hoekOp(nu), ver(m), true);
     }
     mbLogo(s, MB_X, 0, s->color565(30, 215, 96));
-    klok_.zet(m.klok, 99, 29, 2, s->color565(150, 150, 150), nu, true);
+    klok_.zet(m.klok, 99, 29, 3, s->color565(150, 150, 150), nu, true);
     int rij = stijl == MB_HOES ? 8 : 9, y1 = stijl == MB_HOES ? 54 : 63;
     MbRegels rt, ra;
     int la = strlen(m.artiest), lt = strlen(m.titel);
@@ -324,8 +341,8 @@ template <class S> class MuziekBeeld {
     if (!nt) nt = mbBreek(m.titel, mbKortTot(m.titel), 4, rt);
     if (!nt) nt = mbBreek(m.titel, lt, 4, rt);
     int hoogT = nt ? nt : 1, na = mbBreek(m.artiest, la, 5 - hoogT < 3 ? 5 - hoogT : 3, ra), hoogA = na ? na : la ? 1 : 0;
-    int ruim = !hoogA ? 0 : hoogT + hoogA > 4 && stijl == MB_HOES ? 2 : 4, hoog = (hoogT + hoogA) * rij - (rij - 7) + ruim;
-    int y = 13 + (y1 - 12 - hoog) / 2;
+    int ruim = !hoogA ? 0 : hoogT + hoogA > 4 && stijl == MB_HOES ? 1 : 4, hoog = (hoogT + hoogA) * rij - (rij - 7) + ruim;
+    int y = 14 + (y1 - 14 - hoog) / 2;  // boven rij 14 staan het teken en de klok
     uint16_t kt = s->color565(255, 255, 255), ka = s->color565(licht(m.r), licht(m.g), licht(m.b));
     if (nt) { titel_.uit(); for (int i = 0; i < nt; i++) mbLetters(s, f, MB_X, y + i * rij, m.titel + rt.begin[i], rt.lengte[i], kt); }
     else titel_.zet(m.titel, MB_X, MB_B, y, kt, nu, nieuw);
@@ -358,10 +375,10 @@ template <class S> class MuziekBeeld {
     balk_ = -1;
     y_ = y;
     k_ = k;
-    mbLogo(s, 2, y + 3, k.logo);
-    titel_.zet(m.titel, 17, 111, y, k.titel, nu, nieuw);
-    if (inPlaats) artiest_.zet(inPlaats, 17, 111, y + 10, kInPlaats, nu, true);
-    else artiest_.zet(m.artiest, 17, 111, y + 10, k.artiest, nu, nieuw || anders_);
+    mbLogo(s, 2, y + 2, k.logo);
+    titel_.zet(m.titel, 18, 110, y, k.titel, nu, nieuw);
+    if (inPlaats) artiest_.zet(inPlaats, 18, 110, y + 10, kInPlaats, nu, true);
+    else artiest_.zet(m.artiest, 18, 110, y + 10, k.artiest, nu, nieuw || anders_);
     anders_ = inPlaats != nullptr;
     stapBlok(s, f, m, nu);
   }
