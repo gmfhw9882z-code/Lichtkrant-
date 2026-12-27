@@ -8,9 +8,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'extra-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'papa-app/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Gereedschap om de webpagina's in te pakken (tools/pakin.py)
+        run: |
+          pip install zopfli==0.4.3
+          npm ci --prefix tools --no-audit --no-fund
 
       - name: Seinpost.h is up to date met p2000-app/index.html
         run: |
