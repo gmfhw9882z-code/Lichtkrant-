@@ -10,6 +10,12 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 
 ## Extra onderdelen
 
+- **Effecten**: vuurwerk, confetti, ballonnen en meer spelen een keer over wat er al op het scherm staat.
+- **Alleen geluid als je thuis bent**: kies in de app "Dit is mijn telefoon". Is die de ingestelde tijd niet op de wifi gezien, dan piept er niets.
+  Een iPhone moet voor dit netwerk een vast privé-wifi-adres hebben.
+- **Verjaardagen**: tot 20 mensen, met aftellen onder de klok en een felicitatie op de dag zelf.
+- **Zelf aanpassen**: overgangen tussen schermen, kleuren per dienst, eigen regels onder de klok (met `{25-12}` voor het aantal dagen tot
+  die datum) en welk effect bij welk moment hoort.
 - **Buienalarm**: regen op komst onder de klok, en kort van tevoren een groot scherm met een grafiek. Bron: [Buienradar](https://www.buienradar.nl).
 - **Weerwaarschuwingen**: code geel, oranje en rood van het KNMI, opgehaald via [MeteoAlarm](https://meteoalarm.org).
 - **Dagen zonder reanimatie**: telt sinds de laatste A0 of reanimatie in de gekozen plaatsen.
