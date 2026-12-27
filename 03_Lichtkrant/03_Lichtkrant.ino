@@ -381,6 +381,7 @@ RTC_NOINIT_ATTR volatile uint32_t rtcMinuten, rtcStapelLus, rtcStapelFeed;
 // 5.48: de laatste drie regels die de chip zelf afdrukte (ROM-printf, bv. "CORRUPT HEAP: ..." of de assert-tekst). Overleeft een crash.
 RTC_NOINIT_ATTR char rtcRegels[3][80];
 RTC_NOINIT_ATTR volatile uint8_t rtcRegelN;
+RTC_NOINIT_ATTR char rtcReden[64];  // 5.60: waarom hij zelf herstart; dit lukt ook als het geheugen op is
 TaskHandle_t feedHandle = nullptr;
 volatile uint32_t feedHartslag = 0;              // feed-taak zet hier de tijd van zijn laatste ronde
 const uint32_t FEED_VAST_MS = 5UL * 60 * 1000;   // 5 minuten geen ronde = vastgelopen
@@ -5806,6 +5807,7 @@ void bewaarReden(const char *reden) {
   char r[64];
   snprintf(r, sizeof(r), "%s hp%uk min%uk bl%uk up%um", reden, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMinFreeHeap() / 1024),
            (unsigned)(ESP.getMaxAllocHeap() / 1024), (unsigned)(millis() / 60000));
+  kopie(rtcReden, r, sizeof(rtcReden));  // 5.60: eerst hier, want als het geheugen op is, lukt bewaren in NVS niet meer
   Preferences hp;
   hp.begin("herstart", false);
   hp.putString("laatste", r);
@@ -5877,6 +5879,9 @@ void leesHerstart() {  // bij het opstarten: wat gebeurde er, en bewaar het in h
   Preferences hp;
   hp.begin("herstart", false);
   String l = hp.getString("laatste", "");
+  rtcReden[sizeof(rtcReden) - 1] = 0;
+  if (!l.length() && rtcMagie == RTC_MAGIE) l = rtcReden;
+  rtcReden[0] = 0;
   String log = hp.getString("log", "");
   char ingang[100];
   snprintf(ingang, sizeof(ingang), "b%d %s%s%s", (int)BOUW, resetNaam(), l.length() ? ": " : "", l.c_str());
