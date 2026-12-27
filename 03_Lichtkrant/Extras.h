@@ -19,7 +19,7 @@ void extras2Routes();
 void tekenKaartWelkom(uint32_t nu, bool alles);
 void tekenKaartWeek(uint32_t nu, bool alles);
 void weekKijk(const Muziek &m);
-void welkomTussendoor();
+
 bool tekenFoto();
 bool fotoEr(uint32_t *som);
 
@@ -625,12 +625,7 @@ void wachtRonde(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(rest > 250 ? 250 : rest + 1));
     if (!otaBezig && lusHartslag && verstreken(millis(), lusHartslag) > 120000) herstartMet("beeld vast");  // 5.55
     muziekTussendoor();
-    if (!otaBezig) welkomTussendoor();  // is de telefoon van huis, dan vaker kijken (5.61)
-    if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
-      rtcFeed = 4;
-      pushTest = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark") == 200 ? 2 : 3;
-      rtcFeed = 10;
-    }
+    if (!otaBezig) aanwezigTussendoor();  // elke 10 seconden kijken of de telefoon er is (5.62)
   }
 }
 
@@ -649,7 +644,7 @@ int kaartNuMin = 0;
 int nuMinuut() { TijdNu t = tijdNu(); return t.ok ? t.uur * 60 + t.min : -1; }
 void extraPiep() {
   if (!inst.buiPiep || !inst.geluid || isNacht() || niemandThuis() || speler.bezig()) return;
-  speler.volume(tvAan && inst.tvZachter && inst.tvVolume < inst.volume ? inst.tvVolume : inst.volume);
+  speler.volume(inst.volume);
   speler.speel("Weer:d=16,o=6,b=160:e,8p,b");
 }
 void startKaart(uint8_t s, uint32_t nu) {
@@ -659,6 +654,7 @@ void startKaart(uint8_t s, uint32_t nu) {
   memset(kaartBalk, 0, sizeof(kaartBalk));
   schermOpnieuw = true;
   if (kaartPiep) extraPiep();
+  if (s == KA_WELKOM) fxStart(4);
   kaartPiep = false;
 }
 void stopKaart() { kaartNu = KA_GEEN; kaartTest = false; schermOpnieuw = true; }

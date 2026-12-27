@@ -3,13 +3,19 @@
 ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laat zien, met een telefoon-app.
 
 - `03_Lichtkrant/` de schets voor de Arduino IDE (board "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS").
-- `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h`.
+- `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h` (eerst eenmalig: `npm ci --prefix tools` en `pip install zopfli==0.4.3`).
 - `extra-app/` de pagina voor de spellen, het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify, spellen) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
 ## Extra onderdelen
 
+- **Effecten**: vuurwerk, confetti, ballonnen en meer spelen een keer over wat er al op het scherm staat.
+- **Alleen geluid als je thuis bent**: kies in de app "Dit is mijn telefoon". Is die de ingestelde tijd niet op de wifi gezien, dan piept er niets.
+  Een iPhone moet voor dit netwerk een vast privé-wifi-adres hebben.
+- **Verjaardagen**: tot 20 mensen, met aftellen onder de klok en een felicitatie op de dag zelf.
+- **Zelf aanpassen**: overgangen tussen schermen, kleuren per dienst, eigen regels onder de klok (met `{25-12}` voor het aantal dagen tot
+  die datum) en welk effect bij welk moment hoort.
 - **Buienalarm**: regen op komst onder de klok, en kort van tevoren een groot scherm met een grafiek. Bron: [Buienradar](https://www.buienradar.nl).
 - **Weerwaarschuwingen**: code geel, oranje en rood van het KNMI, opgehaald via [MeteoAlarm](https://meteoalarm.org).
 - **Dagen zonder reanimatie**: telt sinds de laatste A0 of reanimatie in de gekozen plaatsen.

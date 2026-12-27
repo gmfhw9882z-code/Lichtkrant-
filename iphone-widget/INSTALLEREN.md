@@ -27,7 +27,6 @@ Delen gescheiden door `;`. Voorbeeld: `2; vlak; brw; mmt`.
 - `a1`: ook een melding bij A1 (standaard alleen A0, Lifeliner en GRIP).
 
 ## Meldingen op je telefoon
-- **Direct**: installeer de app **ntfy**, tik +, vul het onderwerp uit de lichtkrant-app in (server ntfy.sh) en zet Push aan in de lichtkrant-app.
 - **Vanuit de widget**: bij elke verversing waarschuwt het script voor een nieuwe A0, Lifeliner of GRIP (alleen niet ouder dan 30 minuten). Tik de eerste keer op "Sta toe" voor meldingen van Scriptable. Dit gebeurt pas als iOS de widget ververst (we vragen elke minuut; iOS beslist), dus niet altijd direct.
 
 ## Siri en Opdrachten

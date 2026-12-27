@@ -19,7 +19,7 @@
   - Versie 5.0 (10 dec), alles aan/uit in de app: verjaardag met Happy Birthday, dagoverzicht om 22:00
     (en in de app), jaarteller Lifeliner en A1 met record, weer onder de klok (Open-Meteo), rode nachtklok,
     helderheid volgt de zon, slimme stilte (telefoon niet thuis / tv aan), pushberichten op de iPhone
-    (ntfy) bij A0 en Lifeliner, Siri-snelkoppeling (/api/snel), laatste melding herhalen, zelftest en
+    laatste melding herhalen, zelftest en
     opstartanimatie, brandweer- en politievoertuig en Lifeliner-helikopter, vuurwerk op 1 januari 00:00.
   - Versie 5.2 (13 dec): emoji in eigen berichten (35 pixel-emoji, Emoji.h), meer klokthema's en zelf
     thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
@@ -79,11 +79,13 @@
 #include "Tijd.h"      // versie 5.54: tijdsommen die tegen twee kernen kunnen
 #include "Meldingen.h"
 #include "Geluid.h"
+#include "Aanwezig.h"  // versie 5.62: is de telefoon op de wifi?
 #include "Pagina.h"
 #include "Papa.h"  // versie 5.42: simpele pagina voor papa (papa-app/maak_papa.py)
 #include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Effecten.h"  // versie 5.46: vuurwerk, confetti, ballonnen, emoji-regen en meer
+#include "Jarigen.h"    // versie 5.62: meer verjaardagen
 #include "Laatste.h"   // versie 5.22: overzichtsscherm laatste meldingen
 #include "Rijtijden.h"  // versie 5.28: vooraf uitgerekende rijtijden per plaats
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
@@ -107,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.61 (27 dec)"
+#define VERSIE "5.62 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -192,16 +194,9 @@ struct Instellingen {
   bool ambuRijdt = true;        // ambulance rechtsonder bij ambulancemeldingen (staat stil, lijkt te rijden)
   char geluidSoort[4][MAX_MELODIE + 1];  // 0 = A0/reanimatie, 1 = MMT, 2 = A1/P1, 3 = rest
   // versie 5.0
-  bool vjAan = false;           // verjaardag
-  char vjDatum[6] = "";         // "DD-MM"
-  char vjNaam[24] = "JARIG";
-  bool pushAan = false;         // pushberichten via ntfy.sh
+  bool vjAan = false;           // verjaardagen (de lijst zelf staat in jarigen[])
+  bool pushAan = false;         // bediening onderweg: Seinpost stuurt opdrachten via ntfy.sh
   char pushTopic[48] = "";
-  bool pushA0 = true, pushMmt = true;
-  bool pushA1 = false;          // elke ambulance-A1 in je plaatsen (versie 5.1)
-  bool pushBrw = false;         // brandweer P1 in je plaatsen
-  bool pushGrip = true;         // GRIP-melding
-  bool pushStoring = true;      // meer dan 10 minuten geen feed of wifi
   bool seizoen = true;          // seizoensklok: groet met kerst en oud en nieuw, aftellen tot kerst (sinds 5.56 geen sneeuw meer)
   bool weerAan = true;          // weer onder de klok
   bool jaarAan = true;          // jaarteller en record onder de klok
@@ -218,10 +213,6 @@ struct Instellingen {
   bool vuurwerk = true;         // vuurwerk op 1 januari om 00:00
   bool stilAfwezig = false;     // geen geluid als je telefoon niet thuis is
   char telIp[16] = "";
-  bool tvZachter = false;       // zachter als de tv aan staat
-  char tvIp[16] = "";
-  uint16_t tvPoort = 0;
-  uint8_t tvVolume = 3;
   char otaPw[33] = "";          // wachtwoord voor updaten (Arduino IDE en app)
   bool autoUpdate = true;       // elke nacht zelf bijwerken vanaf GitHub (versie 5.3)
   bool noodAmber = true;        // AMBER Alert (versie 5.20)
@@ -243,7 +234,27 @@ struct Instellingen {
   bool muziekKleur = true;      // speelt er muziek onder de klok, dan krijgt de klok de kleur van de albumhoes
   bool weekAan = true;          // op zondag je meest gespeelde artiest en nummer
   bool nieuwsAan = true;        // af en toe een nieuwskop langs de onderste regel
+  // versie 5.62: zelf aan te passen
+  uint8_t wegNa = 10;           // "weg" als de telefoon zo lang niet gezien is (2-30 minuten)
+  uint8_t overgang = 4;         // nieuw beeld: 0 meteen, 1 schuiven, 2 oplossen, 3 vegen, 4 om en om
+  uint8_t schuifStand = 3;      // snelheid van schuivende tekst, 1-5
+  uint16_t klokSec = 60;        // klok en overzicht om en om: zo lang de klok
+  uint8_t overzichtSec = 0;     // en zo lang de laatste meldingen (0 = geen overzicht)
+  uint8_t wisselSec = 6;        // de onderste regel wisselt om de zoveel seconden
+  uint8_t datumStijl = 0;       // 0 lang, 1 kort, 2 geen datum
+  bool knipper = false;         // knipperende dubbele punt
+  uint8_t helderNacht = 0;      // helderheid van de klok 's nachts, 0 = vanzelf
+  bool nachtUit = false;        // scherm uit 's nachts (meldingen en berichten blijven)
+  char kleurDienst[5][8] = {"", "", "", "", ""};  // AMBU, BRW, POL, MMT, MELD; leeg = standaard
+  char regel[3][41] = {"", "", ""};  // eigen regels onder de klok; {25-12} = dagen tot die datum
+  int8_t fx[7] = {-1, -1, -1, EF_CONFETTI, -1, -1, -1};  // effect bij A0, MMT, GRIP, jarig, thuiskomst, heel uur, eigen bericht
 } inst;
+
+Jarige jarigen[MAX_JARIG];
+uint8_t nJarig = 0;
+uint32_t thuisLaatst = 0;  // laatste keer dat de telefoon antwoordde; 0 = sinds het aanzetten nog niet
+uint8_t telMac[6];
+bool telMacBekend = false;
 
 // Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
 const char *STANDAARD_GELUID[4] = {
@@ -286,8 +297,10 @@ enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NO
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
 void telMelding(const Melding &m);
-void zetPushInRij(const Melding &m);
 bool niemandThuis();
+void fxStart(int welke);
+void zetDienstKleuren();
+uint16_t kleurVanHex(const char *h);
 float zonFactor();
 bool nachtRoodNu();
 void controleerTellingDag();
@@ -296,11 +309,11 @@ void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur);
 void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur);
 void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h);
 uint16_t regenboogKleur(int i, uint32_t nu);
-extern volatile bool tvAan;
 extern bool testBezig;
-int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *tags);
 bool haalWeer();
 void controleerAanwezig();
+void aanwezigTussendoor();
+void bewaarMac();
 void schoonTekst(char *doel, const String &bron, size_t n);
 // versie 5.52, staan in Extras.h
 void extrasNet();
@@ -323,12 +336,6 @@ void klokOnthoud(const char *tijd, int16_t yTijd, uint8_t sz, const char *datum,
 void herstartMet(const char *reden);
 void bewaarReden(const char *reden);
 volatile uint32_t lusHartslag = 0;  // laatste ronde van loop(): blijft het beeld 2 minuten hangen, dan herstart de feed-taak (5.55)
-// pushberichten die nog verstuurd moeten worden (A0 en Lifeliner), gevuld in nieuweMelding()
-struct Push { char titel[48]; char tekst[200]; uint8_t prio; char tags[24]; };
-Push pushRij[4];
-int nPush = 0;
-volatile uint8_t pushTest = 0;  // testbericht uit de app: 0 = niets, 1 = gevraagd, 2 = verstuurd, 3 = mislukt (5.54)
-
 // Afstandsbediening via ntfy (versie 5.12): de feed-taak leest opdrachten van het onderwerp "<pushonderwerp>-bed"
 // en voert ze uit als gewone aanroep van de eigen web-API (zie voerAfstandUit). Eén lijst met toegestane paden.
 String afstandVorigeId = "";
@@ -516,6 +523,21 @@ void laadInstellingen() {
   inst.muziekKleur = prefs.getBool("mk", true);
   inst.weekAan = prefs.getBool("mw", true);
   inst.nieuwsAan = prefs.getBool("nk", true);
+  inst.wegNa = constrain(prefs.getUChar("wd", 10), 2, 30);
+  inst.overgang = constrain(prefs.getUChar("ao", 4), 0, 4);
+  inst.schuifStand = constrain(prefs.getUChar("as", 3), 1, 5);
+  inst.klokSec = constrain(prefs.getUShort("kd", 60), 10, 300);
+  inst.overzichtSec = prefs.getUChar("od", 0);
+  if (inst.overzichtSec) inst.overzichtSec = constrain(inst.overzichtSec, 5, 60);
+  inst.wisselSec = constrain(prefs.getUChar("rw", 6), 3, 30);
+  inst.datumStijl = constrain(prefs.getUChar("df", 0), 0, 2);
+  inst.knipper = prefs.getBool("dp", false);
+  inst.helderNacht = constrain(prefs.getUChar("nh", 0), 0, 60);
+  inst.nachtUit = prefs.getBool("nx", false);
+  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; kopie(inst.kleurDienst[i], prefs.getString(k, "").c_str(), sizeof(inst.kleurDienst[i])); }
+  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; kopie(inst.regel[i], prefs.getString(k, "").c_str(), sizeof(inst.regel[i])); }
+  if (prefs.getBytesLength("fx") == sizeof(inst.fx)) prefs.getBytes("fx", inst.fx, sizeof(inst.fx));
+  telMacBekend = prefs.getBytesLength("tm") == 6 && prefs.getBytes("tm", telMac, 6) == 6;
   if (inst.muziekStijl > MB_OM) inst.muziekStijl = MB_KLOK;
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
@@ -526,16 +548,8 @@ void laadInstellingen() {
   inst.ambuRijdt = prefs.getBool("am", true);
   kopie(inst.klokEigen, prefs.getString("kk", "#ffaa3c").c_str(), sizeof(inst.klokEigen));
   inst.vjAan = prefs.getBool("va", false);
-  kopie(inst.vjDatum, prefs.getString("vj", "").c_str(), sizeof(inst.vjDatum));
-  kopie(inst.vjNaam, prefs.getString("vn", "JARIG").c_str(), sizeof(inst.vjNaam));
   inst.pushAan = prefs.getBool("pa", false);
   kopie(inst.pushTopic, prefs.getString("pt", "").c_str(), sizeof(inst.pushTopic));
-  inst.pushA0 = prefs.getBool("p0", true);
-  inst.pushMmt = prefs.getBool("p1", true);
-  inst.pushA1 = prefs.getBool("p2", false);
-  inst.pushBrw = prefs.getBool("p3", false);
-  inst.pushGrip = prefs.getBool("p4", true);
-  inst.pushStoring = prefs.getBool("p5", true);
   inst.seizoen = prefs.getBool("sz", true);
   inst.weerAan = prefs.getBool("wa", true);
   inst.jaarAan = prefs.getBool("ja", true);
@@ -552,10 +566,6 @@ void laadInstellingen() {
   inst.vuurwerk = prefs.getBool("vw", true);
   inst.stilAfwezig = prefs.getBool("sa", false);
   kopie(inst.telIp, prefs.getString("ti", "").c_str(), sizeof(inst.telIp));
-  inst.tvZachter = prefs.getBool("tz", false);
-  kopie(inst.tvIp, prefs.getString("tv", "").c_str(), sizeof(inst.tvIp));
-  inst.tvPoort = prefs.getUShort("tp", 0);
-  inst.tvVolume = prefs.getUChar("tw", 3);
   kopie(inst.otaPw, prefs.getString("op", OTA_WACHTWOORD).c_str(), sizeof(inst.otaPw));
   char sleutel[6];
   for (int i = 0; i < 4; i++) {
@@ -648,6 +658,19 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("mk", inst.muziekKleur));
   opslagCheck(prefs.putBool("mw", inst.weekAan));
   opslagCheck(prefs.putBool("nk", inst.nieuwsAan));
+  opslagCheck(prefs.putUChar("wd", inst.wegNa));
+  opslagCheck(prefs.putUChar("ao", inst.overgang));
+  opslagCheck(prefs.putUChar("as", inst.schuifStand));
+  opslagCheck(prefs.putUShort("kd", inst.klokSec));
+  opslagCheck(prefs.putUChar("od", inst.overzichtSec));
+  opslagCheck(prefs.putUChar("rw", inst.wisselSec));
+  opslagCheck(prefs.putUChar("df", inst.datumStijl));
+  opslagCheck(prefs.putBool("dp", inst.knipper));
+  opslagCheck(prefs.putUChar("nh", inst.helderNacht));
+  opslagCheck(prefs.putBool("nx", inst.nachtUit));
+  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; opslagTekst(prefs, k, inst.kleurDienst[i]); }
+  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; opslagTekst(prefs, k, inst.regel[i]); }
+  opslagCheck(prefs.putBytes("fx", inst.fx, sizeof(inst.fx)));
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     opslagTekst(prefs, k, inst.eigenThema[i]);
@@ -657,16 +680,8 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("am", inst.ambuRijdt));
   opslagTekst(prefs, "kk", inst.klokEigen);
   opslagCheck(prefs.putBool("va", inst.vjAan));
-  opslagTekst(prefs, "vj", inst.vjDatum);
-  opslagTekst(prefs, "vn", inst.vjNaam);
   opslagCheck(prefs.putBool("pa", inst.pushAan));
   opslagTekst(prefs, "pt", inst.pushTopic);
-  opslagCheck(prefs.putBool("p0", inst.pushA0));
-  opslagCheck(prefs.putBool("p1", inst.pushMmt));
-  opslagCheck(prefs.putBool("p2", inst.pushA1));
-  opslagCheck(prefs.putBool("p3", inst.pushBrw));
-  opslagCheck(prefs.putBool("p4", inst.pushGrip));
-  opslagCheck(prefs.putBool("p5", inst.pushStoring));
   opslagCheck(prefs.putBool("sz", inst.seizoen));
   opslagCheck(prefs.putBool("wa", inst.weerAan));
   opslagCheck(prefs.putBool("ja", inst.jaarAan));
@@ -683,10 +698,6 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("vw", inst.vuurwerk));
   opslagCheck(prefs.putBool("sa", inst.stilAfwezig));
   opslagTekst(prefs, "ti", inst.telIp);
-  opslagCheck(prefs.putBool("tz", inst.tvZachter));
-  opslagTekst(prefs, "tv", inst.tvIp);
-  opslagCheck(prefs.putUShort("tp", inst.tvPoort));
-  opslagCheck(prefs.putUChar("tw", inst.tvVolume));
   opslagTekst(prefs, "op", inst.otaPw);
   char sleutel[4];
   for (int i = 0; i < 4; i++) {
@@ -773,8 +784,8 @@ volatile uint8_t piepVolume = 0;
 void piep(const Melding &m) {
   if (!inst.geluid || isNacht()) return;  // 's nachts nooit geluid (ook niet bij A0/MMT)
   if (m.dienst < 5 && inst.stilDienst[m.dienst]) return;  // 5.19: deze dienst alleen tonen, geen zoemer
-  if (niemandThuis()) return;             // slimme stilte: je telefoon is al 20 minuten niet thuis
-  piepVolume = tvAan && inst.tvZachter && inst.tvVolume < inst.volume ? inst.tvVolume : inst.volume;
+  if (niemandThuis()) return;             // alleen geluid als je thuis bent
+  piepVolume = inst.volume;
   piepSoort = (m.update && m.grip) ? 4 : soortVan(m.rang);  // 4 = opschaling (eigen geluid)
 }
 void speelPiep() {
@@ -865,7 +876,6 @@ void onthoudRecent(const Melding &m) {
   if (recentN < RECENT_N) recentN++;
 }
 void logUpdate(const Melding &m);
-void zetPushInRij(const Melding &m);
 void piep(const Melding &m);
 // true = m is verwerkt als deel van een bestaand incident (niet opnieuw tellen)
 bool voegSamen(const Melding &m) {
@@ -873,7 +883,7 @@ bool voegSamen(const Melding &m) {
   if (heeftHuidig && zelfdeIncident(huidig, m)) {
     bool upd = werkBij(huidig, m);
     onthoudRecent(huidig);
-    if (upd) { huidigStart = millis(); logUpdate(huidig); piep(huidig); if (!testBezig) zetPushInRij(huidig); }
+    if (upd) { huidigStart = millis(); logUpdate(huidig); piep(huidig); }
     schermOpnieuw = true;
     return true;
   }
@@ -883,7 +893,7 @@ bool voegSamen(const Melding &m) {
       bool upd = werkBij(wacht[i], m);
       onthoudRecent(wacht[i]);
       if (upd) {
-        logUpdate(wacht[i]); piep(wacht[i]); if (!testBezig) zetPushInRij(wacht[i]);
+        logUpdate(wacht[i]); piep(wacht[i]);
         if (heeftHuidig && gaatVoor(wacht[i].rang, huidig.rang)) {  // nu belangrijker dan wat er staat
           Melding w = wacht[i];
           wacht[i] = huidig;
@@ -900,7 +910,7 @@ bool voegSamen(const Melding &m) {
       if (!upd) return true;  // alleen een extra eenheid of herhaling: niet opnieuw tonen
       o.volgnr = volgnr++;
       o.binnen = m.binnen;
-      logUpdate(o); piep(o); if (!testBezig) zetPushInRij(o);
+      logUpdate(o); piep(o);
       if (!heeftHuidig) start(o);
       else if (gaatVoor(o.rang, huidig.rang)) { inWachtrij(huidig); start(o); }
       else inWachtrij(o);
@@ -947,7 +957,6 @@ void nieuweMelding(Melding m) {
     tellerVandaag++;
     bewaarTeller();
     telMelding(m);
-    zetPushInRij(m);
     laatsteMelding = m;
     heeftLaatste = true;
   }
@@ -1102,36 +1111,10 @@ bool haalOp(int welke) {
   return verz->gelezen > 0;  // niets herkend = bron werkt niet (of andere opmaak)
 }
 
-// Storingsbericht (versie 5.1): meer dan 10 minuten geen feed of geen wifi -> pushbericht. Zonder wifi kan dat
-// pas als de wifi terug is; dan komt er één bericht met hoe lang het weg was.
-const uint32_t STORING_MS = 10UL * 60 * 1000;
-uint32_t storingBegin = 0;
-bool storingGemeld = false;
-void controleerStoring(bool ok) {
-  bool wifi = WiFi.status() == WL_CONNECTED;
-  if (ok) {
-    if (storingBegin && millis() - storingBegin >= STORING_MS && inst.pushStoring && inst.pushAan && inst.pushTopic[0]) {
-      char t[120];
-      snprintf(t, sizeof(t), "De lichtkrant had %lu minuten geen %s. Nu werkt alles weer.",
-               (unsigned long)((millis() - storingBegin) / 60000), storingGemeld ? "feed" : "verbinding (wifi of feed)");
-      stuurPush("Lichtkrant weer verbonden", t, 3, "white_check_mark");
-    }
-    storingBegin = 0;
-    storingGemeld = false;
-    return;
-  }
-  if (!storingBegin) storingBegin = millis() ? millis() : 1;
-  // wifi werkt maar de feed niet: dan kan het bericht nu al
-  if (wifi && !storingGemeld && millis() - storingBegin >= STORING_MS && inst.pushStoring && inst.pushAan && inst.pushTopic[0]) {
-    if (stuurPush("Lichtkrant: storing", "Al 10 minuten geen P2000-meldingen binnen (de feed reageert niet). Wifi werkt wel.", 3,
-                  "warning") > 0) storingGemeld = true;
-  }
-}
-
 // ---------- Noodmeldingen (versie 5.20): AMBER Alert, Vermist Kind Alert (Burgernet) en NL-Alert
 // Bronnen en regels staan in Nood.h. De feed-taak haalt elke minuut de Burgernet-feed (AMBER en Vermist Kind) en elke twee minuten
 // NL-Alert op en zet nieuwe meldingen in nood[]. loop() toont ze op het hele scherm (voor gewone meldingen), met knipperende balk,
-// sirene (niet 's nachts, tenzij je dat aanzet) en een pushbericht. AMBER en Vermist Kind blijven actief tot het sluitbericht en komen
+// sirene (niet 's nachts, tenzij je dat aanzet). AMBER en Vermist Kind blijven actief tot het sluitbericht en komen
 // elke 10 minuten even terug, en staan in de wisselregel onder de klok.
 extern const char *WEER_LAT, *WEER_LON;  // staan verderop bij het weer
 const char *NOOD_AMBER_URL = "https://services.burgernet.nl/landactiehost/api/v1/alerts";
@@ -1232,14 +1215,6 @@ int noodStart(const NoodMelding &m, bool metGeluid) {
   noodLayout();
   schermOpnieuw = true;
   Serial.printf("Noodmelding: soort %d, %s %s\n", m.soort, m.titel, m.tekst);
-  if (!m.test && !m.intrek && m.soort != N_EXTRA && inst.pushAan && inst.pushTopic[0] && nPush < 4) {  // pushbericht (alleen als push aan staat)
-    Push &p = pushRij[nPush++];
-    kopie(p.titel, m.soort == N_AMBER ? "AMBER Alert" : m.soort == N_VERMIST ? "Vermist Kind Alert" : "NL-Alert", sizeof(p.titel));
-    if (snprintf(p.tekst, sizeof(p.tekst), "%s%s%s", m.titel, m.titel[0] ? ": " : "", m.tekst) >= (int)sizeof(p.tekst))
-      netjesAfkappen(p.tekst, sizeof(p.tekst));
-    p.prio = 5;
-    kopie(p.tags, "rotating_light", sizeof(p.tags));
-  }
   return s;
 }
 
@@ -1286,6 +1261,8 @@ void controleerNood(uint32_t nu) {
 // HTTPS-GET naar een kleine JSON; leest hooguit cap-1 tekens. Geeft de lengte terug of -1 (code in fout).
 // Met 'woord' komt de tekst in het woordgeheugen in plaats van in buf (zie Geheugen.h): dan is al het gewone geheugen vrij voor TLS.
 int noodHaal(const char *url, char *buf, size_t cap, int &fout, uint32_t *woord = nullptr) {
+  // 5.62: niet beginnen als het geheugen niet genoeg is voor de beveiligde verbinding (30 tot 34 kB plus de verbinding, zie netMag)
+  if (ramVrij() < 38000 || ramBlok() < 17000) { fout = -2; return -1; }
   WiFiClientSecure veilig;
   veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.setInsecure();
@@ -1436,21 +1413,12 @@ void feedTaak(void *) {
       }
       verzWeg();
       rtcFeed = 3;
-      if (!(diagBits & 1)) haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert (kan een pushbericht in de rij zetten)
-      // pushberichten versturen (buiten het slot: dat duurt even)
-      xSemaphoreTake(slot, portMAX_DELAY);
-      int np = nPush;
-      Push p[4];
-      memcpy(p, pushRij, sizeof(Push) * np);
-      nPush = 0;
-      xSemaphoreGive(slot);
+      if (!(diagBits & 1)) haalNood();  // versie 5.20: AMBER Alert, Vermist Kind Alert, NL-Alert
       rtcFeed = 4;
-      for (int i = 0; i < np; i++) stuurPush(p[i].titel, p[i].tekst, p[i].prio, p[i].tags);
       muziekTussendoor();
       rtcFeed = 5;
       pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
       rtcFeed = 6;
-      controleerStoring(ok);
       rtcFeed = 7;
       autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
@@ -1462,18 +1430,12 @@ void feedTaak(void *) {
         weerVolgende = millis() + (wOk ? 15UL * 60 * 1000 : 30UL * 1000);
         schermOpnieuw = true;
       }
-      // telefoon thuis? tv aan? elke minuut
-      static uint32_t aanwezigVolgende = 0;
-      if (isTijd(millis(), aanwezigVolgende)) {
-        aanwezigVolgende = millis() + 60000;
-        rtcFeed = 9;
-        if (!(diagBits & 2)) controleerAanwezig();
-        muziekTussendoor();
-      }
+      // telefoon thuis?
+      rtcFeed = 9;
+      aanwezigTussendoor();
       extrasNet();  // versie 5.52: buien, weerwaarschuwing en muziek (rtcFeed 11, 12 en 13)
       rtcFeed = 10;
     }
-    else controleerStoring(false);  // geen wifi
     uint32_t bezig = millis() - begin;
     wachtRonde(bezig < OPHAAL_MS ? OPHAAL_MS - bezig : 1000);
   }
@@ -1813,17 +1775,76 @@ TijdNu tijdNu() {
 }
 long datumGetal(const TijdNu &t) { return t.jaar * 10000L + t.maand * 100 + t.dag; }
 
-// ---------- verjaardag
-bool isJarig() {
-  TijdNu t = tijdNu();
-  if (!inst.vjAan || !t.ok || strlen(inst.vjDatum) != 5) return false;
-  int d = atoi(inst.vjDatum), m = atoi(inst.vjDatum + 3);
-  return d == t.dag && m == t.maand;
+// ---------- verjaardagen (5.62: meer dan een)
+void zetJarigen(const String &lijst) {
+  nJarig = 0;
+  int van = 0;
+  while (van < (int)lijst.length() && nJarig < MAX_JARIG) {
+    int tot = lijst.indexOf('\n', van);
+    if (tot < 0) tot = lijst.length();
+    Jarige x;
+    if (leesJarige(lijst.substring(van, tot).c_str(), x)) {
+      char naam[24];
+      schoonTekst(naam, x.n, sizeof(naam));
+      kopie(x.n, naam, sizeof(x.n));
+      jarigen[nJarig++] = x;
+    }
+    van = tot + 1;
+  }
 }
-void jarigBericht() {
-  char b[80];
-  snprintf(b, sizeof(b), "HIEP HIEP HOERA! GEFELICITEERD %s!", inst.vjNaam[0] ? inst.vjNaam : "");
+bool bewaarJarigen() {
+  String l;
+  for (int i = 0; i < nJarig; i++) {
+    char r[48];
+    const Jarige &x = jarigen[i];
+    if (x.j) snprintf(r, sizeof(r), "%02d-%02d-%d %s\n", x.d, x.m, x.j, x.n);
+    else snprintf(r, sizeof(r), "%02d-%02d %s\n", x.d, x.m, x.n);
+    l += r;
+  }
+  Preferences prefs;
+  prefs.begin("lichtkrant", false);
+  bool ok = prefs.putString("vjl", l) || !l.length();  // ook een lege lijst bewaren: anders komt de oude verjaardag terug
+  prefs.end();
+  return ok;
+}
+void laadJarigen() {
+  Preferences prefs;
+  prefs.begin("lichtkrant", true);
+  bool heeft = prefs.isKey("vjl");
+  String l = heeft ? prefs.getString("vjl", "") : String();
+  String oudDatum = prefs.getString("vj", ""), oudNaam = prefs.getString("vn", "JARIG");
+  prefs.end();
+  if (heeft) { zetJarigen(l); return; }
+  // de ene verjaardag van voor 5.62 gaat mee
+  if (oudNaam != "JARIG" && !inst.welkomNaam[0]) kopie(inst.welkomNaam, oudNaam.c_str(), sizeof(inst.welkomNaam));
+  if (oudDatum.length() == 5) zetJarigen(oudDatum + " " + (oudNaam == "JARIG" ? String() : oudNaam));
+  bewaarJarigen();
+}
+int aantalJarig() {
+  TijdNu t = tijdNu();
+  if (!inst.vjAan || !t.ok) return 0;
+  int n = 0;
+  for (int i = 0; i < nJarig; i++) n += jarigOp(jarigen[i], t.dag, t.maand, t.jaar);
+  return n;
+}
+bool isJarig() { return aantalJarig() > 0; }
+// Een bericht voor nummer i, of (i < 0) voor iedereen die vandaag jarig is
+void jarigBericht(int i) {
+  TijdNu t = tijdNu();
+  char namen[70] = "";
+  int leeftijd = 0, n = 0;
+  for (int k = 0; k < nJarig; k++) {
+    if (i >= 0 ? k != i : !jarigOp(jarigen[k], t.dag, t.maand, t.jaar)) continue;
+    if (!jarigen[k].n[0]) continue;
+    if (n++) strlcat(namen, " EN ", sizeof(namen));
+    strlcat(namen, jarigen[k].n, sizeof(namen));
+    if (jarigen[k].j && t.ok) leeftijd = t.jaar - jarigen[k].j;
+  }
+  char b[104];
+  if (n == 1 && leeftijd > 0 && leeftijd < 130) snprintf(b, sizeof(b), "HIEP HIEP HOERA! %s WORDT %d!", namen, leeftijd);
+  else snprintf(b, sizeof(b), "HIEP HIEP HOERA! GEFELICITEERD %s!", namen);
   startBericht(b, "regenboog", HAPPY_BIRTHDAY, 90);
+  fxStart(3);
 }
 
 // ---------- dagoverzicht en jaarteller
@@ -2139,7 +2160,8 @@ void controleerExtra() {
   if (sl == laatsteExtraMinuut) return;
   laatsteExtraMinuut = sl;
   controleerTellingDag();
-  if (t.min == 0 && (t.uur == 8 || t.uur == 12 || t.uur == 18) && isJarig() && !isNacht()) jarigBericht();
+  if (t.min == 0 && !isNacht()) fxStart(5);
+  if (t.min == 0 && (t.uur == 8 || t.uur == 12 || t.uur == 18) && isJarig() && !isNacht()) jarigBericht(-1);
   if (t.min == 0 && t.uur == 22 && inst.overzicht && !bericht.actief) {
     char b[100];
     maakOverzicht(b, sizeof(b));
@@ -2307,75 +2329,78 @@ float zonFactor() {
   return 0.3f + 0.7f * d;
 }
 
-// ---------- slimme stilte: niemand thuis (telefoon niet op de wifi) of de tv staat aan
-uint32_t thuisLaatst = 0;     // laatste keer dat de telefoon antwoordde
-volatile bool tvAan = false;
-bool poortOpen(const char *ip, uint16_t poort, int ms) {
-  // 5.38: rechtstreeks met een socket in plaats van WiFiClient::connect met time-out. De lichtkrant crashte steeds terwijl de
-  // feed-taak (fase 9) de telefoon controleerde en de webserver tegelijk een verzoek van de app bediende.
+// ---------- alleen geluid als je thuis bent (5.62, Aanwezig.h)
+void gezienNu() { thuisLaatst = millis(); if (!thuisLaatst) thuisLaatst = 1; }
+bool telefoonThuis() { return thuisLaatst && verstreken(millis(), thuisLaatst) <= inst.wegNa * 60000UL; }
+bool niemandThuis() { return inst.stilAfwezig && inst.telIp[0] && !telefoonThuis(); }
+bool magGeluid() { return !niemandThuis(); }
+void bewaarMac() {
+  Preferences prefs;
+  prefs.begin("lichtkrant", false);
+  if (telMacBekend) opslagCheck(prefs.putBytes("tm", telMac, 6)); else prefs.remove("tm");
+  prefs.end();
+}
+// Vraagt de telefoon of hij er is. In de feed-taak (kern 0).
+bool telefoonAntwoordt() {
   IPAddress a;
-  if (!a.fromString(ip)) return false;
-  int fd = socket(AF_INET, SOCK_STREAM, 0);
-  if (fd < 0) return false;
-  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-  struct sockaddr_in sa = {};
-  sa.sin_family = AF_INET;
-  sa.sin_port = htons(poort);
-  sa.sin_addr.s_addr = (uint32_t)a;
-  bool ok = false;
-  int r = connect(fd, (struct sockaddr *)&sa, sizeof(sa));
-  if (r == 0) ok = true;
-  else if (errno == EINPROGRESS) {
-    fd_set w;
-    FD_ZERO(&w);
-    FD_SET(fd, &w);
-    struct timeval tv = {ms / 1000, (ms % 1000) * 1000};
-    if (select(fd + 1, nullptr, &w, nullptr, &tv) > 0) {
-      int fout = 1;
-      socklen_t n = sizeof(fout);
-      ok = getsockopt(fd, SOL_SOCKET, SO_ERROR, &fout, &n) == 0 && fout == 0;
-    }
-  }
-  close(fd);
-  return ok;
+  if (!a.fromString(inst.telIp)) return false;
+  ArpWerk w = {};
+  w.ip = (uint32_t)a;
+  if (telMacBekend) arpLuister(w.ip, telMac);
+  w.wat = 1;
+  arpDoe(w);
+  vTaskDelay(pdMS_TO_TICKS(600));
+  if (telMacBekend) return arpGehoord && verstreken(millis(), arpGehoord) < 15000;  // ook wat hij sinds de vorige keer zelf stuurde
+  w.wat = 0;
+  if (!arpDoe(w) || !w.gevonden) return false;
+  memcpy(telMac, w.mac, 6);  // de eerste keer: zijn MAC-adres onthouden
+  telMacBekend = true;
+  bewaarMac();
+  arpLuister(w.ip, telMac);
+  return true;
 }
-// iPhone: poort 62078 staat open zolang hij op de wifi is (ook vergrendeld, al antwoordt hij dan soms traag)
+// Al een tijdje niets van hem: kijk in het hele netwerk of zijn MAC-adres nu op een ander adres zit, 8 adressen per keer.
+void zoekTelefoon() {
+  static uint8_t blok = 0;
+  if (!telMacBekend) return;
+  IPAddress ik = WiFi.localIP();
+  ArpWerk w = {};
+  w.wat = 1;
+  for (int i = 0; i < 8; i++) {
+    int n = blok * 8 + i;
+    if (n == 0 || n == 255 || n == ik[3]) continue;
+    w.ip = (uint32_t)IPAddress(ik[0], ik[1], ik[2], n);
+    arpDoe(w);
+  }
+  blok = (blok + 1) % 32;
+  vTaskDelay(pdMS_TO_TICKS(500));
+  w.wat = 2;
+  memcpy(w.mac, telMac, 6);
+  IPAddress oud;
+  w.ip = oud.fromString(inst.telIp) ? (uint32_t)oud : 0;
+  if (!arpDoe(w) || !w.gevonden) return;
+  IPAddress nieuw(w.ip);
+  kopie(inst.telIp, nieuw.toString().c_str(), sizeof(inst.telIp));
+  Serial.printf("Telefoon mogelijk op %s\n", inst.telIp);  // de volgende controle vraagt het hem daar zelf
+}
 void controleerAanwezig() {
-  if ((inst.stilAfwezig || inst.welkomAan) && inst.telIp[0]) {
-    rtcFeed = 14;  // 14 = telefoon controleren (11, 12 en 13 zijn buien, weercodes en muziek)
-    bool er = poortOpen(inst.telIp, 62078, 1500);
-    if (er) thuisLaatst = millis();
-    welkomKijk(er);  // 5.61
-  }
-  rtcFeed = 15;  // 15 = tv controleren
-  if (inst.tvZachter && inst.tvIp[0] && inst.tvPoort) tvAan = poortOpen(inst.tvIp, inst.tvPoort, 600);
-  else tvAan = false;
+  if (!(inst.stilAfwezig || inst.welkomAan) || !inst.telIp[0] || WiFi.status() != WL_CONNECTED) return;
+  rtcFeed = 14;  // 14 = telefoon controleren
+  bool er = telefoonAntwoordt();
+  if (!er && (!thuisLaatst || verstreken(millis(), thuisLaatst) > 120000)) zoekTelefoon();
+  if (er) gezienNu();
+  welkomKijk(er);  // 5.61
 }
-bool niemandThuis() {
-  return inst.stilAfwezig && inst.telIp[0] && verstreken(millis(), thuisLaatst) > 20UL * 60 * 1000;  // 20 minuten niet gezien
+// Om de 10 seconden, ook tussen de rondes van de feed door
+void aanwezigTussendoor() {
+  static uint32_t volgende = 0;
+  if ((diagBits & 2) || !isTijd(millis(), volgende)) return;
+  volgende = millis() + 10000;
+  uint8_t was = rtcFeed;
+  controleerAanwezig();
+  rtcFeed = was;
 }
-const uint16_t TV_POORTEN[] = {8008, 8009, 8001, 8002, 3000, 3001, 1925, 1926, 6466, 7000, 9080, 52323, 80};
 
-// ---------- pushberichten via ntfy.sh (gratis app "ntfy" op de iPhone, abonneer op je eigen onderwerp)
-// (de wachtrij pushRij staat bovenaan, de feed-taak verstuurt ze)
-int stuurPush(const char *titel, const char *tekst, uint8_t prio, const char *tags) {
-  if (!inst.pushTopic[0] || WiFi.status() != WL_CONNECTED) return -1;
-  WiFiClientSecure veilig;
-  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
-  veilig.setInsecure();
-  HTTPClient http;
-  http.setTimeout(8000);
-  String url = String("https://ntfy.sh/") + inst.pushTopic;
-  dnsVoor(url);
-  if (!http.begin(veilig, url)) return -1;
-  http.addHeader("Title", titel);
-  http.addHeader("Priority", String(prio));
-  if (tags && *tags) http.addHeader("Tags", tags);
-  int code = http.POST((uint8_t *)tekst, strlen(tekst));
-  http.end();
-  Serial.printf("Pushbericht: HTTP %d\n", code);
-  return code;
-}
 // ---------- afstandsbediening via ntfy (versie 5.12)
 // Seinpost (webapp op GitHub Pages) kan niet rechtstreeks met de lichtkrant praten (https -> http wordt geblokkeerd).
 // Daarom publiceert hij een opdracht ("p=/api/bericht&q=tekst%3D...&t=tijd", url-gecodeerd) op ntfy.sh/<pushonderwerp>-bed en
@@ -2427,8 +2452,8 @@ String ntfyJsonTekst(const String &r, const char *sleutel) {
 }
 // Wat Seinpost op afstand mag doen: precies de paden uit de telefoon-app, maar niet wifi, herstart, wachtwoord of de .bin-update.
 const char *const AFSTAND_PADEN[] = {"/api/bericht", "/api/bericht/stop", "/api/test", "/api/herhaal", "/api/overzicht", "/api/feest", "/api/inst", "/api/speel",
-                                     "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/welkom/test", "/api/weer/test",
-                                     "/api/push/test", "/api/nood", "/api/nood/test", "/api/nood/stop", "/api/effect", "/api/effect/stop",
+                                     "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/jarigen", "/api/welkom/test", "/api/weer/test",
+                                     "/api/nood", "/api/nood/test", "/api/nood/stop", "/api/effect", "/api/effect/stop",
                                      "/api/teken/toon", "/api/teken/stop", "/api/bui/test", "/api/code/test", "/api/rea"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
 bool afstandPadMag(const String &p) {
   for (unsigned i = 0; i < sizeof(AFSTAND_PADEN) / sizeof(AFSTAND_PADEN[0]); i++)
@@ -2491,19 +2516,6 @@ void pollAfstand() {
   }
 }
 
-void zetPushInRij(const Melding &m) {
-  if (!inst.pushAan || !inst.pushTopic[0] || nPush >= 4) return;
-  bool a0 = m.crit || !strcmp(m.prio, "A0"), mmt = m.dienst == D_MMT;
-  bool a1 = m.dienst == D_AMBU && !strcmp(m.prio, "A1"), brw = m.dienst == D_BRW && !strcmp(m.prio, "P1");
-  if (!((a0 && inst.pushA0) || (mmt && inst.pushMmt) || (m.grip && inst.pushGrip) || (a1 && inst.pushA1) ||
-        (brw && inst.pushBrw))) return;
-  Push &p = pushRij[nPush++];
-  snprintf(p.titel, sizeof(p.titel), "%s%s %s %s", m.update ? "UPDATE " : "", DIENST_KORT[m.dienst], m.prio, m.plaats);
-  if (snprintf(p.tekst, sizeof(p.tekst), "%s %s\n%s\n%s", m.tijd, m.plaats, m.omschrijving, m.eenheden) >= (int)sizeof(p.tekst))
-    netjesAfkappen(p.tekst, sizeof(p.tekst));
-  p.prio = a0 ? 5 : (mmt || m.grip) ? 4 : 3;
-  kopie(p.tags, mmt ? "helicopter" : m.dienst == D_BRW ? "fire_engine" : "rotating_light", sizeof(p.tags));
-}
 
 // ---------- tekenhulpjes voor de extra's
 uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return scherm->color565(r, g, b); }
@@ -2542,6 +2554,7 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   x += 13;
   tekst(tmp, x, y, 1, DATUM);
   x += tekstBreedte(tmp, 1) + 1;
+  if (vakOpnemen) neemVakOp(x, y, 3, 3);  // anders veegt de regen erachter het rondje weg
   gradenTeken(x, y, DATUM);
   x += 4;
   tekst("C", x, y, 1, DATUM);
@@ -2630,6 +2643,27 @@ uint16_t voertuigKleur(char t, uint8_t dienst, bool zwaai, uint32_t nu) {
   return ambuKleur(t, zwaai, nu);
 }
 
+// Voor de optocht en de helikopter in de effecten (Effecten.h): een punt van het voertuig als 0xRRGGBB
+void efVoertuigMaat(int wat, int *breed, int *hoog) { *breed = 34; *hoog = 17; }
+bool efVoertuig(int wat, int c, int r, uint32_t ms, uint32_t *rgb) {
+  static const uint8_t D[4] = {D_AMBU, D_BRW, D_POL, D_MMT};
+  const char *const *pl = wat == 1 ? BRW_GROOT : wat == 2 ? POL_GROOT : wat == 3 ? HELI_GROOT : AMBU_GROOT;
+  char t = pl[r][c];
+  if (wat == 3) {
+    const int8_t *ro = ROTOR_GROOT[(ms / 45) % 4];
+    if (r == ro[0] && c >= ro[1] && c <= ro[2]) { *rgb = 0x969696; return true; }
+  } else if (r >= 12) {  // de wielen
+    for (int n = 0; n < 2; n++) {
+      int wc = c - (n ? 22 : 4);
+      if (wc >= 0 && wc < 5 && WIEL_GROOT[(ms / 60) % 4][r - 12][wc] != '.') t = WIEL_GROOT[(ms / 60) % 4][r - 12][wc];
+    }
+  }
+  if (t == '.') return false;
+  uint16_t k = voertuigKleur(t, D[wat], true, ms);
+  *rgb = (uint32_t)((k >> 11) << 3) << 16 | (uint32_t)(((k >> 5) & 63) << 2) << 8 | ((k & 31) << 3);
+  return true;
+}
+
 // Tekent het vak van x0 t/m 125, y 43 t/m 61. Ruimte minder dan 30 punten: niets.
 // dienst: D_AMBU ambulance, D_BRW tankautospuit, D_POL politieauto, D_MMT Lifeliner (helikopter, zweeft:
 // geen weg en geen wielen, wel een draaiende rotor).
@@ -2648,7 +2682,7 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
   // wielen en weg even snel: de weg schuift 1 punt per 30 ms; een wiel draait dan 45 graden per
   // 60 ms (groot, omtrek 16 punten) of per 35 ms (klein, omtrek 9 punten)
   int wiel = (nu / (groot ? 60 : 35)) % 4;
-  uint32_t sch = nu / 30;
+  uint32_t sch = nu / 40;  // een vast veelvoud van de beeldduur: geen haperen (5.62)
   for (int r = 0; r < 19; r++)
     for (int c = 0; c < w; c++) woordZet16(ambuVak, r * 124 + c, ZWART);
   // weg: streepjes op de grond, schuiven naar links
@@ -2726,13 +2760,44 @@ void tekenHeliVlucht(uint32_t t, uint32_t nu) {
 // Hier boven in het scherm (34 rijen), de tekst staat eronder.
 Effect vuurEff;
 const char *vuurRegel1 = nullptr, *vuurRegel2 = nullptr;  // andere tekst onder het vuurwerk (feestshow)
-void stopVuurwerk() { vuurEff.eind(); }
+
+// ---------- effecten en overgangen (versie 5.62): beide gebruiken de kopie van het beeld in Scherm128.h
+Effect effEff;
+bool effectAan = false;
+int8_t effectSoort = -1;
+bool schaduwVers = false;   // het beeld is net alleen in de kopie getekend en moet nog op het scherm
+uint32_t overgangStart = 0;  // 0 = geen overgang bezig
+uint8_t overgangSoort = 0;
+int overgangVer = 0;
+#define OVERGANG_MS 450
+void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart) scherm->stopSchaduw(); }
+void stopOvergang() {
+  if (!overgangStart) return;
+  overgangStart = 0;
+  scherm->houdVast(false);
+  laagOpruimen();
+}
+// Er komt iets over het beeld heen: maak de kopie en laat het beeld daar een keer helemaal in tekenen.
+bool laagKlaarzetten() {
+  if (scherm->schaduw()) return true;
+  if (!scherm->startSchaduw()) return false;
+  scherm->houdVast(true);
+  schaduwVers = true;
+  schermOpnieuw = true;
+  return true;
+}
+void stopVuurwerk() {
+  if (!vuurEff.actief()) return;
+  vuurEff.eind();
+  laagOpruimen();
+}
 void tekenVuurwerk(uint32_t nu, bool alles) {
   const int VH = 34;
   if (!vuurEff.actief()) {
-    if (!vuurEff.begin(EF_VUURWERK, VH, 255)) return;
+    if (!vuurEff.begin(EF_VUURWERK, 255, 0, VH)) return;
     alles = true;
   }
+  if (!scherm->schaduw() && scherm->startSchaduw()) alles = true;
   if (alles) {
     scherm->fillScreen(ZWART);
     TijdNu t = tijdNu();
@@ -2742,35 +2807,40 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
     inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
     inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
   }
-  vuurEff.stap(scherm, nu, alles);
 }
 
-// ---------- effecten op aanvraag (versie 5.46): altijd en overal af te spelen, ook 's nachts, vanuit de app en de papa-pagina
-Effect effEff;
-bool effectAan = false;
-uint32_t effectTot = 0;  // 0 = tot je stopt
-int8_t effectSoort = -1;
 void stopEffect() {
   effEff.eind();
   effectAan = false;
-  effectTot = 0;
   effectSoort = -1;
-  schermOpnieuw = true;
+  laagOpruimen();
 }
-bool startEffect(uint8_t soort, uint32_t seconden, uint8_t emo) {
+// Speelt over wat er staat heen, "keer" maal achter elkaar, en is daarna vanzelf weg.
+bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1) {
   if (soort >= EF_AANTAL) return false;
   effEff.eind();
-  if (ramVrij() < 24000 || ramBlok() < 9000 || !effEff.begin(soort, 64, emo)) { effectAan = false; return false; }
-  effectAan = true;
-  effectSoort = soort;
-  effectTot = seconden ? millis() + seconden * 1000UL : 0;
-  schermOpnieuw = true;
-  return true;
+  effectAan = ramVrij() >= 22000 && effEff.begin(soort, emo, keer ? keer : 1) && laagKlaarzetten();
+  effectSoort = effectAan ? soort : -1;
+  if (!effectAan) { effEff.eind(); laagOpruimen(); }
+  return effectAan;
 }
-void tekenEffect(uint32_t nu, bool alles) {
-  if (!effEff.actief()) return;
-  if (alles) scherm->fillScreen(ZWART);
-  effEff.stap(scherm, nu, alles);
+// Elke ronde, nadat het beeld zelf is getekend
+void laagStap(uint32_t nu) {
+  if (schaduwVers) {  // de kopie is net gevuld: het beeld in een keer op het scherm
+    schaduwVers = false;
+    scherm->houdVast(false);
+    scherm->toonAlles();
+  }
+  if (overgangStart) {
+    float e = verstreken(nu, overgangStart) / (float)OVERGANG_MS;
+    if (e > 1) e = 1;
+    e = e * e * (3 - 2 * e);
+    overgangVer = scherm->overgang(overgangSoort, e, overgangVer);
+    if (e >= 1) stopOvergang();
+    return;
+  }
+  if (vuurEff.actief()) vuurEff.stap(scherm, nu);
+  if (effectAan && !effEff.stap(scherm, nu)) stopEffect();
 }
 
 // ---------- feestshow (versie 5.1, knop in de app): optocht van ambulance, brandweer en politie,
@@ -2810,7 +2880,10 @@ void tekenShow(uint32_t nu, bool alles) {
     if (fase == 3) heliVorigeX = -999;
     if (fase == 4) {
       static char naam[24];
-      kopie(naam, inst.vjNaam[0] ? inst.vjNaam : "FEEST", sizeof(naam));
+      kopie(naam, nJarig && jarigen[0].n[0] ? jarigen[0].n : "FEEST", sizeof(naam));
+      TijdNu td = tijdNu();
+      for (int i = 0; i < nJarig; i++)
+        if (td.ok && jarigOp(jarigen[i], td.dag, td.maand, td.jaar) && jarigen[i].n[0]) kopie(naam, jarigen[i].n, sizeof(naam));
       vuurRegel1 = naam;
       vuurRegel2 = "HIEP HIEP HOERA!";
       stopVuurwerk();
@@ -2859,13 +2932,14 @@ void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur) {
 
 // Tekst in een vak van breedte wA: staat stil als hij past, schuift anders.
 // alleenSchuivend = true: stilstaande tekst niet opnieuw tekenen (die staat er al).
+uint32_t schuifMs() { static const uint8_t MS[5] = {80, 60, 40, 30, 20}; return MS[inst.schuifStand - 1]; }
 bool schuif(const char *s, int16_t x0, int16_t wA, int16_t y, uint8_t sz, uint16_t kleur, uint32_t nu, bool alleenSchuivend) {
   int16_t w = tekstBreedte(s, sz);
   if (w <= wA) {
     if (!alleenSchuivend) tekst(s, x0, y, sz, kleur);
     return false;
   }
-  int16_t o = (nu / 45) % (w + wA + 16);
+  int16_t o = (nu / schuifMs()) % (w + wA + 16);
   scherm->fillRect(x0, y, wA, 7 * sz, ZWART);
   scherm->klem(x0, y, x0 + wA - 1, y + 7 * sz - 1);
   tekst(s, x0 + wA - o, y, sz, kleur);
@@ -2997,15 +3071,7 @@ void tekenMelding(uint32_t nu, bool alles) {
   }
   int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
   int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
-  // Nieuwe melding: zachte overgang van boven naar beneden (eerste 0,45 s). Knipperende plaats en inkomende aanrijtijd zijn in 5.34 weggehaald.
-  // A0 (m.crit) en een UPDATE krijgen de veeg niet: die moeten meteen zichtbaar zijn.
-  uint32_t leeftijd = millis() - huidigStart;
-  bool rustig = !m.crit && !m.update;
-  bool veeg = rustig && leeftijd < 450;
-  static bool vorigVeeg = false;
-  bool veegVoorbij = vorigVeeg && !veeg;
-  vorigVeeg = veeg;
-  if (veegVoorbij) alles = true;
+  // de overgang naar een nieuwe melding zit in laagStap() (5.62); A0 en een UPDATE verschijnen meteen
   int phaseVan = (vanTxt[0] && afstTxt[0] && !inst.striping) ? (int)((nu / 4000) % 2) : 0;
   {
     static int vorigeFase = 0;
@@ -3096,11 +3162,6 @@ void tekenMelding(uint32_t nu, bool alles) {
     scherm->drawRect(0, 0, 128, 64, c);
     scherm->drawRect(1, 1, 126, 62, c);
   }
-  if (veeg) {  // zachte overgang: het scherm veegt van boven naar beneden open
-    int16_t y0 = (int16_t)(64 * leeftijd / 450);
-    if (y0 < 64) scherm->fillRect(0, y0, 128, 64 - y0, ZWART);
-    schermOpnieuw = true;
-  }
 }
 
 const char *DAGEN[7] = {"ZO", "MA", "DI", "WO", "DO", "VR", "ZA"};
@@ -3114,7 +3175,8 @@ void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur) {
 // het record en op je verjaardag een felicitatie. GEEN VERBINDING blijft altijd staan.
 // 's Nachts (als dat aan staat): alles in gedimd rood.
 bool nachtRoodNu() { return inst.nachtRood && isNacht(); }
-#define RUST_WISSEL_MS 6000
+#define RUST_WISSEL_MS (inst.wisselSec * 1000UL)
+int verdeel(const char *s, char regels[][21], int maxRegels, bool &tePassen);
 int rustRegels(char regels[][24], bool *regenboog) {
   int n = 0;
   if (inst.seizoen) {  // feestdagen in de wisselregel
@@ -3130,10 +3192,15 @@ int rustRegels(char regels[][24], bool *regenboog) {
       regenboog[n++] = true;
       break;  // één regel is genoeg
     }
-  if (isJarig()) {
-    snprintf(regels[n], 24, "%s IS JARIG!", inst.vjNaam[0] ? inst.vjNaam : "IEMAND");
-    if (tekstBreedte(regels[n], 1) > 124) kopie(regels[n], "HIEP HIEP HOERA!", 24);
-    regenboog[n++] = true;
+  {  // wie vandaag jarig is (hooguit drie)
+    TijdNu t = tijdNu();
+    for (int i = 0, k = 0; inst.vjAan && t.ok && i < nJarig && k < 3; i++) {
+      if (!jarigOp(jarigen[i], t.dag, t.maand, t.jaar)) continue;
+      snprintf(regels[n], 24, "%s IS JARIG!", jarigen[i].n[0] ? jarigen[i].n : "IEMAND");
+      if (tekstBreedte(regels[n], 1) > 124) kopie(regels[n], "HIEP HIEP HOERA!", 24);
+      regenboog[n++] = true;
+      k++;
+    }
   }
   if (inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000) {  // het weer ook in de wisselregel (5.6)
     int c = weer.code;
@@ -3149,14 +3216,19 @@ int rustRegels(char regels[][24], bool *regenboog) {
   snprintf(regels[n], 24, tellerVandaag == 1 ? "%d MELDING VANDAAG" : "%d MELDINGEN VANDAAG", tellerVandaag);
   regenboog[n++] = false;
   if (recordVandaag()) { kopie(regels[n], "RECORDDAG DEZE MAAND", 24); regenboog[n++] = true; }  // 5.19
-  {  // aftelklok (5.19): dagen tot je verjaardag en tot kerst
+  {  // aftelklok (5.19): dagen tot de eerstvolgende verjaardag en tot kerst
     TijdNu t = tijdNu();
-    if (t.ok && inst.vjAan && strlen(inst.vjDatum) == 5) {
-      struct tm a = {}; a.tm_year = t.jaar - 1900; a.tm_mon = t.maand - 1; a.tm_mday = t.dag; a.tm_hour = 12;
-      struct tm b = a; b.tm_mon = atoi(inst.vjDatum + 3) - 1; b.tm_mday = atoi(inst.vjDatum);
-      long dgn = (long)lroundf((mktime(&b) - mktime(&a)) / 86400.0f);
-      if (dgn < 0) { b.tm_year++; dgn = (long)lroundf((mktime(&b) - mktime(&a)) / 86400.0f); }
-      if (dgn > 0 && dgn <= 60) { snprintf(regels[n], 24, "NOG %ld %s JARIG", dgn, dgn == 1 ? "DAG TOT" : "DAGEN TOT"); if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "JARIG OVER %ldD", dgn); regenboog[n++] = false; }
+    int eerst = -1, dgn = 61;
+    for (int i = 0; t.ok && inst.vjAan && i < nJarig; i++) {
+      int v = dagenTotDatum(jarigen[i].d, jarigen[i].m, t.dag, t.maand, t.jaar);
+      if (v > 0 && v < dgn) { dgn = v; eerst = i; }
+    }
+    if (eerst >= 0) {
+      const char *naam = jarigen[eerst].n[0] ? jarigen[eerst].n : "JARIG";
+      snprintf(regels[n], 24, "%s OVER %d %s", naam, dgn, dgn == 1 ? "DAG" : "DAGEN");
+      if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "%s OVER %dD", naam, dgn);
+      if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "JARIG OVER %dD", dgn);
+      regenboog[n++] = false;
     }
     if (t.ok && inst.seizoen && t.maand == 12 && t.dag < 24) {
       snprintf(regels[n], 24, "NOG %d DAGEN TOT KERST", 25 - t.dag);
@@ -3165,6 +3237,17 @@ int rustRegels(char regels[][24], bool *regenboog) {
     }
   }
   if (reaRegel(regels[n], 24)) regenboog[n++] = false;  // dagen zonder reanimatie (5.52)
+  {  // eigen regels (5.62); een lange regel wordt over twee beurten verdeeld
+    TijdNu t = tijdNu();
+    for (int i = 0; i < 3; i++) {
+      if (!inst.regel[i][0]) continue;
+      char vol[48], deel[2][21];
+      vulDagen(inst.regel[i], vol, sizeof(vol), t.dag, t.maand, t.ok ? t.jaar : 0);
+      bool past;
+      int d = verdeel(vol, deel, 2, past);
+      for (int k = 0; k < d && k < 2; k++) { kopie(regels[n], deel[k], 24); regenboog[n++] = false; }
+    }
+  }
   if (inst.jaarAan && jaarT.jaar) {
     snprintf(regels[n], 24, "%d: %u MMT %u A1", jaarT.jaar, jaarT.mmt, jaarT.a1);
     if (tekstBreedte(regels[n], 1) > 124) snprintf(regels[n], 24, "%u MMT %u A1", jaarT.mmt, jaarT.a1);
@@ -3325,10 +3408,13 @@ void tijdTeken(char c, int16_t x, int16_t y, uint8_t sz, uint16_t k) {
   if (inst.klokStijl == 1) segmentCijfer(c, x, y, sz, k);
   else scherm->drawChar(x, y, c, k, k, sz);
 }
+bool dpUit = false;
+int16_t klokY = 0, klokH = 0;  // waar de tijd nu staat
 void tijdTekens(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t k, int alleen) {  // alleen = -1: alle tekens
   bool rolt = rolAf > 0 && rolOudTijd && strlen(rolOudTijd) == strlen(s);
   for (int i = 0; s[i]; i++, x += 6 * sz) {
     if (alleen >= 0 && i != alleen) continue;
+    if (s[i] == ':' && dpUit) continue;  // knipperende dubbele punt (5.62)
     if (rolt && rolOudTijd[i] != s[i]) {  // dit teken rolt: het oude omhoog uit beeld, het nieuwe van onderen erin
       scherm->rolKlem(x, y, x + 5 * sz, y + 7 * sz - 1);
       tijdTeken(rolOudTijd[i], x, y - rolAf, sz, k);
@@ -3450,8 +3536,9 @@ void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
 }
 
 // (5.19-5.23) Elke minuut 20 s de laatste 5 meldingen; sinds 5.24 uit.
-int rustFase() {
-  return 0;  // 5.24: het overzicht van de laatste meldingen is eruit op verzoek van Yent (de klok blijft staan)
+int rustFase() {  // 5.62: alleen als je het zelf aanzet (od), standaard staat het uit (5.24)
+  if (!inst.overzichtSec || !logN) return 0;
+  return (millis() / 1000) % (inst.klokSec + inst.overzichtSec) >= inst.klokSec;
 }
 void tekenLaatste() {
   OvRij rij[5];
@@ -3464,37 +3551,6 @@ void tekenLaatste() {
     rij[n++] = {lr.dienst, lr.prio, lr.tijd, lr.plaats};
   }
   tekenOverzicht(scherm, rij, n, nachtRoodNu());
-}
-
-// ---------- Inrollen van een melding of eigen bericht (versie 5.23)
-// Het beeld wordt in het geheugen opgebouwd en ROL_MS lang steeds hoger op het scherm gezet, zodat het van onderen
-// inschuift (zoals de rollende letters van de klok). Lukt het geheugen niet (16 kB nodig), dan verschijnt het beeld
-// gewoon meteen, zoals altijd. Geeft true terwijl het inrollen bezig is (de aanroeper tekent dan zelf niets meer).
-void tekenMelding(uint32_t nu, bool alles);
-void tekenBericht(uint32_t nu, bool alles);
-bool inrolStap(uint32_t start, uint32_t nu, bool melding) {
-  static bool bezig = false;
-  if (!start) { bezig = false; return false; }
-  uint32_t duur = verstreken(nu, start);
-  if (duur > ROL_MS) {
-    if (!bezig) { scherm->geefBuf(); return false; }  // 5.55: ook de strook van een rollende klok loslaten
-    bezig = false;  // laatste beeld, op de eindplek, nog één keer door het geheugen: daarna tekent loop() zoals altijd verder
-    bool buf = scherm->startBuf(0, 63);
-    scherm->versprong(0);
-    if (melding) tekenMelding(nu, true); else tekenBericht(nu, true);
-    if (buf) scherm->eindBuf();
-    scherm->geefBuf();
-    return true;
-  }
-  if (!scherm->startBuf(0, 63)) return false;
-  bezig = true;
-  float p = duur / (float)ROL_MS;
-  p = p * p * (3 - 2 * p);
-  scherm->versprong((int16_t)((1.0f - p) * 64 + 0.5f));
-  if (melding) tekenMelding(nu, true); else tekenBericht(nu, true);
-  scherm->versprong(0);
-  scherm->eindBuf();
-  return true;
 }
 
 void tekenRust() {
@@ -3546,13 +3602,16 @@ void tekenRust() {
   rolAf = roltT ? offT : 0;
   rolOudTijd = roltT ? rolTijd.oud : nullptr;
   if (roltT) { rolActief = true; rolBand(yTijd, yTijd + 7 * szT); }
+  klokY = yTijd;
+  klokH = 7 * szT;
   tekenTijd(tijdKopie, yTijd, szT, th);
   rolAf = 0;
   rolOudTijd = nullptr;
   bool datumStaat = false;
   if (blok && metWeer && (wisselNr & 1)) rolWeerRegel(yDatum, rood);  // het weer wisselt dan af met de datum
-  else if (t.ok) {
-    snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
+  else if (t.ok && inst.datumStijl != 2) {
+    if (inst.datumStijl == 1) snprintf(buf, sizeof(buf), "%d %s", t.dag, MAANDEN[t.maand - 1]);
+    else snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
     rolRegel(rolDatum, buf, yDatum, kDatum, false);
     datumStaat = true;
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
@@ -3577,8 +3636,8 @@ void tekenRust() {
   } else if (char dr[24]; dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend)) {  // bui op komst of weercode (5.52)
     rolRegel(rolOnder, dr, yOnder, rood ? kDatum : kDring, false);
   } else {
-    char regels[14][24];
-    bool rb[14];
+    char regels[24][24];
+    bool rb[24];
     int n = rustRegels(regels, rb);
     // elke derde beurt is van de dringende regel: die beurt niet meetellen, anders komen bij 3, 6 of 9 regels steeds dezelfde aan bod (5.54)
     if (dringend) wisselNr = wisselNr - wisselNr / 3 - 1;
@@ -3703,7 +3762,7 @@ void tekenBericht(uint32_t nu, bool alles) {
   uint8_t sz = opm.sz;
   if (opm.schuif) {
     int16_t w = berichtBreedte(berichtEenRegel, sz);
-    int16_t o = (nu / 30) % (w + 128 + 16);
+    int16_t o = (nu / (schuifMs() * 3 / 4)) % (w + 128 + 16);
     scherm->fillRect(0, 25, 128, 7 * sz, ZWART);
     scherm->klem(0, 25, 127, 25 + 7 * sz - 1);
     // alleen de tekens die (deels) in beeld zijn
@@ -3833,6 +3892,14 @@ void toonInfo(Info i, uint32_t ms) {
   schermOpnieuw = true;
 }
 
+void zetDienstKleuren() {
+  static const uint8_t STD[5][3] = {{255, 200, 0}, {255, 70, 50}, {70, 150, 255}, {255, 125, 0}, {0, 200, 200}};
+  for (int d = 0; d < 5; d++)
+    KLEUR[d] = isHex(inst.kleurDienst[d]) ? kleurVanHex(inst.kleurDienst[d]) : scherm->color565(STD[d][0], STD[d][1], STD[d][2]);
+}
+void fxStart(int welke) {  // effect bij een gebeurtenis, als je dat zo hebt ingesteld
+  if (inst.fx[welke] >= 0 && inst.fx[welke] < EF_AANTAL) startEffect(inst.fx[welke], 255);
+}
 // ===================================================================== helderheid
 
 #define STROOM_BUDGET 50.0f  // "volledig wit scherm x helderheid"; ~3,3 A voor de panelen van de 4A-adapter (schatting, niet gemeten)
@@ -3855,6 +3922,7 @@ void regelHelderheid() {
     doel = (uint8_t)(doel * f + 0.5f);
   } else if (inst.zonVolgen) doel = (uint8_t)(doel * zonFactor() + 0.5f);
   if (!felScherm && nachtRoodNu()) doel = doel / 2;  // rode nachtklok: ook gedimd
+  if (inst.helderNacht && !felScherm && isNacht()) doel = inst.helderNacht;  // zelf gekozen (5.62)
   if (doel < 2) doel = 2;
   if (doel > MAX_HELDER) doel = MAX_HELDER;  // nooit boven 96 met één 4A-adapter
   // Stroombegrenzing (5.18): veel wit op het scherm = veel stroom. Volle witte vlakken x helderheid mogen samen niet boven
@@ -3868,6 +3936,7 @@ void regelHelderheid() {
     doel = (uint8_t)(doel * stroomFactor + 0.5f);
     if (doel < 2) doel = 2;
   }
+  if (inst.nachtUit && !felScherm && !effectAan && isNacht()) doel = 0;  // scherm uit 's nachts
   if (doel != gezetteHelderheid) {
     scherm->setBrightness8(doel);
     gezetteHelderheid = doel;
@@ -4032,12 +4101,12 @@ void apiPapaBericht() {
   startBericht(t, PAPA_KLEUR[k], "", d);
   stuurOk();
 }
-void apiPapaEffect() {  // alle ingebouwde effecten, 30 seconden, emoji 0-31 of allerlei
+void apiPapaEffect() {  // alle ingebouwde effecten een keer, emoji 0-31 of allerlei
   int soort = server.arg("soort").toInt();
-  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
+  if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL || soort == EF_PIEMEL) { stuurFout("onbekend effect"); return; }
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo > 31) emo = 255;
-  if (!startEffect(soort, 30, emo)) { stuurFout("geen geheugen vrij"); return; }
+  if (!startEffect(soort, emo)) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
 void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
@@ -4134,9 +4203,12 @@ String bouwStatus() {
   }
   jsGetal(o, "zonOp", zonOpMin, true);
   jsGetal(o, "zonOnder", zonOnderMin, true);
-  jsGetal(o, "thuis", niemandThuis() ? 0 : 1, true);
-  jsGetal(o, "tvAan", tvAan ? 1 : 0, true);
-  jsGetal(o, "jarig", isJarig() ? 1 : 0, true);
+  // Vraagt de app zelf om de stand vanaf de telefoon, dan is die telefoon thuis
+  if (inst.telIp[0] && server.client().remoteIP().toString() == inst.telIp) gezienNu();
+  jsGetal(o, "thuis", !inst.telIp[0] ? -1 : telefoonThuis() ? 1 : 0, true);
+  jsGetal(o, "telz", thuisLaatst ? (long)(verstreken(millis(), thuisLaatst) / 1000) : -1, true);
+  jsGetal(o, "jarig", aantalJarig(), true);
+  jsGetal(o, "eff", effectAan ? effectSoort : -1, true);
   jsGetal(o, "laatste", heeftLaatste ? 1 : 0, true);
   jsGetal(o, "otaStd", !strcmp(inst.otaPw, "kies-een-wachtwoord") ? 1 : 0, true);
   jsGetal(o, "bouw", BOUW, true);
@@ -4147,7 +4219,6 @@ String bouwStatus() {
   jsGetal(o, "updBezig", (updVraag || updBezig) ? 1 : 0, true);
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
-  jsGetal(o, "pushTest", pushTest, true);
   o += ",\"inst\":{";
   jsGetal(o, "hm", inst.helderMelding, false);
   jsGetal(o, "hr", inst.helderRust, true);
@@ -4188,16 +4259,8 @@ String bouwStatus() {
   jsGetal(o, "am", inst.ambuRijdt, true);
   jsVeld(o, "kk", inst.klokEigen, true);
   jsGetal(o, "va", inst.vjAan, true);
-  jsVeld(o, "vj", inst.vjDatum, true);
-  jsVeld(o, "vn", inst.vjNaam, true);
   jsGetal(o, "pa", inst.pushAan, true);
   jsVeld(o, "pt", inst.pushTopic, true);
-  jsGetal(o, "p0", inst.pushA0, true);
-  jsGetal(o, "p1", inst.pushMmt, true);
-  jsGetal(o, "p2", inst.pushA1, true);
-  jsGetal(o, "p3", inst.pushBrw, true);
-  jsGetal(o, "p4", inst.pushGrip, true);
-  jsGetal(o, "p5", inst.pushStoring, true);
   jsGetal(o, "sz", inst.seizoen, true);
   jsGetal(o, "wa", inst.weerAan, true);
   jsGetal(o, "ja", inst.jaarAan, true);
@@ -4214,10 +4277,23 @@ String bouwStatus() {
   jsGetal(o, "vw", inst.vuurwerk, true);
   jsGetal(o, "sa", inst.stilAfwezig, true);
   jsVeld(o, "ti", inst.telIp, true);
-  jsGetal(o, "tz", inst.tvZachter, true);
-  jsVeld(o, "tv", inst.tvIp, true);
-  jsGetal(o, "tp", inst.tvPoort, true);
-  jsGetal(o, "tw", inst.tvVolume, true);
+  jsGetal(o, "wd", inst.wegNa, true);
+  jsGetal(o, "ao", inst.overgang, true);
+  jsGetal(o, "as", inst.schuifStand, true);
+  jsGetal(o, "kd", inst.klokSec, true);
+  jsGetal(o, "od", inst.overzichtSec, true);
+  jsGetal(o, "rw", inst.wisselSec, true);
+  jsGetal(o, "df", inst.datumStijl, true);
+  jsGetal(o, "dp", inst.knipper, true);
+  jsGetal(o, "nh", inst.helderNacht, true);
+  jsGetal(o, "nx", inst.nachtUit, true);
+  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; jsVeld(o, k, inst.kleurDienst[i], true); }
+  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; jsVeld(o, k, inst.regel[i], true); }
+  {
+    char f[32] = "";
+    for (int i = 0; i < 7; i++) snprintf(f + strlen(f), sizeof(f) - strlen(f), i ? ",%d" : "%d", inst.fx[i]);
+    jsVeld(o, "fx", f, true);
+  }
   char k[4];
   for (int i = 0; i < 4; i++) {
     snprintf(k, sizeof(k), "s%d", i);
@@ -4330,13 +4406,6 @@ void apiInstellingen() {
   inst.ambuRijdt = argGetal("am", 0, 1, inst.ambuRijdt);
   if (server.hasArg("kk") && isHex(server.arg("kk").c_str())) kopie(inst.klokEigen, server.arg("kk").c_str(), sizeof(inst.klokEigen));
   inst.vjAan = argGetal("va", 0, 1, inst.vjAan);
-  if (server.hasArg("vj")) {  // "DD-MM" of leeg
-    String v = server.arg("vj");
-    if (!v.length() || (v.length() == 5 && v[2] == '-' && v.substring(0, 2).toInt() >= 1 && v.substring(0, 2).toInt() <= 31 &&
-                        v.substring(3).toInt() >= 1 && v.substring(3).toInt() <= 12))
-      kopie(inst.vjDatum, v.c_str(), sizeof(inst.vjDatum));
-  }
-  if (server.hasArg("vn")) schoonTekst(inst.vjNaam, server.arg("vn"), sizeof(inst.vjNaam));
   inst.pushAan = argGetal("pa", 0, 1, inst.pushAan);
   if (server.hasArg("pt")) {  // ntfy-onderwerp: alleen letters, cijfers, - en _
     String t = server.arg("pt");
@@ -4344,12 +4413,6 @@ void apiInstellingen() {
     for (size_t i = 0; i < t.length() && ok; i++) ok = isalnum((unsigned char)t[i]) || t[i] == '-' || t[i] == '_';
     if (ok) kopie(inst.pushTopic, t.c_str(), sizeof(inst.pushTopic));
   }
-  inst.pushA0 = argGetal("p0", 0, 1, inst.pushA0);
-  inst.pushMmt = argGetal("p1", 0, 1, inst.pushMmt);
-  inst.pushA1 = argGetal("p2", 0, 1, inst.pushA1);
-  inst.pushBrw = argGetal("p3", 0, 1, inst.pushBrw);
-  inst.pushGrip = argGetal("p4", 0, 1, inst.pushGrip);
-  inst.pushStoring = argGetal("p5", 0, 1, inst.pushStoring);
   inst.seizoen = argGetal("sz", 0, 1, inst.seizoen);
   inst.weerAan = argGetal("wa", 0, 1, inst.weerAan);
   inst.jaarAan = argGetal("ja", 0, 1, inst.jaarAan);
@@ -4367,14 +4430,38 @@ void apiInstellingen() {
   bool stilWas = inst.stilAfwezig;
   inst.stilAfwezig = argGetal("sa", 0, 1, inst.stilAfwezig);
   // Net aangezet: eerst 20 minuten kijken. Alleen dan (5.54): anders zette elke andere instelling het geluid weer aan terwijl je weg bent.
-  if (inst.stilAfwezig && !stilWas) thuisLaatst = millis();
-  inst.tvZachter = argGetal("tz", 0, 1, inst.tvZachter);
-  if (server.hasArg("tv")) {
-    IPAddress a;
-    String v = server.arg("tv");
-    if (!v.length() || a.fromString(v)) { kopie(inst.tvIp, v.c_str(), sizeof(inst.tvIp)); inst.tvPoort = 0; }
+  if (inst.stilAfwezig && !stilWas) gezienNu();
+  inst.wegNa = argGetal("wd", 2, 30, inst.wegNa);
+  inst.overgang = argGetal("ao", 0, 4, inst.overgang);
+  inst.schuifStand = argGetal("as", 1, 5, inst.schuifStand);
+  inst.klokSec = argGetal("kd", 10, 300, inst.klokSec);
+  inst.overzichtSec = argGetal("od", 0, 60, inst.overzichtSec);
+  if (inst.overzichtSec && inst.overzichtSec < 5) inst.overzichtSec = 5;
+  inst.wisselSec = argGetal("rw", 3, 30, inst.wisselSec);
+  inst.datumStijl = argGetal("df", 0, 2, inst.datumStijl);
+  inst.knipper = argGetal("dp", 0, 1, inst.knipper);
+  inst.helderNacht = argGetal("nh", 0, 60, inst.helderNacht);
+  inst.nachtUit = argGetal("nx", 0, 1, inst.nachtUit);
+  for (int i = 0; i < 5; i++) {
+    char k[3] = {'c', (char)('0' + i), 0};
+    if (server.hasArg(k) && (!server.arg(k).length() || isHex(server.arg(k).c_str())))
+      kopie(inst.kleurDienst[i], server.arg(k).c_str(), sizeof(inst.kleurDienst[i]));
   }
-  inst.tvVolume = argGetal("tw", 1, 10, inst.tvVolume);
+  for (int i = 0; i < 3; i++) {
+    char k[3] = {'r', (char)('1' + i), 0};
+    if (server.hasArg(k)) schoonTekst(inst.regel[i], server.arg(k), sizeof(inst.regel[i]));
+  }
+  if (server.hasArg("fx")) {
+    String v = server.arg("fx");
+    int van = 0;
+    for (int i = 0; i < 7 && van < (int)v.length(); i++) {
+      int n = v.substring(van).toInt();
+      inst.fx[i] = n >= 0 && n < EF_AANTAL ? n : -1;
+      int komma = v.indexOf(',', van);
+      van = komma < 0 ? v.length() : komma + 1;
+    }
+  }
+  zetDienstKleuren();
   zetKlokKleuren();
   if (inst.duurKort > inst.duurLang) inst.duurKort = inst.duurLang;
   char k[4];
@@ -4426,6 +4513,7 @@ void apiBericht() {
   t.trim();
   if (!t.length()) { stuurFout("leeg bericht"); return; }
   startBericht(t, server.arg("kleur").c_str(), server.arg("rtttl").c_str(), server.arg("duur").toInt());
+  fxStart(6);
   stuurOk();
 }
 
@@ -4434,10 +4522,10 @@ void apiBericht() {
 void apiEffect() {
   int soort = server.arg("soort").toInt();
   if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
-  int duur = argGetal("duur", 0, 3600, 30);
+  int keer = argGetal("keer", 1, 10, 1);
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo >= EMOJI_AANTAL) emo = 255;
-  if (!startEffect(soort, duur, emo)) { stuurFout("geen geheugen vrij"); return; }
+  if (!startEffect(soort, emo, keer)) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
 void apiEffectStop() { stopEffect(); stuurOk(); }
@@ -4494,7 +4582,7 @@ void apiNoodStop() {
 // Laat een melodie horen op de lichtkrant (altijd, want je drukt er zelf op). Leeg = stil.
 void apiSpeel() {
   speler.volume(inst.volume);
-  speler.speel(server.arg("rtttl").c_str());
+  speler.speel(server.arg("rtttl").c_str(), true);
   stuurOk();
 }
 
@@ -4872,21 +4960,6 @@ void apiHerhaal() {
   stuurOk();
 }
 
-// ---------- Siri / Opdrachten: één adres zonder app
-//  /api/snel?tekst=Eten%20is%20klaar&deuntje=Happy%20Birthday&kleur=regenboog&duur=60
-//  /api/snel?fav=1      favoriet 1 (zoals bewaard in de app)
-//  /api/snel?stop=1     bericht stoppen
-// Werkt alleen als de telefoon op dezelfde wifi zit als de lichtkrant.
-const char *const INGEBOUWD[][2] = {
-    {"Happy Birthday", "HappyBirthday:d=4,o=6,b=125:8g.,16g,a,g,c7,2b,8g.,16g,a,g,d7,2c7,8g.,16g,g7,e7,c7,b,a,8f7.,16f7,e7,c7,d7,2c7"},
-    {"Ding-dong", "Dingdong:d=4,o=6,b=100:e,2c"},
-    {"Fanfare", "Fanfare:d=8,o=6,b=180:c,e,g,4c7,16p,g,2c7"},
-    {"Jingle Bells", "JingleBells:d=8,o=6,b=140:e,e,4e,e,e,4e,e,g,c.,16d,2e,f,f,f.,16f,f,e,e,16e,16e,e,d,d,e,4d,4g"},
-    {"Vader Jacob", "VaderJacob:d=4,o=6,b=120:c,d,e,c,c,d,e,c,e,f,2g,e,f,2g"},
-    {"Kortjakje", "Kortjakje:d=4,o=6,b=120:c,c,g,g,a,a,2g,f,f,e,e,d,d,2c"},
-    // echte Nederlandse sirene: tweetoon ca. 500/375 Hz, voor alle hulpdiensten gelijk
-    {"Sirene", "Sirene:d=4,o=5,b=109,g=0:~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375"},
-    {"Sirene snel", "SireneSnel:d=8,o=5,b=109,g=0:~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375,~500,~375"}};
 // Hoofdletters en tekens als spatie/streep negeren bij het vergelijken
 bool zelfdeNaam(const char *a, const char *b) {
   for (;;) {
@@ -4897,99 +4970,13 @@ bool zelfdeNaam(const char *a, const char *b) {
     a++, b++;
   }
 }
-String zoekDeuntje(const String &naam) {
-  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
-  if (!naam.length()) return "";
-  for (auto &d : INGEBOUWD)
-    if (zelfdeNaam(naam.c_str(), d[0])) return d[1];
-  char k[4];
-  String gevonden = "";
-  prefs.begin("eigen", true);
-  for (int i = 0; i < MAX_EIGEN && !gevonden.length(); i++) {
-    snprintf(k, sizeof(k), "n%d", i);
-    String n = prefs.getString(k, "");
-    if (n.length() && zelfdeNaam(naam.c_str(), n.c_str())) {
-      snprintf(k, sizeof(k), "r%d", i);
-      gevonden = prefs.getString(k, "");
-    }
-  }
-  prefs.end();
-  if (!gevonden.length() && naam.indexOf(':') > 0) gevonden = naam;  // zelf een RTTTL-tekst meegegeven
-  return gevonden;
-}
-// "t":"..." uit een favoriet (JSON) halen
-String jsonTekst(const String &j, const char *naam) {
-  String z = String("\"") + naam + "\":\"";
-  int p = j.indexOf(z);
-  if (p < 0) return "";
-  String o;
-  for (int i = p + z.length(); i < (int)j.length(); i++) {
-    char c = j[i];
-    if (c == '"') break;
-    if (c == '\\' && i + 1 < (int)j.length()) {
-      char e = j[++i];
-      if (e == 'n') o += '\n';
-      else if (e == 'u' && i + 4 < (int)j.length()) { o += (char)strtol(j.substring(i + 1, i + 5).c_str(), nullptr, 16); i += 4; }
-      else o += e;
-    } else o += c;
-  }
-  return o;
-}
-void snelAntwoord(int code, const char *t) {
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(code, "text/plain; charset=utf-8", t);
-}
-void apiSnel() {
-  Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
-  if (server.hasArg("stop")) {
-    bericht.actief = false;
-    speler.stop();
-    schermOpnieuw = true;
-    snelAntwoord(200, "Gestopt");
-    return;
-  }
-  if (server.hasArg("fav")) {
-    int i = server.arg("fav").toInt() - 1;
-    if (i < 0 || i >= MAX_FAV) { snelAntwoord(400, "Favoriet bestaat niet"); return; }
-    char k[4];
-    snprintf(k, sizeof(k), "f%d", i);
-    prefs.begin("fav", true);
-    String j = prefs.getString(k, "");
-    prefs.end();
-    if (!j.length()) { snelAntwoord(400, "Favoriet is leeg"); return; }
-    String t = jsonTekst(j, "t"), kl = jsonTekst(j, "k"), r = jsonTekst(j, "r");
-    int p = j.indexOf("\"d\":");
-    long duur = p >= 0 ? j.substring(p + 4).toInt() : 60;
-    startBericht(t, kl.c_str(), r.c_str(), duur);
-    snelAntwoord(200, "Op het scherm");
-    return;
-  }
-  String t = server.arg("tekst");
-  t.trim();
-  String r = zoekDeuntje(server.arg("deuntje"));
-  if (!t.length() && !r.length()) { snelAntwoord(400, "Geef tekst= of deuntje= of fav="); return; }
-  String kl = server.hasArg("kleur") ? server.arg("kleur") : String("#ffc800");
-  if (!isHex(kl.c_str()) && kl != "regenboog") kl = "#ffc800";
-  long duur = server.hasArg("duur") ? server.arg("duur").toInt() : 60;
-  if (t.length()) startBericht(t, kl.c_str(), r.c_str(), duur);
-  else { speler.volume(inst.volume); speler.speel(r.c_str()); }
-  snelAntwoord(200, "Op het scherm");
-}
-
-// De feed-taak verstuurt het testbericht (zie wachtRonde), net als alle andere pushberichten. Voorheen gebeurde dat hier, in loop():
-// die heeft een kleinere stapel en het scherm stond stil zolang ntfy.sh niet antwoordde. De app leest de uitslag uit /api/status (5.54).
-void apiPushTest() {
-  if (!inst.pushTopic[0]) { stuurFout("nog geen onderwerp"); return; }
-  if (WiFi.status() != WL_CONNECTED) { stuurFout("geen wifi"); return; }
-  pushTest = 1;
-  stuurOk();
-}
-
 // "Dit is mijn telefoon": het adres van de telefoon die deze pagina open heeft, onthouden.
 void apiTelefoon() {
   String ip = server.client().remoteIP().toString();
   kopie(inst.telIp, ip.c_str(), sizeof(inst.telIp));
-  thuisLaatst = millis();
+  telMacBekend = false;  // bij de volgende controle het MAC-adres van deze telefoon onthouden
+  bewaarMac();
+  gezienNu();
   bewaarInstellingen();
   if (opslagFoutNu) { stuurFout(GEHEUGEN_VOL); return; }
   String o = "{\"ok\":1";
@@ -4997,28 +4984,36 @@ void apiTelefoon() {
   o += '}';
   stuurJson(o);
 }
-// Tv zoeken: probeer bekende poorten van smart-tv's op het ingevulde adres (tv moet AAN staan).
-void apiTvZoek() {
-  String ip = server.hasArg("ip") ? server.arg("ip") : String(inst.tvIp);
-  ip.trim();
-  IPAddress a;
-  if (!a.fromString(ip)) { stuurFout("geen geldig adres"); return; }  // eerst kijken, dan pas onthouden (5.54)
-  kopie(inst.tvIp, ip.c_str(), sizeof(inst.tvIp));
-  uint16_t gevonden = 0;
-  for (uint16_t p : TV_POORTEN) {
-    if (poortOpen(inst.tvIp, p, 300)) { gevonden = p; break; }
+void apiJarigTest() {
+  int i = argGetal("n", 0, MAX_JARIG - 1, 0);
+  if (i >= nJarig) { stuurFout("geen verjaardag op die plek"); return; }
+  jarigBericht(i);
+  stuurOk();
+}
+void apiJarigen() {
+  if (server.method() == HTTP_POST) {
+    if (!server.hasArg("lijst")) { stuurFout("geen lijst"); return; }
+    String l = server.arg("lijst");
+    if (l.length() > MAX_JARIG * 48) { stuurFout("lijst te lang"); return; }
+    zetJarigen(l);
+    if (!bewaarJarigen()) { stuurFout(GEHEUGEN_VOL); return; }
+    schermOpnieuw = true;
+    stuurOk();
+    return;
   }
-  inst.tvPoort = gevonden;
-  bewaarInstellingen();
-  if (!gevonden) { stuurFout("geen antwoord van de tv"); return; }
-  if (opslagFoutNu) { stuurFout(GEHEUGEN_VOL); return; }
-  tvAan = true;
-  String o = "{\"ok\":1";
-  jsGetal(o, "poort", gevonden, true);
-  o += '}';
+  String o = "[";
+  for (int i = 0; i < nJarig; i++) {
+    char d[6];
+    snprintf(d, sizeof(d), "%02d-%02d", jarigen[i].d, jarigen[i].m);
+    o += i ? ",{" : "{";
+    jsVeld(o, "d", d, false);
+    jsGetal(o, "j", jarigen[i].j, true);
+    jsVeld(o, "n", jarigen[i].n, true);
+    o += '}';
+  }
+  o += ']';
   stuurJson(o);
 }
-void apiJarigTest() { jarigBericht(); stuurOk(); }
 // Weeranimatie bekijken zonder op het weer te wachten: soort = regen, sneeuw, onweer, zon, sterren, wolken,
 // mist (of uit), sterkte = 1-3. Staat een minuut op de klok (versie 5.2).
 void apiWeerTest() {
@@ -5509,11 +5504,9 @@ const Route ROUTES[] = {
   {"/api/dag", HTTP_GET, apiDag, nullptr},
   {"/api/overzicht", HTTP_POST, apiOverzichtNu, nullptr},
   {"/api/herhaal", HTTP_POST, apiHerhaal, nullptr},
-  {"/api/snel", HTTP_ANY, apiSnel, nullptr},
-  {"/api/push/test", HTTP_POST, apiPushTest, nullptr},
   {"/api/telefoon", HTTP_POST, apiTelefoon, nullptr},
-  {"/api/tv/zoek", HTTP_POST, apiTvZoek, nullptr},
   {"/api/jarig/test", HTTP_POST, apiJarigTest, nullptr},
+  {"/api/jarigen", HTTP_ANY, apiJarigen, nullptr},
   {"/api/vuurwerk/test", HTTP_POST, apiVuurwerkTest, nullptr},
   {"/api/weer/test", HTTP_POST, apiWeerTest, nullptr},
   {"/api/feest", HTTP_POST, apiFeest, nullptr},
@@ -5747,13 +5740,14 @@ void setup() {
   recent.begin();
   ambuVak = woordPak(19 * 124 * 2, true);
   laadInstellingen();
+  laadJarigen();
   laadPlanning();
   laadTellingen();
   laadLogboek();
   laadSpotify();
   laadStat();
   updLeesStatus();
-  if (!inst.pushTopic[0]) {  // eigen, moeilijk te raden onderwerp voor pushberichten
+  if (!inst.pushTopic[0]) {  // eigen, moeilijk te raden onderwerp voor de bediening onderweg
     snprintf(inst.pushTopic, sizeof(inst.pushTopic), "lichtkrant-%08lx%04lx", (unsigned long)esp_random(), (unsigned long)(esp_random() & 0xffff));
     bewaarInstellingen();
   }
@@ -5767,11 +5761,7 @@ void setup() {
   if (!dma->begin()) Serial.println("FOUT: paneel start niet (geheugen?)");
   scherm = new Scherm128(dma, KETTING_OMGEKEERD, ONDER_GEDRAAID);
   scherm->setTextWrap(false);
-  KLEUR[D_AMBU] = scherm->color565(255, 200, 0);
-  KLEUR[D_BRW] = scherm->color565(255, 70, 50);
-  KLEUR[D_POL] = scherm->color565(70, 150, 255);
-  KLEUR[D_MMT] = scherm->color565(255, 125, 0);
-  KLEUR[D_MELD] = scherm->color565(0, 200, 200);
+  zetDienstKleuren();
   WIT = scherm->color565(255, 255, 255);
   GRIJS = scherm->color565(150, 150, 150);
   ZWART = 0;
@@ -6078,15 +6068,14 @@ void loop() {
   struct TekenMeter { uint32_t b; ~TekenMeter() { meetDeel(4, millis() - b); } } tekenMeter{m4};
 
   uint32_t nu = millis();
-  if (nu - vorigeFrame < (spel ? 20u : 40u)) return;  // tijdens een spel 50 beelden per seconde
+  if (nu - vorigeFrame < 20u) return;  // 50 beelden per seconde, met een vaste maat zodat schuiven niet hapert (5.62)
   bewaak();
   proefperiode();  // ongeveer 25 keer per seconde tekenen
-  vorigeFrame = nu;
+  vorigeFrame = nu - vorigeFrame < 40u ? vorigeFrame + 20u : nu;
 
   if (info != I_GEEN && (int32_t)(nu - infoTot) >= 0) { info = I_GEEN; schermOpnieuw = true; }
   if (bericht.actief && bericht.duurMs && verstreken(nu, bericht.start) >= bericht.duurMs) { bericht.actief = false; schermOpnieuw = true; }
   if (tekening.actief && tekening.duurMs && verstreken(nu, tekening.start) >= tekening.duurMs) { tekening.actief = false; schermOpnieuw = true; }
-  if (effectAan && effectTot && (int32_t)(nu - effectTot) >= 0) stopEffect();
   if (feestTot && (int32_t)(nu - feestTot) >= 0) { feestTot = 0; nieuwjaar = false; showAan = false; vuurRegel1 = vuurRegel2 = nullptr; stopVuurwerk(); schermOpnieuw = true; }
 
   uint32_t w0 = millis();
@@ -6104,44 +6093,67 @@ void loop() {
   if (nieuwjaar && feestTot && !showAan && heeftHuidig && tijdNu().uur == 0) { feestTot = millis() + 60000; stopVuurwerk(); }
   nu = millis();  // deze kunnen net een bericht of melding gestart hebben
   bool instelNu = apModus && instelschermNodig();
-  extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !effectAan && !feestTot && !spel);
+  extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot && !spel);
   spelMeld();
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : effectAan ? S_EFFECT : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
+                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
+  // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm, spel of een effect: dat moet meteen zichtbaar zijn.
+  {
+    static uint32_t vorigeMelding = 0, vorigBericht = 0;
+    static bool eerste = true;
+    static int vorigOverzicht = 0;
+    bool anderDeel = inhoud == S_RUST && vorigeInhoud == S_RUST && rustFase() != vorigOverzicht;
+    vorigOverzicht = rustFase();
+    bool verseMelding = heeftHuidig && huidigStart != vorigeMelding;
+    bool nieuwBeeld = anderDeel || inhoud != vorigeInhoud || (inhoud == S_MELDING && huidigStart != vorigeMelding) || (inhoud == S_BERICHT && bericht.start != vorigBericht);
+    vorigeMelding = huidigStart;
+    vorigBericht = bericht.start;
+    bool rustig = inhoud == S_RUST || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
+                  (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
+    if (nieuwBeeld) {
+      if (inhoud == S_NOOD || (inhoud == S_MELDING && huidig.crit)) stopEffect();
+      if (inhoud == S_MELDING && verseMelding) {
+        int welke = huidig.crit ? 0 : huidig.dienst == D_MMT ? 1 : huidig.grip ? 2 : -1;
+        if (welke >= 0) fxStart(welke);
+        if (schaduwVers) alles = true;
+      }
+      if (rustig && !eerste && inst.overgang && !effectAan && !vuurEff.actief() && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
+        static uint8_t beurt = 0;
+        overgangSoort = inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
+        overgangStart = nu | 1;
+        overgangVer = 0;
+        scherm->houdVast(true);
+        alles = true;
+      } else stopOvergang();
+    }
+    eerste = false;
+  }
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
   muziekGroot = inhoud == S_MUZIEK;
   rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify
-  switch (inhoud) {
+  if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
+  if (!overgangStart || alles) switch (inhoud) {
     case S_INFO:
       if (alles) { if (info == I_VERBONDEN) tekenVerbonden(); else tekenMislukt(); }
       break;
     case S_NOOD:
       tekenNood(nu, alles);
       break;
-    case S_MELDING: {
-      // Inrollen (5.23): een nieuwe melding of update schuift in 450 ms van onderen het scherm in, in plaats van hard te wisselen.
-      // Geen inrollen bij de helikoptervlucht en het opschalingsscherm (die hebben hun eigen beeld).
-      bool eigenBeeld = (inst.heli && huidig.dienst == D_MMT && millis() - huidigStart < HELI_VLUCHT_MS) || (huidig.update && huidig.grip > 0);
-      if (!eigenBeeld && inrolStap(huidigStart, nu, true)) break;
+    case S_MELDING:
       tekenMelding(nu, alles);
       break;
-    }
     case S_INSTELMODUS:
       if (alles || wifiPoging != vorigePoging) tekenInstelmodus();
       break;
     case S_BERICHT:
-      if (inrolStap(bericht.start, nu, false)) break;
       tekenBericht(nu, alles);
-      break;
-    case S_EFFECT:
-      tekenEffect(nu, alles);
       break;
     case S_SPEL:
       tekenSpel(nu, alles);
@@ -6204,7 +6216,8 @@ void loop() {
         vorigeRood = rood;
         vorigeAnim = soort;
         vorigeSterkte = sterkte;
-      } else if (rolActief) {  // letters rollen: elke ronde alleen de strook opnieuw tekenen tot ze stilstaan
+      } else if (bool dp = inst.knipper && (millis() / 500 & 1); !fase && (rolActief || dp != dpUit)) {  // letters rollen: elke ronde alleen de strook opnieuw tekenen tot ze stilstaan
+        if (dp != dpUit) { dpUit = dp; rolBand(klokY, klokY + klokH - 1); }
         rolBandAan = true;
         tekenRust();
         rolBandAan = false;
@@ -6215,6 +6228,7 @@ void loop() {
       break;
     }
   }
+  laagStap(millis());
   vorigePoging = wifiPoging;
   xSemaphoreGive(slot);
   rtcLus = 6;

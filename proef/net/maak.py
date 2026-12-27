@@ -18,6 +18,10 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
     if (server.hasArg("crash")) { nepTimerUit(); abort(); }  // een echte crash, voor de herstartmelding in de app (5.60)
+    if (server.hasArg("lijst")) {  // waar zit het geheugen: elke geheugenstreek, elk blok in gebruik (grootte), en per taak de kleinste stapelruimte ooit
+      extern void nepLijst(bool blokken);
+      nepLijst(server.arg("lijst") == "2");
+    }
     static void *hap[400]; static int nHap = 0;
     if (server.hasArg("vrij")) {  // zoveel kB bruikbaar geheugen overlaten, de rest bezet houden
       size_t doel = server.arg("vrij").toInt() * 1000;
@@ -34,6 +38,13 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
   server.begin();
 ''')
 
+if 'bool telMacBekend' in s:  # 5.62: ?tel=IP doet alsof dit de telefoon is (met &houd=1 blijft het MAC-adres bekend)
+    ruil('    static void *hap[400];', '''    if (server.hasArg("tel")) {
+      kopie(inst.telIp, server.arg("tel").c_str(), sizeof(inst.telIp));
+      if (!server.hasArg("houd")) { telMacBekend = false; thuisLaatst = 0; }
+    }
+    static void *hap[400];''')
+    ruil('  if (er) gezienNu();\n', '  ets_printf("AANWEZIG %u s %s er=%d\\n", (unsigned)(millis() / 1000), inst.telIp, er);\n  if (er) gezienNu();\n')
 if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
     shutil.copy(os.path.join(os.path.dirname(__file__), 'Speur.cpp'), doel)
     ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
@@ -43,7 +54,10 @@ if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
 if 'vaak' in sys.argv:  # zelfde programma, alleen veel vaker beveiligd verbinden (elke 3 s) en de feed elke 4 s
     ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
     s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
-    ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
+    if 'aanwezigVolgende = millis() + 60000;' in s:  # zachter bij tv (tot 5.61)
+        ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
+    if 'volgende = millis() + 10000;\n  uint8_t was = rtcFeed;' in s:  # 5.62: telefoon controleren
+        ruil('volgende = millis() + 10000;\n  uint8_t was = rtcFeed;', 'volgende = millis() + 3000;\n  uint8_t was = rtcFeed;')
     ruil('(wOk ? 15UL * 60 * 1000 : 30UL * 1000)', '3000UL')  # weer elke paar seconden in plaats van elk kwartier
 def ruilIn(bestand, a, b, n=1):
     t = open(f'{doel}/{bestand}').read()
@@ -52,7 +66,7 @@ def ruilIn(bestand, a, b, n=1):
 if 'beeld' in sys.argv:  # /proef/beeld = wat er nu op het scherm staat: 128x64 kleuren van 16 bits (de simulator heeft geen paneel)
     ruilIn('Scherm128.h', 'class Scherm128 : public', 'inline uint32_t *proefBeeld = nullptr;\nclass Scherm128 : public')
     ruilIn('Scherm128.h', '    int16_t kolom = x / 64, rij = y / 32;', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    int16_t kolom = x / 64, rij = y / 32;')
-    ruilIn('Scherm128.h', '    telt_ = true;\n', '    telt_ = true;\n    if (proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
+    ruilIn('Scherm128.h', '    if (!vast_) dma_->fillScreen(kleur);\n', '    if (!vast_) dma_->fillScreen(kleur);\n    if (!vast_ && proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
     ruil('  server.on("/proef", HTTP_GET, []() {', '''  proefBeeld = woordPak(16384, false);
   server.on("/proef/beeld", HTTP_GET, []() {
     server.setContentLength(16384);
@@ -90,11 +104,13 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     for a, b in [('class Scherm128 :', 'extern uint16_t *nepBeeld;\nclass Scherm128 :'),
                  ('    dma_->drawPixel(ketting * 64 + px, py, kleur);', '    nepBeeld[y * 128 + x] = kleur;\n    dma_->drawPixel(ketting * 64 + px, py, kleur);'),
                  ('    int16_t kolom = x / 64, rij = y / 32;', '    if (x < 0 || y < 0 || x > 127 || y > 63) return;\n    int16_t kolom = x / 64, rij = y / 32;'),
-                 ('dma_->fillScreen(kleur);', 'dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur;'),
+                 ('dma_->fillScreen(kleur);', '{ dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur; }'),
                  ('dma_->clearScreen();', 'dma_->clearScreen(); memset(nepBeeld, 0, 16384);')]:
         assert h.count(a) == 1, a
         h = h.replace(a, b)
     open(f'{doel}/Scherm128.h', 'w').write(h)
+if 'traag' in sys.argv:  # 5.62: overgangen 4 s in plaats van 0,45 s, zodat je ze kunt bekijken
+    ruil('#define OVERGANG_MS 450', '#define OVERGANG_MS 4000')
 if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
     ruilIn('Thuis.h', '1200000UL', '60000UL')
     ruilIn('Thuis.h', '180000UL', '15000UL')

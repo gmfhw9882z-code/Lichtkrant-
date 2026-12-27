@@ -135,18 +135,6 @@ uint32_t welkomSinds = 0;
 void welkomKijk(bool er) {  // in de feed-taak, na elke controle van de telefoon
   if (thuisWacht.kijk(er, millis(), isNacht()) && inst.welkomAan) welkomVraag = true;
 }
-void welkomTussendoor() {  // is de telefoon weg, dan elke 15 seconden kijken in plaats van elke minuut: dan komt de groet op tijd
-  static uint32_t volgende = 0;
-  if (!inst.welkomAan || !inst.telIp[0] || (diagBits & 2) || WiFi.status() != WL_CONNECTED) return;
-  if (!thuisWacht.weg(millis()) || !isTijd(millis(), volgende)) return;
-  uint8_t was = rtcFeed;
-  rtcFeed = 14;
-  bool er = poortOpen(inst.telIp, 62078, 1000);
-  if (er) thuisLaatst = millis();
-  welkomKijk(er);
-  volgende = millis() + 15000;
-  rtcFeed = was;
-}
 void tekenHuis(int16_t x, int16_t y, bool licht) {  // 25 breed, 23 hoog
   const uint16_t DAK = rgb(220, 60, 40), MUUR = rgb(150, 120, 90), RAAM = licht ? rgb(255, 210, 90) : rgb(25, 25, 45), DEUR = rgb(110, 55, 20);
   scherm->fillRect(x + 18, y + 1, 3, 6, rgb(130, 60, 45));  // schoorsteen
@@ -156,7 +144,7 @@ void tekenHuis(int16_t x, int16_t y, bool licht) {  // 25 breed, 23 hoog
   scherm->fillRect(x + 15, y + 13, 5, 5, RAAM);
   scherm->fillRect(x + 11, y + 15, 3, 8, DEUR);
 }
-const char *welkomWie() { return inst.welkomNaam[0] ? inst.welkomNaam : strcmp(inst.vjNaam, "JARIG") ? inst.vjNaam : ""; }  // anders de naam van de verjaardag
+const char *welkomWie() { return inst.welkomNaam; }
 void tekenKaartWelkom(uint32_t nu, bool alles) {
   static bool licht = false;
   bool aan = nu - kaartStart >= 700;
