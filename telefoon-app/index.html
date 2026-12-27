@@ -407,7 +407,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
     <select id="nn" aria-label="NL-Alert"><option value="0">Uit</option><option value="1">Alleen in mijn omgeving (tot 10 km)</option><option value="2">Heel Nederland</option></select>
     <div class="instel"><div class="t">Ook 's nachts geluid<small>Anders blijft de sirene tussen de stille uren uit; het scherm knippert wel altijd</small></div><label class="knop"><input type="checkbox" id="nz" aria-label="Ook 's nachts geluid bij noodmeldingen"><span></span></label></div>
     <div class="rij" style="margin-top:8px;gap:8px"><button class="klein" id="noodTest">Test AMBER Alert</button><button class="klein" id="noodTestNl">Test NL-Alert</button><button class="klein rood" id="noodStop">Stop</button></div>
-    <p class="mut" style="margin-top:8px">Omgeving = rond het adres van het weer (Den Bosch). Gewone Burgernet-acties van je buurt hebben geen openbare bron; stuur die door met Seinpost of een iPhone-opdracht (zie Seinpost &gt; Lichtkrant &gt; Noodmeldingen).</p>
+    <p class="mut" style="margin-top:8px">Omgeving = rond het adres van het weer (Den Bosch). Gewone Burgernet-acties van je buurt hebben geen openbare bron; stuur die door met Seinpost (Lichtkrant &gt; Meer &gt; Noodmeldingen).</p>
   </div>
 </details>
 </div>
@@ -493,8 +493,8 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
     <select id="ao"><option value="1">Schuiven</option><option value="2">Oplossen</option><option value="3">Vegen</option><option value="4">Om de beurt</option><option value="0">Geen</option></select>
     <div class="schuif"><div class="kop"><span>Snelheid van de overgang</span><span class="waarde" id="v-as"></span></div><input type="range" aria-label="Snelheid van de overgang" id="as" min="1" max="5" step="1"></div>
     <div class="schuif"><div class="kop"><span>Onderste regel wisselt elke</span><span class="waarde" id="v-rw"></span></div><input type="range" aria-label="Onderste regel wisselt elke" id="rw" min="3" max="30" step="1"></div>
-    <div class="schuif"><div class="kop"><span>Klok per beurt</span><span class="waarde" id="v-kd"></span></div><input type="range" aria-label="Klok per beurt" id="kd" min="10" max="300" step="10"></div>
-    <div class="schuif"><div class="kop"><span>Overzicht per beurt</span><span class="waarde" id="v-od"></span></div><input type="range" aria-label="Overzicht per beurt" id="od" min="5" max="60" step="5"></div>
+    <div class="schuif"><div class="kop"><span>Overzicht van de laatste meldingen</span><span class="waarde" id="v-od"></span></div><input type="range" aria-label="Overzicht van de laatste meldingen" id="od" min="0" max="60" step="5"></div>
+    <div class="schuif"><div class="kop"><span>Klok tussen twee overzichten</span><span class="waarde" id="v-kd"></span></div><input type="range" aria-label="Klok tussen twee overzichten" id="kd" min="10" max="300" step="10"></div>
   </div>
 </details>
 </div>
@@ -577,7 +577,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
     <label class="veld" for="wm">Naam in de groet</label>
     <div class="rij"><input type="text" id="wm" maxlength="20" autocapitalize="characters" autocomplete="off"><button class="klein" id="welkomTest" type="button">Test</button></div>
     <div class="rij" style="margin-top:8px;align-items:center;gap:8px"><button class="klein" id="mijnTel2" type="button">Dit is mijn telefoon</button><span class="mut" id="telInfo2"></span></div>
-    <p class="mut" style="margin:8px 0 0">Doe dit op je eigen iPhone, op de wifi van thuis. Kiest je iPhone later een ander adres, doe het dan opnieuw.</p>
+    <p class="mut" style="margin:8px 0 0">Doe dit op je eigen iPhone, op de wifi van thuis. Zet bij dit wifinetwerk op je iPhone &ldquo;Priv&eacute;-wifi-adres&rdquo; op Vast.</p>
   </div>
 </details>
 <details class="kaart sec" id="s-verj">
@@ -640,7 +640,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
     <div class="schuif"><div class="kop"><span>Weg na zo lang niet gezien</span><span class="waarde" id="v-wd"></span></div><input type="range" aria-label="Weg na zoveel minuten niet gezien" id="wd" min="2" max="30"></div>
     <p class="mut" id="telInfo"></p>
     <button class="klein" id="mijnTel" type="button">Dit is mijn telefoon</button>
-    <p class="mut" style="margin-top:8px">Doe dit op je eigen iPhone, op de wifi van thuis.</p>
+    <p class="mut" style="margin-top:8px">Doe dit op je eigen iPhone, op de wifi van thuis. Zet bij dit wifinetwerk op je iPhone &ldquo;Priv&eacute;-wifi-adres&rdquo; op Vast.</p>
   </div>
 </details>
 <details class="kaart sec" id="s-melodie">
@@ -855,7 +855,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:1,as:3,kd:60,od:15,rw:8,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
@@ -1998,13 +1998,13 @@ function toonRegels(){$("rVoorbeeld").textContent=[1,2,3].map(n=>$("r"+n).value.
 bindSchuif("as",x=>["","rustig","rustiger","gewoon","vlot","snel"][x]);
 bindSchuif("rw",x=>x+" s");
 bindSchuif("kd",x=>x<60?x+" s":Math.floor(x/60)+" min"+(x%60?" "+x%60+" s":""));
-bindSchuif("od",x=>x+" s");
+bindSchuif("od",x=>x?x+" s in beeld":"Uit");
 bindSchuif("nh",x=>x?Math.round(x/96*100)+"%":"Vanzelf");
 $("ao").onchange=()=>zet("ao",+$("ao").value);
 [...$("df").children].forEach(b=>b.onclick=()=>{zet("df",+b.dataset.k);[...$("df").children].forEach(x=>x.classList.toggle("aan",x===b));tekenKlok()});
 function vulEigen(i){
   const g=(k,s)=>i[k]===undefined?s:i[k];
-  $("ao").value=g("ao",1);$("as").zetWaarde(g("as",3));$("rw").zetWaarde(g("rw",8));$("kd").zetWaarde(g("kd",60));$("od").zetWaarde(g("od",15));$("nh").zetWaarde(g("nh",0));
+  $("ao").value=g("ao",4);$("as").zetWaarde(g("as",3));$("rw").zetWaarde(g("rw",6));$("kd").zetWaarde(g("kd",60));$("od").zetWaarde(g("od",0));$("nh").zetWaarde(g("nh",0));
   [...$("df").children].forEach(b=>b.classList.toggle("aan",+b.dataset.k===+g("df",0)));
   DIENST_RIJ.forEach(([k],j)=>{$("c"+j).value=i["c"+j]||DIENST_STANDAARD[k]});pasKleuren();
   [1,2,3].forEach(n=>{$("r"+n).value=g("r"+n,"")});toonRegels();
@@ -2511,7 +2511,7 @@ function toonKort(){
   kort("s-regels",rg?rg+(rg===1?" regel":" regels"):"Geen");
   kort("s-kleuren",eig?eig+" aangepast":"Standaard");
   kort("s-momenten",mom?mom+(mom===1?" moment":" momenten"):"Geen");
-  kort("s-overgang",["Geen overgang","Schuiven","Oplossen","Vegen","Om de beurt"][i.ao===undefined?1:i.ao]);
+  kort("s-overgang",["Geen overgang","Schuiven","Oplossen","Vegen","Om de beurt"][i.ao===undefined?4:i.ao]);
   kort("s-stilte",!i.sa?"Uit":!i.ti?"Aan, maar nog geen telefoon gekozen":S.thuis===0?"Je bent weg: stil":S.thuis===1?"Aan, je bent thuis":"Aan");
   kort("s-onderweg",i.pa?"Aan":"Uit");
   const n=EIGEN.filter(x=>x.r).length;kort("s-melodie",n?n+" van de 8 plekken gebruikt":"");
