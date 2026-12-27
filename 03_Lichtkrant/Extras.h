@@ -1373,7 +1373,14 @@ void apiSpotifyRij() {  // de nummers die hierna komen
     o += '}';
   }
   xSemaphoreGive(slot);
-  o += "]}";
+  o += ']';
+  if (spRecht != (SP_RIJ | SP_DOE)) {  // nog een keer koppelen kan dan zonder de Client ID opnieuw in te vullen (die is niet geheim)
+    Preferences p;
+    p.begin("spot", true);
+    jsVeld(o, "ci", p.getString("ci", "").c_str(), true);
+    p.end();
+  }
+  o += '}';
   stuurJson(o);
 }
 // Stukje voor /api/status

@@ -402,6 +402,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%;corner-shape:rou
       <p><b>Altijd:</b> GitHub (de pagina zelf en de kopie van de meldingen), Brandweer Berkel-Enschot (de meldingen), en Burgernet en public-warning.app (AMBER Alert, Vermist Kind Alert en NL-Alert).</p>
       <p><b>Als je een melding of de kaart opent, of afstanden gebruikt:</b> OpenStreetMap en PDOK (kaart, straat en plaats), Open-Meteo (weer op die plek), RainViewer (regenradar), en openbare servers van Overpass en OSRM (posten en rijtijd). Antwoorden de eerste twee Overpass-servers niet, dan wordt een server van Mail.ru in Rusland gevraagd. De route wordt berekend vanaf de post, niet vanaf jou.</p>
       <p><b>Als je het zelf invult:</b> ntfy.sh (je onderwerp en opdrachten aan je lichtkrant; wie dat onderwerp kent, kan meelezen) en je eigen proxy.</p>
+      <p><b>Als je Spotify koppelt:</b> de lichtkrant zelf vraagt Spotify wat er speelt, haalt daar de albumhoes en de wachtrij op en geeft pauze, volgende en vorige door. De sleutel van die koppeling staat alleen in je lichtkrant.</p>
       <p>Straten opzoeken en de kaart bij ambulance zet je uit bij Kaart en privacy. Meldingen zijn openbare P2000-berichten; Seinpost toont geen namen.</p>
     </div></details>
     <p>Vraag of klopt er iets niet? <a href="https://github.com/gmfhw9882z-code/Lichtkrant-/issues" target="_blank" rel="noopener noreferrer">Meld het op GitHub</a>. Dat bericht is openbaar.</p>
@@ -1202,19 +1203,45 @@ function paInst() {
 }
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 
+// Spotify (5.59). Bedienen en de wachtrij kan alleen thuis: op afstand duurt een opdracht een halve minuut, dan is de Spotify-app sneller.
+const SP_ICOON = { vorige: "M6 5h2.5v14H6zM19 5v14L9.5 12z", pauze: "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z", speel: "M7.5 4.5v15l11.5-7.5z", volgende: "M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z" };
+const SP_FOUT = { 403: "Spotify staat dit nu niet toe", 404: "Spotify is nergens open. Start het eerst op je telefoon", 429: "Spotify vraagt om even te wachten", "-2": "de lichtkrant is te druk, probeer het zo nog eens" };
+let spRij = null, spRijVan = "", spRijT = 0, spBezig = false;
+function spotifyBlok(i) {
+  if (i.mz === undefined) return "";
+  const m = LK.modus === "direct" && LK.s && LK.s.muz, rc = (m && m.st === 1 && m.rc) || 0, iets = m && m.ti && (m.p || m.pz);
+  const kn = (d, n) => `<button class="knop${n === "Pauze" || n === "Afspelen" ? " hoofd" : ""}" data-a="spdoe" data-v="${d}" aria-label="${n}" ${spBezig ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none;width:24px;height:24px"><path d="${SP_ICOON[d]}"/></svg></button>`;
+  let h = "";
+  if (m && m.st === 1) {
+    h += `<p style="overflow-wrap:anywhere">${iets ? `<b>${esc(m.ti)}</b><br>${m.pz ? "Op pauze. " : ""}${esc(m.ar || "")}` : "Er speelt nu niets."}</p>`;
+    if (rc & 2) h += `<div class="vak3">${kn("vorige", "Vorig nummer")}${m.p ? kn("pauze", "Pauze") : kn("speel", "Afspelen")}${kn("volgende", "Volgend nummer")}</div>`;
+    if (rc & 1) h += `<h3>Hierna</h3>${!spRij ? "<p>Laden…</p>" : spRij.length ? spRij.map((x) => `<div class="rij"><span class="l" style="overflow-wrap:anywhere">${esc(x.t)}<small>${esc(x.a)}</small></span></div>`).join("") : `<p>${m.rf ? "De wachtrij ophalen lukt nog niet (fout " + m.rf + ")." : "De wachtrij is leeg."}</p>`}<button class="knop vol" data-a="spdoe" data-v="${m.ro ? "rijuit" : "rij"}" style="margin:8px 0 12px">${m.ro ? "Wachtrij van het scherm halen" : "Wachtrij op het scherm"}</button>`;
+    if (m.rc !== undefined && rc !== 3) h += `<p>Voor de wachtrij en de knoppen moet je Spotify één keer opnieuw koppelen. Dat doe je in <a href="/">de lichtkrant-app</a>, bij Scherm en dan Spotify.</p>`;
+  } else if (m) h += `<p>${m.st === 0 ? "Nog niet gekoppeld." : m.st === 2 ? "De koppeling is verlopen." : "Spotify is nu niet te bereiken."} Koppelen doe je in <a href="/">de lichtkrant-app</a>, bij Scherm en dan Spotify.</p>`;
+  return `<div class="blok" id="lk-spotify"><h2>Spotify</h2>${h}${sw("mz", "Spotify op het scherm", "Welk nummer er speelt; anders staat er gewoon de klok")}${i.mst === undefined ? "" : `<label class="veld" for="mst">Zo staat het nummer op het scherm</label><select id="mst" data-k="mst">${[[1, "Draaiende plaat"], [2, "Albumhoes met voortgangsbalk"], [3, "Om en om: plaat en albumhoes"], [0, "Onder de klok"]].map(([k, n]) => `<option value="${k}" ${(+i.mst || 0) === k ? "selected" : ""}>${n}</option>`).join("")}</select>`}</div>`;
+}
+async function spLaadRij() {  // alleen als het blok te zien is, bij een ander nummer of na 20 seconden
+  const m = LK.modus === "direct" && LK.s && LK.s.muz;
+  if (!m || m.st !== 1 || !(m.rc & 1) || LK.deel !== "klok") return;
+  const van = m.ti + "|" + m.ar + "|" + m.rn;
+  if (van === spRijVan && Date.now() - spRijT < 20000) return;
+  spRijVan = van; spRijT = Date.now();
+  try { spRij = (await lkDirect("/api/spotify/rij")).r || []; lkNu(); } catch (e) { spRijVan = ""; }
+}
 function paKlok() {
+  spLaadRij();
   const i = lkInst(), kt = i.kt === undefined ? -1 : i.kt | 0;
   const kn = (k) => { const o = themaVan(k); if (!o) return ""; return `<button data-a="thema" data-v="${k}" aria-pressed="${kt === k}" aria-label="Thema ${esc(o.naam)}"><b style="color:${o.e === 3 ? "#ff8" : o.t1}">12:34</b><span style="display:block;width:60%;height:4px;border-radius:2px;background:${themaAchtergrond(o)}"></span><span>${esc(o.naam)}</span></button>`; };
   const basis = [...Array(12).keys()].map(kn).join(""), deco = [16, 17, 18, 19, 20, 21, 22, 23].map(kn).join("");
   const eigen = !LK.s ? "" : [12, 13, 14, 15].map((k) => { const o = themaVan(k); return o ? kn(k) + `` : `<button data-a="themanieuw" data-v="${k - 12}" aria-label="Eigen thema maken"><b>+</b><span>nieuw</span></button>`; }).join("");
   const weer = WEER_SOORT.map(([k, n]) => `<button class="chip" data-a="weertest" data-v="${k}">${n}</button>`).join("");
   const vj = String(i.vj || "01-01").split("-"), dagen = Array.from({ length: 31 }, (_, d) => `<option ${d + 1 === +vj[0] ? "selected" : ""}>${d + 1}</option>`).join(""), mnd = MAANDEN.map((m, n) => `<option value="${n + 1}" ${n + 1 === +vj[1] ? "selected" : ""}>${m}</option>`).join("");
-  // versie 5.52: buien, waarschuwingen, reanimatieteller en Spotify (alleen als de lichtkrant ze al kent)
+  // versie 5.52: buien, waarschuwingen, en de reanimatieteller (alleen als de lichtkrant ze al kent)
   const nieuw = i.br === undefined ? "" : `<div class="blok"><h2>Buien en waarschuwingen</h2>${sw("br", "Buienalarm", "Bui op komst onder de klok, en een groot scherm met een grafiek (Buienradar)")}${rng("bm", "Groot scherm zo lang van tevoren", 5, 60, 5)}
     ${sw("wc", "Weerwaarschuwingen", "Code geel, oranje en rood van het KNMI (via MeteoAlarm)")}
     <label class="veld" for="wg">Vanaf welke kleur</label><select id="wg" data-k="wg">${[[1, "Geel"], [2, "Oranje"], [3, "Alleen rood"]].map(([k, n]) => `<option value="${k}" ${(+i.wg || 1) === k ? "selected" : ""}>${n}</option>`).join("")}</select>
-    ${sw("bp", "Piepje erbij", "Kort geluidje bij een bui of een nieuwe code; ’s nachts blijft het stil")}${sw("rt", "Dagen zonder reanimatie", "Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen")}${sw("mz", "Spotify op het scherm", "Welk nummer er speelt. Koppelen doe je thuis in de lichtkrant-app")}${i.mst === undefined ? "" : `<label class="veld" for="mst">Zo staat het nummer op het scherm</label><select id="mst" data-k="mst">${[[1, "Draaiende plaat"], [2, "Albumhoes met voortgangsbalk"], [0, "Onder de klok"]].map(([k, n]) => `<option value="${k}" ${(+i.mst || 0) === k ? "selected" : ""}>${n}</option>`).join("")}</select>`}</div>`;
-  return `${nieuw}<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>${LK.s ? "" : alleenThuis("Eigen thema’s maken of kiezen kan hier niet")}
+    ${sw("bp", "Piepje erbij", "Kort geluidje bij een bui of een nieuwe code; ’s nachts blijft het stil")}${sw("rt", "Dagen zonder reanimatie", "Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen")}</div>`;
+  return `${nieuw}${spotifyBlok(i)}<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>${LK.s ? "" : alleenThuis("Eigen thema’s maken of kiezen kan hier niet")}
     ${kt === 6 ? `<div class="rij"><span class="l">Eigen kleur</span><input type="color" data-k="kk" data-str="1" value="${leesHex(i.kk) || "#ffaa3c"}" aria-label="Kleur van de klok"></div>` : ""}
     <h3>Versieringen</h3><div class="thema">${deco}</div>
     <h3>Cijfers</h3><div class="balk">${[["0", "Gewoon"], ["1", "Digitaal"]].map(([v, n]) => `<button class="chip" data-a="cijfers" data-v="${v}" aria-pressed="${i.ks !== undefined && (i.ks | 0) === +v}">${n}</button>`).join("")}</div>
@@ -1294,6 +1321,18 @@ async function lkLaadDeel() {
 
 /* ------------------------------------------------------------ acties en invoer */
 const lkAct = {
+  async spdoe(d) {
+    if (spBezig) return; spBezig = true; lkNu();
+    try {
+      await lkApi("/api/spotify/doe", { d }); if (navigator.vibrate) navigator.vibrate(20);
+      let m = null;
+      for (let i = 0; i < 14 && d[0] !== "r"; i++) { await new Promise((r) => setTimeout(r, i ? 900 : 500)); try { m = (await lkDirect("/api/status")).muz; if (m.dc !== 1) break; } catch (e) { /* nog eens */ } }
+      if (m && m.dc && m.dc !== 1) toast("Niet gelukt: " + (SP_FOUT[m.dc] || "fout " + m.dc), true);
+      else if (d === "volgende" || d === "vorige") await new Promise((r) => setTimeout(r, 1200));
+      else if (d === "rij") toast("De wachtrij staat op het scherm");
+    } catch (e) { toast("Niet gelukt: " + (e.message || e), true); }
+    spBezig = false; await lkStatus(); lkNu();
+  },
   deel(v) { LK.deel = v; $$("#lk-root [data-a=deel]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === v)); lkNu(); lkLaadDeel(); },
   snel(v) { concept.tekst = v; bewaarConcept(); lkNu(); },
   emoji(v) { if ((concept.tekst + v).length > 100) return toast("Er is geen plek meer in het bericht", true); concept.tekst += v; bewaarConcept(); lkNu(); },
