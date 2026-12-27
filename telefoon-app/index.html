@@ -449,6 +449,8 @@ html.papa nav button{font-size:16px}
     <div class="instel"><div class="t">Volg de zon<small><span id="zonInfo">Overdag feller, na zonsondergang zachter (samen met de lichtsensor)</span></small></div><label class="knop"><input type="checkbox" id="zv" aria-label="Volg de zon"><span></span></label></div>
     <div class="schuif"><div class="kop"><span>Helderheid &rsquo;s nachts</span><span class="waarde" id="v-nh"></span></div><input type="range" aria-label="Helderheid &rsquo;s nachts" id="nh" min="0" max="60" step="1"></div>
     <div class="instel"><div class="t">Scherm uit &rsquo;s nachts<small>In de stille uren die bij Geluid staan</small></div><label class="knop"><input type="checkbox" id="nx" aria-label="Scherm uit &rsquo;s nachts"><span></span></label></div>
+    <div class="instel"><div class="t">Horrormomenten<small>Tussen 00:00 en 04:00, elk uur 1 tot 3 keer iets engs. Zonder geluid.</small></div><label class="knop"><input type="checkbox" id="ho" aria-label="Horrormomenten &rsquo;s nachts"><span></span></label></div>
+    <button class="klein" type="button" id="horrorNu" style="width:100%;margin-top:8px">Laat er nu een zien</button>
   </div>
 </details>
 <details class="kaart sec" id="s-klok">
@@ -882,7 +884,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
@@ -2029,13 +2031,14 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","ho","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("wd",x=>x+" min");
 bindSchuif("bm",x=>x+" min");
 for(const id of ["nv","nn","wg"])$(id).onchange=()=>zet(id,+$(id).value);
 $("noodTest").onclick=()=>api("/api/nood/test",{soort:"amber"}).then(()=>toast("Test AMBER Alert gestuurd"),()=>toast("Geen verbinding"));
 $("noodTestNl").onclick=()=>api("/api/nood/test",{soort:"nl"}).then(()=>toast("Test NL-Alert gestuurd"),()=>toast("Geen verbinding"));
+$("horrorNu").onclick=()=>api("/api/horror",{}).then(()=>toast("Kijk op de lichtkrant..."),e=>toast(e&&e.message||"Dat lukte niet"));
 $("noodStop").onclick=()=>api("/api/nood/stop",{}).then(()=>toast("Gestopt"),()=>toast("Geen verbinding"));
 for(let d=1;d<=31;d++)$("vjDag").append(el("option",{value:String(d).padStart(2,"0"),textContent:d}));
 ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"].forEach((m,i)=>$("vjMaand").append(el("option",{value:String(i+1).padStart(2,"0"),textContent:m})));
@@ -2370,7 +2373,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","ao","as","kd","od","rw","df","dp","nh","nx","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
@@ -2677,7 +2680,7 @@ function toonKort(){
 // ------------------------------------------------------------ zoeken in alle instellingen (5.62)
 const ZOEKT={bericht:"Bericht",meldingen:"Meldingen",scherm:"Scherm",geluid:"Geluid",meer:"Meer"};
 // woorden die mensen ook gebruiken, maar die niet op het scherm staan
-const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit","s-regels":"tekst zelf aftellen dagen countdown eigen","s-kleuren":"kleur ambulance brandweer politie lifeliner","s-momenten":"effect vuurwerk confetti hartjes a0 thuiskomt heel uur","s-overgang":"animatie schuiven oplossen vegen snelheid seconden tijd wisselen","s-klok":"tijd kleur thema lettertype datum nacht rood","s-klokx":"nos krant record teller 22 uur","s-weer":"temperatuur regen sneeuw","s-bui":"knmi code regen onweer storm",
+const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit horror eng spook","s-regels":"tekst zelf aftellen dagen countdown eigen","s-kleuren":"kleur ambulance brandweer politie lifeliner","s-momenten":"effect vuurwerk confetti hartjes a0 thuiskomt heel uur","s-overgang":"animatie schuiven oplossen vegen snelheid seconden tijd wisselen","s-klok":"tijd kleur thema lettertype datum nacht rood","s-klokx":"nos krant record teller 22 uur","s-weer":"temperatuur regen sneeuw","s-bui":"knmi code regen onweer storm",
   "s-muziek":"liedje nummer plaat hoes wachtrij pauze playlist","s-welkom":"thuiskomst groet naam telefoon","s-verj":"jarig jarigen verjaardag kerst oud nieuw feest vuurwerk","s-aanzet":"opstarten starten","s-geluid":"zoemer hard zacht stil mute nacht volume piep","s-soort":"sirene toon alarm piep zoemer",
   "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
   "s-strip":"auto wagen strepen","s-nood":"burgernet amber vermist kind sirene","s-onderweg":"seinpost ntfy afstand buiten onderweg","s-status":"info geheugen crash storing fout verbinding ip adres opnieuw starten reset","s-wifi":"internet netwerk wachtwoord router","s-upd":"update versie firmware bin nieuwe software",
