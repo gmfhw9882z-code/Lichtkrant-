@@ -33,6 +33,15 @@ class Scherm128 : public Adafruit_GFX {
       : Adafruit_GFX(128, 64), dma_(dma), omgekeerd_(omgekeerd), onderGedraaid_(onderGedraaid) {}
 
   void drawPixel(int16_t x, int16_t y, uint16_t kleur) override {
+    if (direct_) {  // het klapbord tekent zijn letters rechtstreeks op het scherm (5.67)
+      if (x >= 0 && y >= 0 && x < 128 && y < 64) rauw(x, y, kleur);
+      return;
+    }
+    if (strooi_) {  // bericht "uit pixels": elk punt komt van een eigen kant aanvliegen (5.67)
+      uint32_t h = (uint32_t)(y * 128 + x) * 2654435761u >> 12;
+      x += ((int)(h % 81) - 40) * strooi_ / 256;
+      y += ((int)((h >> 7) % 61) - 30) * strooi_ / 256;
+    }
     if (x < 0 || y < 0 || x >= 128 || y >= 64) return;
     if (x < kx0_ || x > kx1_ || y < ky0_ || y > ky1_) return;  // buiten het venster (voor schuiftekst)
     if (x < rx0_ || x > rx1_ || y < ry0_ || y > ry1_) return;  // tweede venster (voor rollende letters)
@@ -70,6 +79,8 @@ class Scherm128 : public Adafruit_GFX {
     for (int16_t y = by0_; y <= by1_; y++)
       for (int16_t x = 0; x < 128; x++) zet(x, y, woordLees16(buf_, (size_t)(y - by0_) * 128 + x));
   }
+
+  void strooi(int hoeveel) { strooi_ = hoeveel; }  // 0 = alles op zijn plek, 256 = helemaal uit elkaar
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
     if (telt_) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
@@ -117,10 +128,11 @@ class Scherm128 : public Adafruit_GFX {
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y));
   }
-  // Een stap van de overgang naar het beeld in de kopie. soort 1 schuiven, 2 oplossen, 3 vegen; e loopt van 0 naar 1.
+  // Een stap van de overgang naar het beeld in de kopie. soort 1 schuiven, 2 oplossen, 3 vegen, 5 klapbord; e loopt van 0 naar 1.
   // ver = wat de vorige stap teruggaf.
   int overgang(uint8_t soort, float e, int ver) {
     if (!sch_) return 0;
+    if (soort == 5) return klap((int)(e * 1000), ver);
     if (soort == 2) {  // oplossen: de punten in een door elkaar gehusselde volgorde
       int n = (int)(e * 8192);
       for (int i = ver; i < n; i++) {
@@ -141,6 +153,27 @@ class Scherm128 : public Adafruit_GFX {
     if (n != ver)
       for (int y = 64 - n; y < 64; y++)
         for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y - (64 - n)));
+    return n;
+  }
+  // Klapbord zoals op een oud station (5.67): vakjes van 6 bij 8 ratelen door letters en vallen van links naar rechts op hun plek.
+  int klap(int n, int ver) {
+    int beeld = n / 55;
+    for (int r = 0; r < 8; r++)
+      for (int c = 0; c < 21; c++) {
+        uint32_t h = (uint32_t)(r * 37 + c * 101 + 7) * 2654435761u >> 16;
+        int klaar = 250 + c * 22 + (int)(h % 260), x = 1 + c * 6, y = r * 8;
+        if (n >= klaar) {
+          if (ver < klaar)
+            for (int j = 0; j < 8; j++)
+              for (int i = 0; i < 6; i++) rauw(x + i, y + j, onder(x + i, y + j));
+          continue;
+        }
+        direct_ = true;
+        drawChar(x, y, (unsigned char)(33 + (h + beeld * 7 + c) % 58), 0xC618, 0x2104, 1);
+        direct_ = false;
+        for (int i = 0; i < 6; i++) rauw(x + i, y + 4, 0);  // de vouw in het midden
+      }
+    if (n >= 1000) toonAlles();  // ook de randen naast de vakjes
     return n;
   }
   // Rechtstreeks naar de panelen, zonder kopie, venster of telling
@@ -209,6 +242,8 @@ class Scherm128 : public Adafruit_GFX {
   volatile uint32_t *dek_ = nullptr;  // per punt of er iets overheen ligt, achter de kopie
   uint32_t extra_ = 0;
   bool vast_ = false;
+  bool direct_ = false;
+  int strooi_ = 0;
   int16_t bufRijen_ = 0;
   bool naarBuf_ = false;
   int16_t by0_ = 0, by1_ = 63;

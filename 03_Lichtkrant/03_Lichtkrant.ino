@@ -108,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.67 (27 dec)"
+#define VERSIE "5.68 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -187,6 +187,7 @@ struct Instellingen {
   uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
   uint8_t achtergrond = 0;      // 0 het weer, 1-10 levende achtergrond (ThemaAnim.h, versie 5.64)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
+  bool splitflap = true;        // een nieuwe melding klapt om als een stationsbord (versie 5.67)
   char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
   bool klokGroot = false;       // grote cijfers in rust
   char klokEigen[8] = "#ffaa3c"; // eigen klokkleur (thema 6), "#rrggbb"
@@ -244,7 +245,7 @@ struct Instellingen {
   uint8_t datumStijl = 0;       // 0 lang, 1 kort, 2 geen datum
   bool knipper = false;         // knipperende dubbele punt
   uint8_t helderNacht = 0;      // helderheid van de klok 's nachts, 0 = vanzelf
-  bool horror = true;           // horrormomenten tussen 00:00 en 04:00 (5.67)
+  bool horror = true;           // horrormomenten tussen 00:00 en 04:00 (5.69)
   bool nachtUit = false;        // scherm uit 's nachts (meldingen en berichten blijven)
   char kleurDienst[5][8] = {"", "", "", "", ""};  // AMBU, BRW, POL, MMT, MELD; leeg = standaard
   char regel[3][41] = {"", "", ""};  // eigen regels onder de klok; {25-12} = dagen tot die datum
@@ -283,6 +284,7 @@ struct Bericht {
   uint16_t k565 = 0;
   uint32_t start = 0;
   uint32_t duurMs = 0;  // 0 = tot je op stoppen drukt
+  uint8_t stijl = 0;    // hoe het verschijnt (Stijlen.h, 5.66)
 } bericht;
 Speler speler;
 
@@ -293,11 +295,18 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
 void telMelding(const Melding &m);
+void badgesMelding(const Melding &m);  // Badges.h
+void badgesLaad();
+bool badgeNu(uint32_t nu);
+void tekenBadge(bool alles);
+void tekenStijl(uint32_t nu, bool alles);  // Stijlen.h
+void apiBadges();
+void apiBadgeToon();
 bool niemandThuis();
 void fxStart(int welke);
 void zetDienstKleuren();
@@ -531,6 +540,7 @@ void laadInstellingen() {
   inst.nieuwsAan = prefs.getBool("nk", true);
   inst.wegNa = constrain(prefs.getUChar("wd", 10), 2, 30);
   inst.overgang = constrain(prefs.getUChar("ao", 4), 0, 4);
+  inst.splitflap = prefs.getBool("sf", true);
   inst.schuifStand = constrain(prefs.getUChar("as", 3), 1, 5);
   inst.klokSec = constrain(prefs.getUShort("kd", 60), 10, 300);
   inst.overzichtSec = prefs.getUChar("od", 0);
@@ -668,6 +678,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("nk", inst.nieuwsAan));
   opslagCheck(prefs.putUChar("wd", inst.wegNa));
   opslagCheck(prefs.putUChar("ao", inst.overgang));
+  opslagCheck(prefs.putBool("sf", inst.splitflap));
   opslagCheck(prefs.putUChar("as", inst.schuifStand));
   opslagCheck(prefs.putUShort("kd", inst.klokSec));
   opslagCheck(prefs.putUChar("od", inst.overzichtSec));
@@ -966,6 +977,7 @@ void nieuweMelding(Melding m) {
     tellerVandaag++;
     bewaarTeller();
     telMelding(m);
+    badgesMelding(m);
     laatsteMelding = m;
     heeftLaatste = true;
   }
@@ -2779,7 +2791,7 @@ const char *vuurRegel1 = nullptr, *vuurRegel2 = nullptr;  // andere tekst onder 
 
 // ---------- effecten en overgangen (versie 5.62): beide gebruiken de kopie van het beeld in Scherm128.h
 Effect effEff;
-Effect *effNu = &effEff;  // wat er nu over het beeld speelt: een effect, of een horrormoment (5.67)
+Effect *effNu = &effEff;  // wat er nu over het beeld speelt: een effect, of een horrormoment (5.69)
 bool effectAan = false;
 int8_t effectSoort = -1;
 bool schaduwVers = false;   // het beeld is net alleen in de kopie getekend en moet nog op het scherm
@@ -2787,6 +2799,7 @@ uint32_t overgangStart = 0;  // 0 = geen overgang bezig
 uint8_t overgangSoort = 0;
 int overgangVer = 0;
 #define OVERGANG_MS 450
+#define KLAP_MS 1400  // splitflap
 void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart) scherm->stopSchaduw(); }
 void stopOvergang() {
   if (!overgangStart) return;
@@ -2853,9 +2866,9 @@ void laagStap(uint32_t nu) {
     scherm->toonAlles();
   }
   if (overgangStart) {
-    float e = verstreken(nu, overgangStart) / (float)OVERGANG_MS;
+    float e = verstreken(nu, overgangStart) / (float)(overgangSoort == 5 ? KLAP_MS : OVERGANG_MS);
     if (e > 1) e = 1;
-    e = e * e * (3 - 2 * e);
+    if (overgangSoort != 5) e = e * e * (3 - 2 * e);
     overgangVer = scherm->overgang(overgangSoort, e, overgangVer);
     if (e >= 1) stopOvergang();
     return;
@@ -3777,11 +3790,13 @@ void tekstBericht(const char *s, int16_t x, int16_t y, uint8_t sz, int eerste, u
 }
 
 uint32_t vorigeRegenboog = 0;
+#include "Stijlen.h"  // versie 5.68: typemachine, golven, branden, uit pixels
 void tekenBericht(uint32_t nu, bool alles) {
   if (alles) {
     scherm->fillScreen(ZWART);
     maakOpmaak(bericht.tekst, opm);
   }
+  if (bericht.stijl) { tekenStijl(nu, alles); return; }
   uint8_t sz = opm.sz;
   if (opm.schuif) {
     int16_t w = berichtBreedte(berichtEenRegel, sz);
@@ -3946,7 +3961,7 @@ void regelHelderheid() {
   } else if (inst.zonVolgen) doel = (uint8_t)(doel * zonFactor() + 0.5f);
   if (!felScherm && nachtRoodNu()) doel = doel / 2;  // rode nachtklok: ook gedimd
   if (inst.helderNacht && !felScherm && isNacht()) doel = inst.helderNacht;  // zelf gekozen (5.62)
-  if (effNu != &effEff && doel < 24) doel = 24;  // een horrormoment moet je wel kunnen zien (5.67)
+  if (effNu != &effEff && doel < 24) doel = 24;  // een horrormoment moet je wel kunnen zien (5.69)
   if (doel < 2) doel = 2;
   if (doel > MAX_HELDER) doel = MAX_HELDER;  // nooit boven 96 met één 4A-adapter
   // Stroombegrenzing (5.18): veel wit op het scherm = veel stroom. Volle witte vlakken x helderheid mogen samen niet boven
@@ -4235,6 +4250,7 @@ String bouwStatus() {
   jsVeld(o, "ti", inst.telIp, true);
   jsGetal(o, "wd", inst.wegNa, true);
   jsGetal(o, "ao", inst.overgang, true);
+  jsGetal(o, "sf", inst.splitflap, true);
   jsGetal(o, "as", inst.schuifStand, true);
   jsGetal(o, "kd", inst.klokSec, true);
   jsGetal(o, "od", inst.overzichtSec, true);
@@ -4392,6 +4408,7 @@ void apiInstellingen() {
   if (inst.stilAfwezig && !stilWas) gezienNu();
   inst.wegNa = argGetal("wd", 2, 30, inst.wegNa);
   inst.overgang = argGetal("ao", 0, 4, inst.overgang);
+  inst.splitflap = argGetal("sf", 0, 1, inst.splitflap);
   inst.schuifStand = argGetal("as", 1, 5, inst.schuifStand);
   inst.klokSec = argGetal("kd", 10, 300, inst.klokSec);
   inst.overzichtSec = argGetal("od", 0, 60, inst.overzichtSec);
@@ -4461,6 +4478,7 @@ void startBericht(const String &tekst, const char *kleur, const char *rtttl, lon
   if (duur > 86400) duur = 86400;
   bericht.duurMs = duur * 1000;
   bericht.start = millis();
+  bericht.stijl = 0;
   bericht.actief = true;
   schermOpnieuw = true;
   speler.volume(inst.volume);
@@ -4473,6 +4491,7 @@ void apiBericht() {
   t.trim();
   if (!t.length()) { stuurFout("leeg bericht"); return; }
   startBericht(t, server.arg("kleur").c_str(), server.arg("rtttl").c_str(), server.arg("duur").toInt());
+  bericht.stijl = argGetal("stijl", 0, BS_AANTAL - 1, 0);
   fxStart(6);
   stuurOk();
 }
@@ -5450,6 +5469,8 @@ const Route ROUTES[] = {
   {"/api/inst", HTTP_POST, apiInstellingen, nullptr},
   {"/api/bericht", HTTP_POST, apiBericht, nullptr},
   {"/api/bericht/stop", HTTP_POST, apiBerichtStop, nullptr},
+  {"/api/badges", HTTP_GET, apiBadges, nullptr},
+  {"/api/badges/toon", HTTP_POST, apiBadgeToon, nullptr},
   {"/api/effect", HTTP_POST, apiEffect, nullptr},
   {"/api/effect/stop", HTTP_POST, apiEffectStop, nullptr},
   {"/api/speel", HTTP_POST, apiSpeel, nullptr},
@@ -5636,7 +5657,8 @@ void wifiStap() {
 #include "Extras.h"
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
 #include "Yuki.h"     // huisdier Yuki (5.65)
-#include "Horror.h"   // horrormomenten 's nachts (5.67)
+#include "Badges.h"   // versie 5.68: pixelmedailles
+#include "Horror.h"   // horrormomenten 's nachts (5.69)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -5714,6 +5736,7 @@ void setup() {
   laadJarigen();
   laadPlanning();
   laadTellingen();
+  badgesLaad();
   laadLogboek();
   laadSpotify();
   laadStat();
@@ -5794,7 +5817,7 @@ void setup() {
   zetRoutes(server, ROUTES);
   extrasRoutes();  // versie 5.52
   yukiRoutes();    // versie 5.65
-  horrorRoutes();  // versie 5.67
+  horrorRoutes();  // versie 5.69
   server.onNotFound(nietGevonden);
   server.begin();
 
@@ -6072,13 +6095,13 @@ void loop() {
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
+                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm, spel of een effect: dat moet meteen zichtbaar zijn.
-  horrorStap(nu, inhoud);  // 5.67: 's nachts af en toe iets engs; een melding gaat altijd voor
+  horrorStap(nu, inhoud);  // 5.69: 's nachts af en toe iets engs; een melding gaat altijd voor
   alles = alles || schermOpnieuw;
   schermOpnieuw = false;
   {
@@ -6093,6 +6116,9 @@ void loop() {
     vorigBericht = bericht.start;
     bool rustig = inhoud == S_RUST || inhoud == S_YUKI || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
+    // splitflap (5.68): een verse gewone melding klapt om, ook als de overgangen uit staan
+    bool klap = inst.splitflap && inhoud == S_MELDING && verseMelding && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT);
+    if (inhoud == S_BERICHT && bericht.stijl) rustig = false;  // de stijl van het bericht is zelf al de overgang
     if (nieuwBeeld) {
       if (inhoud == S_NOOD || (inhoud == S_MELDING && huidig.crit)) stopEffect();
       if (inhoud == S_MELDING && verseMelding) {
@@ -6100,9 +6126,9 @@ void loop() {
         if (welke >= 0) fxStart(welke);
         if (schaduwVers) alles = true;
       }
-      if (rustig && !eerste && inst.overgang && !effectAan && !vuurEff.actief() && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
+      if (rustig && !eerste && (inst.overgang || klap) && !effectAan && !vuurEff.actief() && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
         static uint8_t beurt = 0;
-        overgangSoort = inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
+        overgangSoort = klap ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
         overgangStart = nu | 1;
         overgangVer = 0;
         scherm->houdVast(true);
@@ -6114,6 +6140,7 @@ void loop() {
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST && inhoud != S_MUZIEK && inhoud != S_YUKI;
   muziekGroot = inhoud == S_MUZIEK;
+  if (inhoud != S_BERICHT && inhoud != S_RUST) scherm->geefBuf();  // strook van een berichtstijl weer vrij (5.68)
   rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
   if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
   if (!overgangStart || alles) switch (inhoud) {
@@ -6143,6 +6170,9 @@ void loop() {
       break;
     case S_YUKI:
       tekenYuki(nu, alles);
+      break;
+    case S_BADGE:
+      tekenBadge(alles);
       break;
     case S_FEEST:
       if (showAan) tekenShow(nu, alles);
