@@ -13,10 +13,11 @@ def ruil(a, b):
 ruil('#include "Bouw.h"', '#include "NepNet.h"\n#include "Bouw.h"')
 ruil('  laadPlanning();\n  laadTellingen();', '  if (!wifiSsid.length()) { wifiSsid = "PROEF"; wifiPw = "proefproef"; }\n  laadPlanning();\n  laadTellingen();')
 ruil('void herstartMet(const char *reden) {\n', 'void herstartMet(const char *reden) {\n  ets_printf("\\nHERSTART %s ram %u min %u tcp %s\\n", reden, (unsigned)ramVrij(), (unsigned)ramMin(), nepTcp());\n')
+ruil('  bewaarReden(reden);\n  delay(100);\n  ESP.restart();', '  bewaarReden(reden);\n  delay(100);\n  nepTimerUit();\n  ESP.restart();')
 ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verlies=N (procent), ?vrij=N (kB bruikbaar geheugen overlaten; echte wifi eet ook geheugen)
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
-    if (server.hasArg("crash")) abort();  // een echte crash, voor de herstartmelding in de app (5.60)
+    if (server.hasArg("crash")) { nepTimerUit(); abort(); }  // een echte crash, voor de herstartmelding in de app (5.60)
     static void *hap[400]; static int nHap = 0;
     if (server.hasArg("vrij")) {  // zoveel kB bruikbaar geheugen overlaten, de rest bezet houden
       size_t doel = server.arg("vrij").toInt() * 1000;

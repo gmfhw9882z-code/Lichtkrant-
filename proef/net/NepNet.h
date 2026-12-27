@@ -7,6 +7,15 @@
 #include <soc/soc.h>
 #include <esp_random.h>
 #include <esp_heap_caps.h>
+#include <soc/timer_group_reg.h>
+// De simulator zet bij een herstart van binnenuit de esp_timer niet stil; die gaat dan af voor er een functie aan hangt en hij blijft crashen in
+// de opstartcode. De echte chip doet dat wel goed. Daarom hier zelf stilzetten, net voor de herstart (5.60).
+static void nepTimerUit() {
+  portDISABLE_INTERRUPTS();
+  REG_WRITE(TIMG_LACTCONFIG_REG(0), 0);
+  REG_WRITE(TIMG_INT_ENA_TIMERS_REG(0), 0);
+  REG_WRITE(TIMG_INT_CLR_TIMERS_REG(0), 15);
+}
 #define OE(r) (*(volatile uint32_t *)(0x3ff69000 + (r)))
 #define OED(i) ((volatile uint32_t *)(0x3ff69400 + 8 * (i)))
 static volatile int nepVerlies = 0;      // procent, beide richtingen
