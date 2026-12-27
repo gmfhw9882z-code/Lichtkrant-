@@ -452,14 +452,15 @@ void extras2Status(String &o) {
   // zo lang geleden antwoordde de telefoon (minuten), -1 = wordt niet gezocht
   jsGetal(o, "tel", inst.telIp[0] && (inst.stilAfwezig || inst.welkomAan) ? (long)(verstreken(millis(), thuisLaatst) / 60000) : -1, true);
 }
-void extras2Routes() {
-  server.on("/foto", HTTP_GET, paginaExtra);
-  server.on("/api/foto", HTTP_GET, apiFotoHaal);
-  server.on("/api/foto", HTTP_POST, apiFoto, fotoDeelIn);
-  server.on("/api/foto/toon", HTTP_POST, apiFotoToon);
-  server.on("/api/foto/wis", HTTP_POST, apiFotoWis);
-  server.on("/api/welkom/test", HTTP_POST, apiWelkomTest);
-  server.on("/api/week", HTTP_GET, apiWeek);
-  server.on("/api/week/test", HTTP_POST, apiWeekTest);
-  server.on("/api/nieuws/test", HTTP_POST, apiNieuwsTest);
-}
+const Route ROUTES3[] = {
+  {"/foto", HTTP_GET, paginaExtra, nullptr},
+  {"/api/foto", HTTP_GET, apiFotoHaal, nullptr},
+  {"/api/foto", HTTP_POST, apiFoto, fotoDeelIn},
+  {"/api/foto/toon", HTTP_POST, apiFotoToon, nullptr},
+  {"/api/foto/wis", HTTP_POST, apiFotoWis, nullptr},
+  {"/api/welkom/test", HTTP_POST, apiWelkomTest, nullptr},
+  {"/api/week", HTTP_GET, apiWeek, nullptr},
+  {"/api/week/test", HTTP_POST, apiWeekTest, nullptr},
+  {"/api/nieuws/test", HTTP_POST, apiNieuwsTest, nullptr},
+};
+void extras2Routes() { zetRoutes(server, ROUTES3); }

@@ -102,6 +102,7 @@
 #include "Ws.h"        // versie 5.52: snelle verbinding met de telefoon tijdens een spel
 #include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
 #include "Geheugen.h"
+#include "Routes.h"    // versie 5.61: de adressen van de webserver
 #include <new>
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
@@ -5467,6 +5468,60 @@ void nietGevonden() {
   }
   server.send(404, "text/plain", "Niet gevonden");
 }
+void geenIcoon() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); }
+const Route ROUTES[] = {
+  {"/", HTTP_GET, paginaHoofd, nullptr},
+  {"/seinpost", HTTP_GET, paginaSeinpost, nullptr},
+  {"/papa", HTTP_GET, paginaPapa, nullptr},
+  {"/api/papa/status", HTTP_GET, apiPapaStatus, nullptr},
+  {"/api/papa/bericht", HTTP_POST, apiPapaBericht, nullptr},
+  {"/api/papa/bericht/stop", HTTP_POST, apiBerichtStop, nullptr},
+  {"/api/papa/geluid", HTTP_POST, apiPapaGeluid, nullptr},
+  {"/api/papa/effect", HTTP_POST, apiPapaEffect, nullptr},
+  {"/api/papa/effect/stop", HTTP_POST, apiEffectStop, nullptr},
+  {"/api/status", HTTP_GET, apiStatus, nullptr},
+  {"/api/start", HTTP_GET, apiStart, nullptr},
+  {"/favicon.ico", HTTP_GET, geenIcoon, nullptr},
+  {"/api/meldingen", HTTP_GET, apiMeldingen, nullptr},
+  {"/api/inst", HTTP_POST, apiInstellingen, nullptr},
+  {"/api/bericht", HTTP_POST, apiBericht, nullptr},
+  {"/api/bericht/stop", HTTP_POST, apiBerichtStop, nullptr},
+  {"/api/effect", HTTP_POST, apiEffect, nullptr},
+  {"/api/effect/stop", HTTP_POST, apiEffectStop, nullptr},
+  {"/api/speel", HTTP_POST, apiSpeel, nullptr},
+  {"/api/eigen", HTTP_POST, apiEigen, nullptr},
+  {"/api/eigen", HTTP_GET, apiEigenLijst, nullptr},
+  {"/api/fav", HTTP_GET, apiFavLijst, nullptr},
+  {"/api/fav", HTTP_POST, apiFav, nullptr},
+  {"/api/plan", HTTP_GET, apiPlanLijst, nullptr},
+  {"/api/plan", HTTP_POST, apiPlan, nullptr},
+  {"/api/plan/wis", HTTP_POST, apiPlanWis, nullptr},
+  {"/api/test", HTTP_POST, apiTest, nullptr},
+  {"/api/nood", HTTP_POST, apiNood, nullptr},
+  {"/api/nood/test", HTTP_POST, apiNoodTest, nullptr},
+  {"/api/nood/stop", HTTP_POST, apiNoodStop, nullptr},
+  {"/api/herstart", HTTP_POST, apiHerstart, nullptr},
+  {"/api/herstart/gezien", HTTP_POST, apiHerstartGezien, nullptr},
+  {"/api/diag", HTTP_GET, apiDiag, nullptr},
+  {"/api/wifi/scan", HTTP_GET, apiWifiScan, nullptr},
+  {"/api/wifi", HTTP_POST, apiWifi, nullptr},
+  {"/api/wifi/status", HTTP_GET, apiWifiStatus, nullptr},
+  {"/api/dag", HTTP_GET, apiDag, nullptr},
+  {"/api/overzicht", HTTP_POST, apiOverzichtNu, nullptr},
+  {"/api/herhaal", HTTP_POST, apiHerhaal, nullptr},
+  {"/api/snel", HTTP_ANY, apiSnel, nullptr},
+  {"/api/push/test", HTTP_POST, apiPushTest, nullptr},
+  {"/api/telefoon", HTTP_POST, apiTelefoon, nullptr},
+  {"/api/tv/zoek", HTTP_POST, apiTvZoek, nullptr},
+  {"/api/jarig/test", HTTP_POST, apiJarigTest, nullptr},
+  {"/api/vuurwerk/test", HTTP_POST, apiVuurwerkTest, nullptr},
+  {"/api/weer/test", HTTP_POST, apiWeerTest, nullptr},
+  {"/api/feest", HTTP_POST, apiFeest, nullptr},
+  {"/api/otapw", HTTP_POST, apiOtaWachtwoord, nullptr},
+  {"/api/update", HTTP_POST, updateKlaar, updateDeel},
+  {"/api/update/zoek", HTTP_POST, apiUpdateZoek, nullptr},
+  {"/api/update/terug", HTTP_POST, apiTerug, nullptr},
+};
 
 // ===================================================================== wifi
 
@@ -5775,57 +5830,7 @@ void setup() {
 
   const char *kopjes[] = {"If-None-Match"};
   server.collectHeaders(kopjes, 1);
-  server.on("/", HTTP_GET, paginaHoofd);
-  server.on("/seinpost", HTTP_GET, paginaSeinpost);
-  server.on("/papa", HTTP_GET, paginaPapa);
-  server.on("/api/papa/status", HTTP_GET, apiPapaStatus);
-  server.on("/api/papa/bericht", HTTP_POST, apiPapaBericht);
-  server.on("/api/papa/bericht/stop", HTTP_POST, apiBerichtStop);
-  server.on("/api/papa/geluid", HTTP_POST, apiPapaGeluid);
-  server.on("/api/papa/effect", HTTP_POST, apiPapaEffect);
-  server.on("/api/papa/effect/stop", HTTP_POST, apiEffectStop);
-  server.on("/api/status", HTTP_GET, apiStatus);
-  server.on("/api/start", HTTP_GET, apiStart);
-  server.on("/favicon.ico", HTTP_GET, []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); });
-  server.on("/api/meldingen", HTTP_GET, apiMeldingen);
-  server.on("/api/inst", HTTP_POST, apiInstellingen);
-  server.on("/api/bericht", HTTP_POST, apiBericht);
-  server.on("/api/bericht/stop", HTTP_POST, apiBerichtStop);
-  server.on("/api/effect", HTTP_POST, apiEffect);
-  server.on("/api/effect/stop", HTTP_POST, apiEffectStop);
-  server.on("/api/speel", HTTP_POST, apiSpeel);
-  server.on("/api/eigen", HTTP_POST, apiEigen);
-  server.on("/api/eigen", HTTP_GET, apiEigenLijst);
-  server.on("/api/fav", HTTP_GET, apiFavLijst);
-  server.on("/api/fav", HTTP_POST, apiFav);
-  server.on("/api/plan", HTTP_GET, apiPlanLijst);
-  server.on("/api/plan", HTTP_POST, apiPlan);
-  server.on("/api/plan/wis", HTTP_POST, apiPlanWis);
-  server.on("/api/test", HTTP_POST, apiTest);
-  server.on("/api/nood", HTTP_POST, apiNood);
-  server.on("/api/nood/test", HTTP_POST, apiNoodTest);
-  server.on("/api/nood/stop", HTTP_POST, apiNoodStop);
-  server.on("/api/herstart", HTTP_POST, apiHerstart);
-  server.on("/api/herstart/gezien", HTTP_POST, apiHerstartGezien);
-  server.on("/api/diag", HTTP_GET, apiDiag);
-  server.on("/api/wifi/scan", HTTP_GET, apiWifiScan);
-  server.on("/api/wifi", HTTP_POST, apiWifi);
-  server.on("/api/wifi/status", HTTP_GET, apiWifiStatus);
-  server.on("/api/dag", HTTP_GET, apiDag);
-  server.on("/api/overzicht", HTTP_POST, apiOverzichtNu);
-  server.on("/api/herhaal", HTTP_POST, apiHerhaal);
-  server.on("/api/snel", HTTP_ANY, apiSnel);
-  server.on("/api/push/test", HTTP_POST, apiPushTest);
-  server.on("/api/telefoon", HTTP_POST, apiTelefoon);
-  server.on("/api/tv/zoek", HTTP_POST, apiTvZoek);
-  server.on("/api/jarig/test", HTTP_POST, apiJarigTest);
-  server.on("/api/vuurwerk/test", HTTP_POST, apiVuurwerkTest);
-  server.on("/api/weer/test", HTTP_POST, apiWeerTest);
-  server.on("/api/feest", HTTP_POST, apiFeest);
-  server.on("/api/otapw", HTTP_POST, apiOtaWachtwoord);
-  server.on("/api/update", HTTP_POST, updateKlaar, updateDeel);
-  server.on("/api/update/zoek", HTTP_POST, apiUpdateZoek);
-  server.on("/api/update/terug", HTTP_POST, apiTerug);
+  zetRoutes(server, ROUTES);
   extrasRoutes();  // versie 5.52
   server.onNotFound(nietGevonden);
   server.begin();

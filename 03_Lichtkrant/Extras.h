@@ -1465,24 +1465,27 @@ void extrasStatus(String &o) {
   jsGetal(o, "teken", tekening.actief ? tekening.vak : -1, true);  // 9 = de foto
   extras2Status(o);
 }
+const Route ROUTES2[] = {
+  {"/spel", HTTP_GET, paginaExtra, nullptr},
+  {"/teken", HTTP_GET, paginaExtra, nullptr},
+  {"/api/spel", HTTP_GET, apiSpelStatus, nullptr},
+  {"/api/spel/start", HTTP_POST, apiSpelStart, nullptr},
+  {"/api/spel/stop", HTTP_POST, apiSpelStop, nullptr},
+  {"/api/teken", HTTP_GET, apiTekenHaal, nullptr},
+  {"/api/teken", HTTP_POST, apiTeken, tekenDeelIn},
+  {"/api/teken/lijst", HTTP_GET, apiTekenLijst, nullptr},
+  {"/api/teken/toon", HTTP_POST, apiTekenToon, nullptr},
+  {"/api/teken/stop", HTTP_POST, apiTekenStop, nullptr},
+  {"/api/teken/wis", HTTP_POST, apiTekenWis, nullptr},
+  {"/api/bui/test", HTTP_POST, apiBuiTest, nullptr},
+  {"/api/code/test", HTTP_POST, apiCodeTest, nullptr},
+  {"/api/rea", HTTP_POST, apiRea, nullptr},
+  {"/api/spotify", HTTP_POST, apiSpotify, nullptr},
+  {"/api/spotify/los", HTTP_POST, apiSpotifyLos, nullptr},
+  {"/api/spotify/doe", HTTP_POST, apiSpotifyDoe, nullptr},
+  {"/api/spotify/rij", HTTP_GET, apiSpotifyRij, nullptr},
+};
 void extrasRoutes() {
-  server.on("/spel", HTTP_GET, paginaExtra);
-  server.on("/teken", HTTP_GET, paginaExtra);
-  server.on("/api/spel", HTTP_GET, apiSpelStatus);
-  server.on("/api/spel/start", HTTP_POST, apiSpelStart);
-  server.on("/api/spel/stop", HTTP_POST, apiSpelStop);
-  server.on("/api/teken", HTTP_GET, apiTekenHaal);
-  server.on("/api/teken", HTTP_POST, apiTeken, tekenDeelIn);
-  server.on("/api/teken/lijst", HTTP_GET, apiTekenLijst);
-  server.on("/api/teken/toon", HTTP_POST, apiTekenToon);
-  server.on("/api/teken/stop", HTTP_POST, apiTekenStop);
-  server.on("/api/teken/wis", HTTP_POST, apiTekenWis);
-  server.on("/api/bui/test", HTTP_POST, apiBuiTest);
-  server.on("/api/code/test", HTTP_POST, apiCodeTest);
-  server.on("/api/rea", HTTP_POST, apiRea);
-  server.on("/api/spotify", HTTP_POST, apiSpotify);
-  server.on("/api/spotify/los", HTTP_POST, apiSpotifyLos);
-  server.on("/api/spotify/doe", HTTP_POST, apiSpotifyDoe);
-  server.on("/api/spotify/rij", HTTP_GET, apiSpotifyRij);
+  zetRoutes(server, ROUTES2);
   extras2Routes();
 }
