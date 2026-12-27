@@ -248,7 +248,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
 /* De versie voor papa (/papa): dezelfde app en dezelfde knoppen, zonder de instellingen, met grotere tekst. */
 html.papa :is(#s-plaatsen,#s-duur,#s-strip,#s-nood,#s-helder,#s-klok,#s-klokx,#s-regels,#s-kleuren,#s-momenten,#s-overgang,#s-weer,#s-bui,#s-welkom,#s-aanzet,#s-soort,#s-stilte),
 html.papa :is(nav button[data-tab=meer],#t-meer,#zoekRij,#zoekUit,#nieuwKaart,#herPlek,#chips),
-html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
+html.papa #ykStandVak,html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
 html.papa body,html.papa .item,html.papa input,html.papa textarea,html.papa select{font-size:19px}
 html.papa button,html.papa .doorlink,html.papa summary b{font-size:19px}
 html.papa button.hoofd{font-size:21px;height:64px}
@@ -331,6 +331,19 @@ html.papa nav button{font-size:16px}
     <div class="emojis" id="fxEmoji" style="display:flex;flex-wrap:wrap;gap:6px"></div>
     <button class="klein" id="fxStop" type="button" style="width:100%;margin-top:12px">Stop het effect</button>
     <button class="klein" id="feestKnop" type="button" style="width:100%;margin-top:8px">Feestshow van 30 seconden</button>
+  </div>
+</details>
+<details class="kaart sec" id="s-yuki">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="19" cy="10" r="2"/><path d="M8 17c0-3 2-5 4.5-5s4.5 2 4.5 5c0 2-2 2.500-4.500 2.500S8 19 8 17z"/></svg></span><span class="st"><b>Yuki</b><small>Voeren, aaien en spelen met de hond</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut" id="ykInfo">Yuki woont op de lichtkrant.</p>
+    <div class="rij"><button class="klein" type="button" style="flex:1" data-yuki="voer">Voeren</button><button class="klein" type="button" style="flex:1" data-yuki="aai">Aaien</button></div>
+    <div class="rij" style="margin-top:8px"><button class="klein" type="button" style="flex:1" data-yuki="speel">Spelen</button><button class="klein" type="button" style="flex:1" data-yuki="roep">Roepen</button></div>
+    <div id="ykStandVak">
+      <label class="veld">Hoe vaak komt Yuki in beeld</label>
+      <div class="seg" id="ykStand"><button type="button" data-v="0">Niet</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
+      <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts komt ze niet langs.</p>
+    </div>
   </div>
 </details>
 <details class="kaart sec" id="s-spel">
@@ -873,7 +886,7 @@ const demo={
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,h:130,ep:1,ey:1}
 };
 let demoJarigen=[{d:"14-03",j:2008,n:"SAM"},{d:"02-01",j:0,n:"PAPA"}];
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
@@ -882,8 +895,8 @@ const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify
 const VOORAF={};
 // Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
 const PAPA=location.pathname==="/papa";
-const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe"].map(x=>"/api/"+x);
-const papaMag=(pad,data)=>PAPA_MAG.includes(pad)||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
+const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","yuki"].map(x=>"/api/"+x);
+const papaMag=(pad,data)=>PAPA_MAG.includes(pad)&&data.doe!=="stand"||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
   if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
   if(DEMO)return demoApi(pad,data);
@@ -1306,6 +1319,22 @@ function thuisTekst(s){
   const g=s.telz>=0?duurTekst(s.telz):"";
   return s.thuis?"Je telefoon is thuis"+(g?", "+(s.telz<90?"net":g)+" gezien":""):"Je telefoon is weg"+(g?", "+g.replace(" geleden","")+" niet gezien":"");
 }
+// ------------------------------------------------------------ huisdier Yuki (5.65)
+function toonYuki(s){
+  const y=s.yuki;$("s-yuki").hidden=!y;if(!y)return;
+  const hoe=y.h<0?"Yuki heeft nog niet gegeten.":y.h>=840?"Yuki is zielig van de honger!":y.h>=480?"Yuki heeft honger!":y.h<90?"Yuki zit vol.":"Yuki voelt zich prima.";
+  const toen=y.h<0?"":" Laatst gegeten: "+(y.h<60?y.h+" min":Math.floor(y.h/60)+" uur")+" geleden.";
+  $("ykInfo").textContent=hoe+toen+" Vandaag gevoerd: "+(PAPA?"jij ":"papa ")+y.ep+" keer, "+(PAPA?"de ander ":"jij ")+y.ey+" keer.";
+  [...$("ykStand").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.st));
+}
+const YUKI_DOE={voer:"Yuki krijgt eten",aai:"Yuki wordt geaaid",speel:"Yuki gaat spelen",roep:"Yuki komt eraan"};
+async function yukiDoe(data,tekst){
+  try{const j=await api("/api/yuki",data);toast(j.vol?"Yuki zit nog vol":tekst);ververs().catch(e=>console.error(e))}
+  catch(e){toast("Niet gelukt: "+e.message)}
+}
+document.querySelectorAll("[data-yuki]").forEach(b=>b.onclick=()=>yukiDoe({doe:b.dataset.yuki,wie:PAPA?"papa":"ik"},YUKI_DOE[b.dataset.yuki]));
+[...$("ykStand").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"stand",v:b.dataset.v},"Bewaard"));
+
 function toonStatus(s){
   const r=[];
   r.push(["Wifi",s.modus==="ap"?"instelmodus ("+esc(s.ssid)+")":esc(s.ssid)+" "+balk(s.rssi)+' <span class="mut">'+s.rssi+" dBm</span>"]);
@@ -2569,7 +2598,7 @@ async function toonStand(s,echt){
   if(eerste){if(s.modus==="ap"){$("apUitleg").hidden=false;kiesTab("wifi")}else laadOpen()}
 }
 function toonRest(s){
-  toonStatus(s);toonExtra(s);if(klokBeweegt())tekenKlok();
+  toonStatus(s);toonExtra(s);toonYuki(s);if(klokBeweegt())tekenKlok();
   $("otaWaarschuwing").hidden=!s.otaStd;
   toonUpdate(s);
   const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -2652,7 +2681,7 @@ const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit",
   "s-muziek":"liedje nummer plaat hoes wachtrij pauze playlist","s-welkom":"thuiskomst groet naam telefoon","s-verj":"jarig jarigen verjaardag kerst oud nieuw feest vuurwerk","s-aanzet":"opstarten starten","s-geluid":"zoemer hard zacht stil mute nacht volume piep","s-soort":"sirene toon alarm piep zoemer",
   "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
   "s-strip":"auto wagen strepen","s-nood":"burgernet amber vermist kind sirene","s-onderweg":"seinpost ntfy afstand buiten onderweg","s-status":"info geheugen crash storing fout verbinding ip adres opnieuw starten reset","s-wifi":"internet netwerk wachtwoord router","s-upd":"update versie firmware bin nieuwe software",
-  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest","s-spel":"game pong snake plaatje teken foto"};
+  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest","s-spel":"game pong snake plaatje teken foto","s-yuki":"hond huisdier voeren eten aaien spelen"};
 const nrm=t=>" "+t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 let zoekLijst=null;
 function maakZoek(){  // één keer, bij het eerste gebruik
@@ -2726,7 +2755,8 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.64",NIEUW=[
+const NIEUW_VAN="5.65",NIEUW=[
+  ["Yuki woont op de lichtkrant","Voeren, aaien, spelen en roepen","s-yuki"],
   ["Levende achtergronden","Skyline van Den Bosch, lavalamp, aquarium en meer","s-klok"],
   ["Nieuwe effecten en kleurthema\u2019s","Raket, ufo, vissen, vlinders, matrix en vuur","s-effect"],
   ["Snel sturen","Eén tik op een knop en het staat op het scherm",()=>kiesTab("bericht")],

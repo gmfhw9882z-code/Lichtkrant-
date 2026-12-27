@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.64 (27 dec)"
+#define VERSIE "5.65 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -293,7 +293,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -325,6 +325,8 @@ bool reaRegel(char *b, size_t n);
 bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &dringend);
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
+void yukiStatus(String &o);
+void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
 void welkomKijk(bool er);
@@ -4280,6 +4282,7 @@ String bouwStatus() {
   jsGetal(o, "sn", noodLaatsteNl ? (long)(verstreken(millis(), noodLaatsteNl) / 1000) : -1, true);
   o += '}';
   extrasStatus(o);  // buien, weercodes, dagen zonder reanimatie, muziek, spel, plaatje (5.52)
+  yukiStatus(o);
   o += '}';
   return o;
 }
@@ -5610,6 +5613,7 @@ void wifiStap() {
 // ===================================================================== buienalarm, weercodes, reanimatieteller, spellen, plaatjes en Spotify (5.52)
 #include "Extras.h"
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
+#include "Yuki.h"     // huisdier Yuki (5.65)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -5766,6 +5770,7 @@ void setup() {
   server.collectHeaders(kopjes, 1);
   zetRoutes(server, ROUTES);
   extrasRoutes();  // versie 5.52
+  yukiRoutes();    // versie 5.65
   server.onNotFound(nietGevonden);
   server.begin();
 
@@ -6043,7 +6048,7 @@ void loop() {
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
                 : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
-                : muziekVol() ? S_MUZIEK : S_RUST;
+                : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
@@ -6058,7 +6063,7 @@ void loop() {
     bool nieuwBeeld = anderDeel || inhoud != vorigeInhoud || (inhoud == S_MELDING && huidigStart != vorigeMelding) || (inhoud == S_BERICHT && bericht.start != vorigBericht);
     vorigeMelding = huidigStart;
     vorigBericht = bericht.start;
-    bool rustig = inhoud == S_RUST || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
+    bool rustig = inhoud == S_RUST || inhoud == S_YUKI || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
     if (nieuwBeeld) {
       if (inhoud == S_NOOD || (inhoud == S_MELDING && huidig.crit)) stopEffect();
@@ -6079,9 +6084,9 @@ void loop() {
     eerste = false;
   }
   vorigeInhoud = inhoud;
-  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
+  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK && inhoud != S_YUKI;
   muziekGroot = inhoud == S_MUZIEK;
-  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
   if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
   if (!overgangStart || alles) switch (inhoud) {
     case S_INFO:
@@ -6107,6 +6112,9 @@ void loop() {
       break;
     case S_TEKENING:
       tekenTekening(alles);
+      break;
+    case S_YUKI:
+      tekenYuki(nu, alles);
       break;
     case S_FEEST:
       if (showAan) tekenShow(nu, alles);

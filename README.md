@@ -35,6 +35,8 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Pagina voor een huisgenoot**: `http://lichtkrant.local/papa` is dezelfde app zonder de instellingen (indeling, kleuren, plaatsen, wifi,
   updates): wel berichten, effecten, spelen, tekenen, foto, meldingen bekijken, muziek bedienen en geluid. Het is geen slot: wie het gewone
   adres opent, ziet alles.
+- **Huisdier Yuki**: de hond woont op het scherm en komt af en toe langs. Voeren, aaien, spelen en roepen kan in de app en op
+  `/papa`; je kunt haar ook altijd naast de klok zetten.
 - **Herstartmelding**: start de lichtkrant vanzelf opnieuw op, dan staat in de app waarom en wanneer, met een knop om de gegevens te kopiëren.
 - **Spotify**: welk nummer er speelt: een draaiende plaat, de albumhoes met een voortgangsbalk, om en om, of onder de klok. Het volgende
   nummer staat erbij, de wachtrij kan op het scherm, en in de app zitten vorige, pauze en volgende.
