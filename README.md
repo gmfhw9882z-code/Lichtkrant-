@@ -8,6 +8,12 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify, spellen) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.64: levende achtergronden en meer effecten
+
+- Scherm > Klok: kies een levende achtergrond (aquarium, ruimte, matrixregen, kampvuur, herfst, noorderlicht, zwaailicht, vuurvliegjes, lavalamp of de skyline van Den Bosch met de Sint-Jan). Hij past bij elk klokthema en komt in plaats van het weer op de achtergrond. Bij de skyline kleurt de lucht mee met de echte zon.
+- Acht nieuwe kleurthema's (oceaan, ruimte, matrix, vuur, herfst, noorderlicht, politie, vuurvliegje).
+- Zeven nieuwe effecten: raket, ufo, vissen, vlinders, waterkringen, matrix en vuur.
+
 ## Extra onderdelen
 
 - **Effecten**: vuurwerk, confetti, ballonnen en meer spelen een keer over wat er al op het scherm staat.
