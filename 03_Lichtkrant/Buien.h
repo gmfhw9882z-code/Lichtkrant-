@@ -20,8 +20,6 @@ struct Buien {
 };
 enum BuiSoort : uint8_t { BUI_DROOG = 0, BUI_KOMT = 1, BUI_NU = 2 };
 
-static inline float buiMm(uint8_t v) { return v ? powf(10.0f, ((int)v - 109) / 32.0f) : 0; }
-
 // Leest het antwoord. false = onleesbaar (dan blijft de vorige stand staan).
 static bool buiLees(const char *s, Buien &b) {
   Buien nieuw;

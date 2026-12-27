@@ -2560,7 +2560,6 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   x += tekstBreedte("C", 1);
   if (regen[0]) tekst(regen, x + 6, y, 1, rood ? DATUM : rgb(90, 160, 255));
 }
-void tekenWeerRegel(int16_t y, bool rood) { tekenWeerRegelSnap(weerNu(), y, rood, true); }
 
 // ---------- opstarten: zelftest van alle leds en kleuren, daarna de ambulance die het scherm op rijdt
 void zelftest() {
@@ -2731,7 +2730,6 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
   for (int r = 0; r < 19; r++)
     for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, woordLees16(ambuVak, r * 124 + c));
 }
-void tekenAmbulance(int16_t x0, bool zwaai, uint32_t nu) { tekenVoertuig(D_AMBU, x0, zwaai, nu); }
 
 // ---------- Lifeliner vliegt over het scherm (eerste 2,5 seconde van een MMT-melding)
 const uint32_t HELI_VLUCHT_MS = 2500;
@@ -4904,15 +4902,6 @@ void apiHerhaal() {
 }
 
 // Hoofdletters en tekens als spatie/streep negeren bij het vergelijken
-bool zelfdeNaam(const char *a, const char *b) {
-  for (;;) {
-    while (*a && !isalnum((unsigned char)*a)) a++;
-    while (*b && !isalnum((unsigned char)*b)) b++;
-    if (!*a || !*b) return !*a && !*b;
-    if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
-    a++, b++;
-  }
-}
 // "Dit is mijn telefoon": het adres van de telefoon die deze pagina open heeft, onthouden.
 void apiTelefoon() {
   String ip = server.client().remoteIP().toString();

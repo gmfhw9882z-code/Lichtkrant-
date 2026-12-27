@@ -68,6 +68,25 @@ int codesFout = 0;
 WeerCodeGemeld codeGemeld;  // wat al een keer groot op het scherm stond
 uint32_t codeHerhaal = 0;
 
+// Leest een antwoord in blokken tot neem() false geeft, de server stil valt (stil ms) of de tijd (duur ms) om is.
+template <class Neem> void leesStroom(HTTPClient &http, uint32_t duur, uint32_t stil, Neem neem) {
+  WiFiClient *st = http.getStreamPtr();
+  uint8_t blok[256];
+  uint32_t t0 = millis(), data = t0;
+  while (millis() - t0 < duur) {
+    int a = st->available();
+    if (a <= 0) {
+      if (!http.connected() || millis() - data > stil) break;
+      vTaskDelay(pdMS_TO_TICKS(5));
+      continue;
+    }
+    int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
+    if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+    data = millis();
+    if (!neem(blok, k)) break;
+  }
+}
+
 bool haalCodes() {
   codesFout = netMag();
   if (codesFout) return false;
@@ -84,25 +103,15 @@ bool haalCodes() {
   if (!http.begin(veilig, url)) { codesFout = -1; return false; }
   int code = http.GET();
   if (code != 200) { codesFout = code ? code : -1; http.end(); return false; }
-  WiFiClient *st = http.getStreamPtr();
   WeerCodeLezer l;
   l.begin(atof(WEER_LAT), atof(WEER_LON), WEER_PROVINCIE, (uint32_t)time(nullptr));
-  uint8_t blok[256];
-  uint32_t t0 = millis(), data = t0, totaal = 0;
-  while (!l.compleet && millis() - t0 < 25000 && totaal < 1500000) {
-    int a = st->available();
-    if (a <= 0) {
-      if (!http.connected() || millis() - data > 5000) break;
-      vTaskDelay(pdMS_TO_TICKS(5));
-      continue;
-    }
-    int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
-    if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-    data = millis();
+  uint32_t totaal = 0;
+  leesStroom(http, 25000, 5000, [&](const uint8_t *blok, int k) {
     totaal += k;
     l.lees(blok, k);
     if ((totaal & 0x7FF) < (uint32_t)k) vTaskDelay(1);  // elke 2 kB even ruimte voor de rest van CPU 0
-  }
+    return !l.compleet && totaal < 1500000;
+  });
   http.end();
   if (!l.compleet) { codesFout = -4; return false; }
   Serial.printf("Weercodes: %d in de feed, %d voor ons (%lu bytes)\n", l.gelezen, l.n, (unsigned long)totaal);
@@ -116,9 +125,6 @@ bool haalCodes() {
 }
 const uint32_t CODE_VOORUIT = 12UL * 3600;  // een waarschuwing die binnen 12 uur ingaat, tonen we al
 bool codesVers() { return inst.codeAan && codesOk && verstreken(millis(), codesWanneer) <= 3UL * 3600 * 1000 && tijdGeldig(); }
-int codeNu() {  // plek in codes[] van de belangrijkste waarschuwing, of -1
-  return codesVers() ? wcKies(codes, nCodes, (uint32_t)time(nullptr), CODE_VOORUIT, inst.codeVanaf) : -1;
-}
 // Welke waarschuwing moet nu een eigen kaart krijgen? Elke waarschuwing één keer, de ergste eerst; daarna komt oranje of rood dat nu geldt
 // elk half uur terug. 's Nachts alleen rood. -1 = geen.
 int codeKaart(uint32_t nu, bool &nieuw) {
@@ -338,21 +344,10 @@ int spVraag(const char *soort, const char *pad, MuziekLezer::OpNummer op, long &
   if (code == 200 && lees) {
     MuziekLezer &l = spLezer;
     l.begin(op);
-    WiFiClient *st = http.getStreamPtr();
-    uint8_t blok[256];
-    uint32_t t1 = millis(), data = t1;
-    while (!l.klaar && millis() - t1 < 10000) {
-      int a = st->available();
-      if (a <= 0) {
-        if (!http.connected() || millis() - data > 4000) break;
-        vTaskDelay(pdMS_TO_TICKS(5));
-        continue;
-      }
-      int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
-      if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-      data = millis();
+    leesStroom(http, 10000, 4000, [&](const uint8_t *blok, int k) {
       l.lees(blok, k);
-    }
+      return !l.klaar;
+    });
     if (!l.klaar) code = -4;
   }
   http.end();
@@ -533,25 +528,14 @@ int haalHoesNu(uint32_t *jpg, size_t plek, size_t &n) {  // 0 = gelukt
   if (!http.begin(veilig, muziek.hoes)) return -1;
   int code = http.GET();
   if (code == 200) {
-    WiFiClient *st = http.getStreamPtr();
     int moet = http.getSize();
-    uint8_t blok[256];
-    uint32_t t0 = millis(), data = t0;
     code = moet > (int)plek ? -4 : 0;
-    while (!code && millis() - t0 < 10000 && (moet < 0 || (int)n < moet)) {
-      int a = st->available();
-      if (a <= 0) {
-        if (!http.connected() || millis() - data > 4000) break;
-        vTaskDelay(pdMS_TO_TICKS(5));
-        continue;
-      }
-      int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
-      if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-      data = millis();
-      if (n + k > plek) { code = -4; break; }
+    if (!code) leesStroom(http, 10000, 4000, [&](const uint8_t *blok, int k) {
+      if (n + k > plek) { code = -4; return false; }
       for (int i = 0; i < k; i++) woordZet8(jpg, n + i, blok[i]);
       n += k;
-    }
+      return moet < 0 || (int)n < moet;
+    });
     if (!code && (n < 200 || (moet > 0 && (int)n < moet))) code = -4;
   } else if (!code) code = -1;
   http.end();
