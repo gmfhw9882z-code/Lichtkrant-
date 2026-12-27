@@ -1620,7 +1620,7 @@ async function spLaadRij(m){  // alleen als de kaart open staat, bij een ander n
   }catch(e){spRijVan=""}
 }
 function toonSpNu(m){
-  const gekoppeld=m.st===1&&m.rc!==undefined,rij=gekoppeld&&!!(m.rc&1),doe=gekoppeld&&!!(m.rc&2),iets=!!m.ti&&!!(m.p||m.pz);
+  const gekoppeld=m.st===1&&m.rc!==undefined&&!!S.inst.mz,rij=gekoppeld&&!!(m.rc&1),doe=gekoppeld&&!!(m.rc&2),iets=!!m.ti&&!!(m.p||m.pz);
   $("spNu").hidden=!gekoppeld;$("spMeer").hidden=!gekoppeld||m.rc===3;
   $("spTi").textContent=iets?m.ti:"Er speelt nu niets";$("spAr").textContent=iets?(m.pz?"Op pauze. ":"")+(m.ar||""):"";
   $("spKnop").hidden=!doe;$("spRijVak").hidden=!rij;

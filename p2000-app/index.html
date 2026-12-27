@@ -1212,7 +1212,8 @@ function spotifyBlok(i) {
   const m = LK.modus === "direct" && LK.s && LK.s.muz, rc = (m && m.st === 1 && m.rc) || 0, iets = m && m.ti && (m.p || m.pz);
   const kn = (d, n) => `<button class="knop${n === "Pauze" || n === "Afspelen" ? " hoofd" : ""}" data-a="spdoe" data-v="${d}" aria-label="${n}" ${spBezig ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none;width:24px;height:24px"><path d="${SP_ICOON[d]}"/></svg></button>`;
   let h = "";
-  if (m && m.st === 1) {
+  if (m && m.st === 1 && !i.mz) h = "";  // staat uit: dan vraagt de lichtkrant ook niets aan Spotify
+  else if (m && m.st === 1) {
     h += `<p style="overflow-wrap:anywhere">${iets ? `<b>${esc(m.ti)}</b><br>${m.pz ? "Op pauze. " : ""}${esc(m.ar || "")}` : "Er speelt nu niets."}</p>`;
     if (rc & 2) h += `<div class="vak3">${kn("vorige", "Vorig nummer")}${m.p ? kn("pauze", "Pauze") : kn("speel", "Afspelen")}${kn("volgende", "Volgend nummer")}</div>`;
     if (rc & 1) h += `<h3>Hierna</h3>${!spRij ? "<p>Laden…</p>" : spRij.length ? spRij.map((x) => `<div class="rij"><span class="l" style="overflow-wrap:anywhere">${esc(x.t)}<small>${esc(x.a)}</small></span></div>`).join("") : `<p>${m.rf ? "De wachtrij ophalen lukt nog niet (fout " + m.rf + ")." : "De wachtrij is leeg."}</p>`}<button class="knop vol" data-a="spdoe" data-v="${m.ro ? "rijuit" : "rij"}" style="margin:8px 0 12px">${m.ro ? "Wachtrij van het scherm halen" : "Wachtrij op het scherm"}</button>`;

@@ -286,7 +286,7 @@ bool spVernieuw() {
   }
   int s = antw.indexOf("\"scope\"");  // welke toestemmingen heeft deze koppeling? Een koppeling van voor 5.59 mag alleen zien wat er speelt
   String mag = s < 0 ? String("") : antw.substring(s, antw.indexOf('"', antw.indexOf('"', s + 7) + 1));
-  spRecht = (mag.indexOf("user-read-playback-state") >= 0 ? SP_RIJ : 0) | (mag.indexOf("user-modify-playback-state") >= 0 ? SP_DOE : 0);
+  spRecht = (s < 0 || mag.indexOf("user-read-playback-state") >= 0 ? SP_RIJ : 0) | (s < 0 || mag.indexOf("user-modify-playback-state") >= 0 ? SP_DOE : 0);  // zegt Spotify het er niet bij: gewoon proberen
   spToken = at;
   spTokenTot = millis() + (uint32_t)(geldig > 120 ? geldig - 60 : 60) * 1000UL;
   return true;
