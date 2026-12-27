@@ -13,6 +13,7 @@
 #include "Muziek.h"
 #include "MuziekBeeld.h"
 #include "Spel.h"
+#include "Herstart.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
 
@@ -473,7 +474,60 @@ static void testSpel() {
   CHECK(s.fase == SF_SPEEL);
   delete a;
 }
+static bool heeft(const char *regel, uint8_t soort, const char *woord) {  // uitleg van deze startregel: soort en een woord eruit
+  HerstartUitleg u = herstartUitleg(regel);
+  return u.soort == soort && strstr(u.tekst, woord);
+}
+static void testHerstart() {
+  // zelf gedaan: hier hoeft de app niets over te zeggen
+  for (const char *r : {"b160 software: app hp90k min40k bl60k up12m", "b160 software: update hp90k min40k bl60k up800m", "b160 software: update uit app hp9k min4k bl6k up1m",
+                        "b160 software: update van computer hp9k min4k bl6k up1m", "b160 software: terug naar vorige versie hp9k min4k bl6k up1m"})
+    CHECK(herstartUitleg(r).soort == HS_ZELF);
+  // van buiten: stroom, knop, wifi. Er staat bij wat je zelf kunt nakijken
+  CHECK(heeft("b160 stroom aan", HS_BUITEN, "stroom"));
+  CHECK(heeft("b160 spanning te laag", HS_BUITEN, "spanning"));
+  CHECK(heeft("b160 reset-knop", HS_BUITEN, "resetknop"));
+  CHECK(heeft("b160 software: wifi 10 min weg hp90k min40k bl60k up30m", HS_BUITEN, "wifi"));
+  for (const char *r : {"b160 stroom aan", "b160 spanning te laag", "b160 software: wifi 10 min weg hp9k min4k bl6k up30m"}) CHECK(herstartUitleg(r).raad[0]);
+  // fouten in het programma
+  CHECK(heeft("b160 software: geheugen op hp40k min3k bl20k up1449m", HS_FOUT, "geheugen"));
+  CHECK(heeft("b160 software: heap kapot hp40k min3k bl20k up1449m", HS_FOUT, "geheugen"));
+  CHECK(heeft("b160 software: beeld vast hp40k min3k bl20k up1449m", HS_FOUT, "beeld"));
+  CHECK(heeft("b160 software: feed-taak vast hp40k min3k bl20k up1449m", HS_FOUT, "meldingen"));
+  CHECK(heeft("b160 software: ota-fout hp40k min3k bl20k up1449m", HS_FOUT, "Bijwerken"));
+  CHECK(heeft("b160 software: terug mislukt hp40k min3k bl20k up1449m", HS_FOUT, "vorige versie"));
+  CHECK(heeft("b160 crash L2F3P100 up1449m stk5000/4000", HS_FOUT, "crash"));
+  CHECK(heeft("b160 waakhond taak L2F3P100 up1449m stk5000/4000", HS_FOUT, "reageerde"));
+  CHECK(heeft("b160 software", HS_FOUT, "reden"));
+  // een reden die (nog) niet in de lijst staat, wordt nooit verzwegen
+  CHECK(herstartUitleg("b160 software: iets nieuws hp40k min3k bl20k up5m").soort == HS_FOUT);
+  CHECK(herstartUitleg("b160 onbekend").soort == HS_FOUT && herstartUitleg("").soort == HS_FOUT);
+  // hoe lang hij ervoor aan stond
+  CHECK(herstartMinuten("b160 software: geheugen op hp40k min3k bl20k up1449m") == 1449);
+  CHECK(herstartMinuten("b160 crash L2F3P100 up0m stk5000/4000") == 0);
+  CHECK(herstartMinuten("b160 stroom aan") == -1 && herstartMinuten("b160 software: update up") == -1 && herstartMinuten("") == -1);
+
+  HerstartStand s = {};
+  CHECK(!herstartErbij(s, "b160 software: app hp9k min4k bl6k up1m") && s.n == 0);       // zelf gedaan telt niet
+  CHECK(herstartErbij(s, "b160 stroom aan") && s.n == 1 && !strcmp(s.regel, "b160 stroom aan"));
+  s.wanneer = 1798000000;
+  CHECK(herstartErbij(s, "b160 crash L2F3P100 up9m stk1/1") && s.n == 2 && strstr(s.regel, "crash") && s.wanneer == 0);  // van deze is de tijd nog niet bekend
+  s.wanneer = 1798000500;
+  // stekker eruit na een crash: de crash blijft staan, anders zie je hem nooit
+  CHECK(!herstartErbij(s, "b160 stroom aan") && s.n == 3 && strstr(s.regel, "crash") && s.wanneer == 1798000500);
+  CHECK(!herstartErbij(s, "b161 software: update hp9k min4k bl6k up1m") && s.n == 3 && strstr(s.regel, "crash"));
+  CHECK(herstartErbij(s, "b161 software: geheugen op hp9k min4k bl6k up1m") && s.n == 4 && strstr(s.regel, "geheugen"));
+  s.n = 0;  // weggetikt: dan telt de oude fout niet meer mee
+  CHECK(herstartErbij(s, "b161 stroom aan") && s.n == 1 && strstr(s.regel, "stroom"));
+  s.n = 65535;
+  herstartErbij(s, "b161 stroom aan");
+  CHECK(s.n == 65535);
+  std::string lang = "b161 software: " + std::string(200, 'x');
+  s.n = 0;
+  CHECK(herstartErbij(s, lang.c_str()) && strlen(s.regel) == sizeof(s.regel) - 1);
+}
 int main(int argc, char **argv) {
+  testHerstart();
   testTijd();
   testAfkappen();
   testMeldingen();

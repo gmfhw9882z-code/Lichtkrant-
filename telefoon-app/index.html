@@ -127,6 +127,14 @@ nav button.aan{color:var(--acc)}
 #toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;color:var(--tekst);padding:12px 16px;border-radius:calc(22px*var(--sq));font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 #toast.zie{opacity:1;transform:translateX(-50%)}
 .nu{display:flex;gap:12px;align-items:center;border-color:#5a4415;background:#211c12}
+/* snelknoppen en herstartkaart (v5.60) */
+.snelrij{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.snelrij button{display:flex;flex-direction:column;align-items:center;min-width:0;padding:10px 2px 8px;border-radius:calc(12px*var(--sq));font-size:14px;font-weight:500;line-height:1.25}
+.snelrij svg{width:22px;height:22px;margin-bottom:4px;color:var(--mut);stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.snelrij small{font-size:12px;font-weight:400;color:var(--mut)}
+.snelrij [aria-pressed=true]{border-color:#5a4415;background:#211c12}.snelrij [aria-pressed=true] svg,.snelrij [aria-pressed=true] small{color:var(--acc)}
+.her p{margin:4px 0 0}.her .rij{margin-top:12px;flex-wrap:wrap}.her.ernstig{border-color:#6b2d31;background:#21161a}
+.vak{margin-top:12px;font-size:14px}
 .nu .t{flex:1;min-width:0}.nu .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .favs{display:flex;flex-direction:column;gap:8px}.fav{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq))}.fav button{min-width:44px}.fav .naam{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fav i{width:10px;height:10px;border-radius:50%;corner-shape:round;flex:none}
 input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:8px 12px;min-height:48px;color-scheme:dark}
@@ -182,6 +190,13 @@ nav button{min-width:0}
 <div class="kop"><h1>Lichtkrant</h1><span id="klok" class="mut"></span></div>
 <div class="chips" id="chips"><span class="chip skelet" aria-hidden="true">Meldingen binnen</span><span class="chip skelet" aria-hidden="true">10 meldingen vandaag</span></div>
 <span class="alleenlezer" role="status" id="laadT">Gegevens van de lichtkrant laden</span>
+<div role="status" id="herPlek"></div>
+<div class="snelrij" role="group" aria-label="Snelknoppen">
+  <button type="button" id="skGeluid"></button>
+  <button type="button" id="skBericht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>Bericht<small>sturen</small></button>
+  <button type="button" id="skSpotify"></button>
+  <button type="button" id="skHerhaal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg>Melding<small>herhalen</small></button>
+</div>
 
 <!-- ============ BERICHT ============ -->
 <section class="tab aan" id="t-bericht">
@@ -261,6 +276,8 @@ nav button{min-width:0}
 <details class="kaart sec" id="s-status" open>
   <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="st"><b>Status</b><small>Stand van de lichtkrant</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
+    <div class="rij" style="justify-content:flex-end;margin:12px 0 8px"><button class="klein" type="button" id="standKopie">Kopieer gegevens</button></div>
+    <textarea class="vak" id="standVak" rows="5" readonly hidden aria-label="Gegevens van de lichtkrant" style="margin:0 0 12px"></textarea>
     <div class="status" id="status"><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span><span class="skelet" aria-hidden="true">Laatste melding</span><span class="skelet" aria-hidden="true">x</span></div>
   </div>
 </details>
@@ -704,7 +721,7 @@ const demo={
         ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
-  weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
+  weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
   bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
@@ -744,6 +761,7 @@ function demoApi(pad,d){
     else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
     else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
+    else if(pad==="/api/herstart/gezien"){demo.hs={n:0};res({ok:1})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
     else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:demoRij[0].t,ar:demoRij[0].a,h:1,rc:3,rn:3});res({ok:1})}
     else if(pad==="/api/spotify/rij")res({ok:1,r:demoRij.slice(1)});
@@ -1843,6 +1861,64 @@ $("verbind").onclick=async()=>{
   m.className="mut";m.innerHTML="Geen antwoord meer van de lichtkrant. Waarschijnlijk is hij al overgestapt: kijk op het scherm welk adres hij laat zien.";
 };
 
+// ------------------------------------------------------------ snelknoppen en herstartmelding (v5.60)
+const SK_TEKEN={
+  gl1:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  gl0:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m22 9-6 6M16 9l6 6"/>',
+  mz:'<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'
+};
+function skKnop(id,teken,naam,stand,aan){
+  const b=$(id),h=`<svg viewBox="0 0 24 24" aria-hidden="true">${SK_TEKEN[teken]}</svg>${naam}<small>${stand}</small>`;
+  if(b._h!==h)b.innerHTML=b._h=h;
+  if(aan===null)b.removeAttribute("aria-pressed");else b.setAttribute("aria-pressed",aan);
+}
+const spLos=()=>!!(S&&S.muz&&(S.muz.st===0||S.muz.st===2));  // niet (meer) gekoppeld
+function toonSnel(){
+  const i=S&&S.inst;
+  skKnop("skGeluid",i&&!i.gl?"gl0":"gl1","Geluid",i?i.gl?"aan":"uit":"&nbsp;",i?!!i.gl:null);
+  skKnop("skSpotify","mz","Spotify",i?spLos()?"koppelen":i.mz?"aan":"uit":"&nbsp;",i&&!spLos()?!!i.mz:null);
+}
+toonSnel();
+const skZet=k=>{if(!S){toast("Nog geen verbinding met de lichtkrant");return}const v=S.inst[k]?0:1;$(k).checked=!!v;zet(k,v);toonSnel();if(!mislukt)toonChips(S)};
+$("skGeluid").onclick=()=>skZet("gl");
+$("skSpotify").onclick=()=>{if(!spLos())return skZet("mz");kiesTab("scherm");$("s-muziek").open=true;$("s-muziek").scrollIntoView()};
+$("skBericht").onclick=()=>{kiesTab("bericht");$("tekst").focus()};
+$("skHerhaal").onclick=()=>$("herhaal").click();
+
+// Wat er aan gegevens mee mag om een storing uit te zoeken. Zonder wifi-naam, adressen, berichten, plaatsen en het geheime ntfy-onderwerp.
+function standTekst(){
+  const {ssid,ip,bericht,inst,muz,...rest}=S,getallen=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>typeof v==="number"));
+  return "Lichtkrant, versie "+S.v+", bouw "+S.bouw+"\n"+JSON.stringify({...rest,muz:getallen(muz),inst:getallen(inst)});
+}
+// Op http (de lichtkrant zelf) mag een pagina niet bij het klembord. Dan de oude manier, en de tekst blijft geselecteerd staan om zelf te kopiëren.
+async function kopieerStand(vak){
+  if(!S){toast("Nog geen gegevens van de lichtkrant");return}
+  const t=standTekst();
+  try{await navigator.clipboard.writeText(t);vak.hidden=true;toast("Gekopieerd");return}catch(e){}
+  vak.hidden=false;vak.value=t;vak.focus();vak.setSelectionRange(0,t.length);
+  let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+  toast(ok?"Gekopieerd":"Houd de tekst ingedrukt en kies Kopieer");
+}
+$("standKopie").onclick=()=>kopieerStand($("standVak"));
+function aanTekst(m){return m<1?"minder dan een minuut":m<60?m+(m===1?" minuut":" minuten"):m<2880?Math.round(m/60)+" uur":Math.round(m/1440)+" dagen"}
+let herStand="",herWeg="";
+function toonHerstart(h){
+  let stand=h&&h.n?JSON.stringify(h):"";
+  if(stand===herWeg)stand="";  // net weggetikt, maar dit antwoord was al onderweg
+  const p=$("herPlek");
+  if(stand===herStand)return;  // niet elke 5 seconden opnieuw: dan was je selectie weg
+  herStand=stand;p.innerHTML="";if(!stand)return;
+  const w=h.w?new Date(h.w*1000):null,fout=h.s===2;
+  const wanneer=w?" Dat was "+dagNaam(h.w).toLowerCase()+" om "+String(w.getHours()).padStart(2,"0")+":"+String(w.getMinutes()).padStart(2,"0")+(h.m>=0?", nadat hij "+aanTekst(h.m)+" aan had gestaan":"")+".":"";
+  const vak=el("textarea",{className:"vak",rows:5,readOnly:true,hidden:true,ariaLabel:"Gegevens van de lichtkrant"});
+  const weg=el("button",{type:"button",className:"klein",textContent:"Begrepen"});
+  weg.onclick=async()=>{weg.disabled=true;try{await api("/api/herstart/gezien",{x:1});herWeg=stand;S.hs={n:0};toonHerstart(S.hs)}catch(e){weg.disabled=false;toast("Niet gelukt: "+e.message)}};
+  p.append(el("div",{className:"kaart her"+(fout?" ernstig":"")},el("b",{textContent:fout?"De lichtkrant is vanzelf opnieuw gestart":"De lichtkrant is opnieuw gestart"}),
+    el("p",{textContent:h.t+wanneer}),
+    ...(h.r||h.n>1||fout?[el("p",{className:"mut",textContent:[h.n>1?"In totaal "+h.n+" keer opnieuw gestart sinds je hier voor het laatst op Begrepen tikte.":"",h.r,fout?"Stuur de gegevens naar Claude om de oorzaak te zoeken.":""].filter(Boolean).join(" ")})]:[]),
+    el("div",{className:"rij"},el("button",{type:"button",className:"klein"+(fout?" acc":""),textContent:"Kopieer gegevens",onclick:()=>kopieerStand(vak)}),weg),vak));
+}
+
 // ------------------------------------------------------------ tabs en verversen
 const OUDE_TAB={instellingen:"scherm",wifi:"meer"};
 function kiesTab(n){
@@ -1945,6 +2021,7 @@ async function verversNu(){
     if(s.modus==="ap"){tab="wifi";$("apUitleg").hidden=false}
     kiesTab(tab);
   }
+  toonSnel();toonHerstart(s.hs);
   toonStatus(s);toonExtra(s);if($("t-scherm").classList.contains("aan"))tekenKlok();
   $("otaWaarschuwing").hidden=!s.otaStd;
   toonUpdate(s);
