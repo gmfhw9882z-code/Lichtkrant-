@@ -3913,15 +3913,23 @@ void jsGetal(String &o, const char *naam, long waarde, bool komma) {
 // die tijd staat het beeld stil. Nu: 5 s zonder enige voortgang en we geven het op.
 bool stuurRuw(const uint8_t *p, size_t n) {
   WiFiClient &c = server.client();
-  uint32_t t0 = millis();
+  uint32_t t0 = millis(), ip = c.remoteIP();
+  uint16_t poort = c.remotePort();
   while (n) {
     int fd = c.fd();
     if (fd < 0) return false;
-    int w = send(fd, p, n > 1436 ? 1436 : n, MSG_DONTWAIT);
+    // 5.61: niet te veel tegelijk onderweg. Een pagina hield tot 5,7 kB vast tot de telefoon hem bevestigde, en van een telefoon die net
+    // wegviel nog veel langer. Kwam er dan een beveiligde verbinding bij, dan bleef er in de simulator met alles aan nog 250 bytes over.
+    // Hooguit drie stukken van 1,4 kB, twee als het geheugen minder ruim is en één als het krap is.
+    size_t vrij = ramVrij();
+    bool wacht = webOnderweg(ip, poort) > (vrij < 9000 ? 0 : vrij < 45000 ? 1436 : 2872);
+    int w = -1;
+    if (wacht) errno = EAGAIN;
+    else w = send(fd, p, n > 1436 ? 1436 : n, MSG_DONTWAIT);
     if (w > 0) { p += w; n -= w; t0 = millis(); continue; }
     if (w < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != ENOMEM && errno != ENOBUFS) { c.stop(); return false; }
     if (millis() - t0 > 5000) { c.stop(); ruimDodeVerbindingen(true); return false; }
-    delay(5);
+    delay(wacht ? 2 : 5);
   }
   return true;
 }

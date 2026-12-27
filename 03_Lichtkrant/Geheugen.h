@@ -55,4 +55,5 @@ template <class T, int N> class WoordLijst {
 
 // Verbindingen van telefoons die weggevallen zijn afbreken; anders houden ze minutenlang tot 6 kB per stuk vast (5.55)
 void ruimDodeVerbindingen(bool nu = false);  // nu = na twee vergeefse pogingen al
+size_t webOnderweg(uint32_t ip, uint16_t poort);  // 5.61: bytes die nog niet bij deze telefoon zijn aangekomen
 extern volatile uint32_t dodeVerbindingen;

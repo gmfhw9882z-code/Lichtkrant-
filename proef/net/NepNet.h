@@ -67,12 +67,29 @@ static esp_err_t nepAttach(esp_netif_t *n, void *a) {
   c.handle = d; c.transmit = nepZend; c.transmit_wrap = nepZendWrap; c.driver_free_rx_buffer = nepVrij;
   return esp_netif_set_driver_config(n, &c);
 }
+#include <lwip/tcpip.h>
+#include <lwip/priv/tcp_priv.h>
+// Wie maakt het geheugen op? Bij elk nieuw dieptepunt onder de 14 kB een regel in het logboek: waar de hoofdlus (L), de feed-taak (F) en
+// de webserver (P) mee bezig waren, en per verbinding de poorten, wat er nog verstuurd moet worden (u) en wat er nog gelezen moet worden (i).
+extern volatile uint8_t rtcLus, rtcFeed, rtcPad;
+static void nepLaag() {
+  static size_t laagst = 14000;
+  size_t v = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+  if (v + 400 > laagst) return;
+  laagst = v;
+  ets_printf("LAAG %u s vrij %u L%u F%u P%u", (unsigned)(millis() / 1000), (unsigned)v, rtcLus, rtcFeed, rtcPad);
+  LOCK_TCPIP_CORE();
+  for (struct tcp_pcb *p = tcp_active_pcbs; p; p = p->next)
+    ets_printf(" %u-%u:u%u i%u n%u", p->local_port, p->remote_port, (unsigned)(TCP_SND_BUF - p->snd_buf), (unsigned)(TCP_WND - p->rcv_wnd), p->nrtx);
+  UNLOCK_TCPIP_CORE();
+  ets_printf("\n");
+}
 static void nepLees(void *) {
   int r = 0;
   for (;;) {
     volatile uint32_t *d = OED(NTX + r);
     uint32_t s = d[0];
-    if (s & 0x8000) { vTaskDelay(1); continue; }
+    if (s & 0x8000) { nepLaag(); vTaskDelay(1); continue; }
     uint32_t l = s >> 16;
     if (l > 4) l -= 4;  // CRC
     if (!nepDrop() && !nepDoofIs(nepRxB[r], l, false)) {
@@ -83,8 +100,6 @@ static void nepLees(void *) {
     r = (r + 1) % NRX;
   }
 }
-#include <lwip/tcpip.h>
-#include <lwip/priv/tcp_priv.h>
 // Hoeveel verbindingen met onze webserver zijn er, en hoeveel bytes houden ze nog vast om te versturen?
 static const char *nepTcp() {
   static char r[60];
