@@ -299,6 +299,23 @@ static void testMuziekBeeld() {
     }
     buiten += x.buiten + y.buiten;
   }
+  static Scherm h, l;  // de hoes heeft rechte hoeken en de bogen in het teken van Spotify staan recht (5.57.1)
+  for (int i = 0; i < 4096; i++) woordZet16(hoes, i, 0xFFFF);
+  mbHoes(&h, hoes);
+  mbLogo(&l, 0, 0, 1);
+  int leeg = 0, scheef = 0;
+  for (int i = 0; i < 4096; i++) if (!h.p[i / 64][i % 64]) leeg++;
+  for (int i = 0; i < 121; i++) if (l.p[i / 11][i % 11] != l.p[i / 11][10 - i % 11]) scheef++;
+  CHECK(leeg == 0 && scheef == 0);
+  Muziek w;  // hoe snel we Spotify weer vragen (5.57.1)
+  w.speelt = true; w.duurMs = 200000; w.plekMs = 1000;
+  CHECK(muziekWacht(w, 0, false, false) == 4000 && muziekWacht(w, 0, true, true) == 20000);
+  w.plekMs = 198000; CHECK(muziekWacht(w, 0, false, false) == 2600);
+  w.plekMs = 200500; CHECK(muziekWacht(w, 0, false, false) == 1500);
+  w.duurMs = 0; CHECK(muziekWacht(w, 0, false, false) == 4000);
+  w.speelt = false;
+  CHECK(muziekWacht(w, 1000, false, false) == 4000 && muziekWacht(w, 300000, true, false) == 8000 && muziekWacht(w, 700000, false, false) == 15000 &&
+        muziekWacht(w, 0xFFFFFFFF, true, false) == 30000 && muziekWacht(w, 0xFFFFFFFF, false, true) == 75000);
   CHECK(fout == 0 && buiten == 0);
   if (fout || buiten) printf("  %d puntjes anders, %d buiten het scherm\n", fout, buiten);
 }

@@ -28,6 +28,47 @@ static const size_t TLS_UIT = 2048 + 512;  // inhoud + kop, iv en controlegetal 
 static volatile TaskHandle_t tlsZetTaak = nullptr;
 static volatile uint32_t tlsSinds = 0;     // sinds wanneer er een beveiligde verbinding open is (0 = geen)
 static volatile size_t tlsGroot = 0;       // de eerste grote buffer binnen mbedtls_ssl_setup is de ontvangstbuffer, de tweede de verzendbuffer
+// Sneller opnieuw verbinden (5.57.1). Bij elke verbinding met Spotify rekende de ESP32 opnieuw alle sleutels en certificaten na. Een server
+// geeft na de eerste keer een "kaartje" mee: laat je dat de volgende keer zien, dan mag je meteen door. Dat scheelt het meeste rekenwerk
+// en een paar kB. Alleen voor de twee adressen waar we om de paar seconden komen, en hooguit een uur: daarna wordt het certificaat weer
+// helemaal nagekeken. Weigert de server het kaartje, dan gaat de bibliotheek vanzelf over op de gewone, volledige controle.
+struct TlsBewaard { char host[40]; mbedtls_ssl_session s; uint32_t sinds; bool vol; };
+static TlsBewaard tlsBewaard[2];
+static const uint32_t TLS_BEWAAR_MS = 3600000UL;
+volatile uint32_t tlsHervat = 0;
+static bool eindigtOp(const char *s, const char *e) {
+  size_t n = strlen(s), m = strlen(e);
+  return n > m && !strcmp(s + n - m, e);
+}
+static TlsBewaard *tlsVak(const mbedtls_ssl_context *ssl) {  // nullptr = van dit adres onthouden we niets
+  const char *h = ssl ? ssl->hostname : nullptr;
+  if (!h || strlen(h) >= sizeof(tlsBewaard[0].host)) return nullptr;
+  if (!strcmp(h, "api.spotify.com")) return &tlsBewaard[0];
+  if (eindigtOp(h, ".scdn.co") || eindigtOp(h, ".spotifycdn.com")) return &tlsBewaard[1];
+  return nullptr;
+}
+static void tlsVergeet(TlsBewaard &b) {
+  if (b.vol) mbedtls_ssl_session_free(&b.s);
+  b.vol = false;
+}
+extern "C" int __real_mbedtls_ssl_handshake(mbedtls_ssl_context *ssl) __attribute__((weak));
+extern "C" int __wrap_mbedtls_ssl_handshake(mbedtls_ssl_context *ssl) {
+  int r = __real_mbedtls_ssl_handshake(ssl);
+  if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) return r;  // nog bezig
+  TlsBewaard *b = tlsVak(ssl);
+  if (!b) return r;
+  if (r || mbedtls_ssl_get_verify_result(ssl)) { tlsVergeet(*b); return r; }  // mislukt: de volgende keer weer helemaal van voren af aan
+  bool hervat = b->vol && ssl->session && !strcmp(b->host, ssl->hostname) && !memcmp(ssl->session->master, b->s.master, sizeof(b->s.master));
+  uint32_t sinds = hervat ? b->sinds : millis();
+  if (hervat) tlsHervat = tlsHervat + 1;
+  tlsVergeet(*b);
+  mbedtls_ssl_session_init(&b->s);
+  if (mbedtls_ssl_get_session(ssl, &b->s)) { mbedtls_ssl_session_free(&b->s); return r; }
+  strcpy(b->host, ssl->hostname);
+  b->sinds = sinds;
+  b->vol = true;
+  return r;
+}
 extern "C" int __real_mbedtls_ssl_setup(mbedtls_ssl_context *ssl, const mbedtls_ssl_config *conf) __attribute__((weak));
 extern "C" int __wrap_mbedtls_ssl_setup(mbedtls_ssl_context *ssl, const mbedtls_ssl_config *conf) {
   bool zuinig = mbedtls_ssl_conf_max_frag_len(const_cast<mbedtls_ssl_config *>(conf), MBEDTLS_SSL_MAX_FRAG_LEN_2048) == 0;
@@ -37,6 +78,11 @@ extern "C" int __wrap_mbedtls_ssl_setup(mbedtls_ssl_context *ssl, const mbedtls_
   tlsZetTaak = nullptr;
   tlsSinds = millis() | 1;
   if (!r && heap_caps_get_allocated_size(ssl->in_buf) < MBEDTLS_SSL_IN_CONTENT_LEN) return MBEDTLS_ERR_SSL_ALLOC_FAILED;  // kan niet; dan liever geen verbinding
+  TlsBewaard *b = r ? nullptr : tlsVak(ssl);
+  if (b && b->vol) {
+    if (strcmp(b->host, ssl->hostname) || millis() - b->sinds > TLS_BEWAAR_MS) tlsVergeet(*b);
+    else mbedtls_ssl_set_session(ssl, &b->s);  // lukt dit niet, dan wordt het gewoon een volledige verbinding
+  }
   return r;
 }
 extern "C" void __real_mbedtls_ssl_free(mbedtls_ssl_context *ssl) __attribute__((weak));
