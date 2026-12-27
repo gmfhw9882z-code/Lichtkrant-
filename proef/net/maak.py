@@ -56,7 +56,7 @@ def ruilIn(bestand, a, b, n=1):
 if 'beeld' in sys.argv:  # /proef/beeld = wat er nu op het scherm staat: 128x64 kleuren van 16 bits (de simulator heeft geen paneel)
     ruilIn('Scherm128.h', 'class Scherm128 : public', 'inline uint32_t *proefBeeld = nullptr;\nclass Scherm128 : public')
     ruilIn('Scherm128.h', '    int16_t kolom = x / 64, rij = y / 32;', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    int16_t kolom = x / 64, rij = y / 32;')
-    ruilIn('Scherm128.h', '    telt_ = true;\n', '    telt_ = true;\n    if (proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
+    ruilIn('Scherm128.h', '    if (!vast_) dma_->fillScreen(kleur);\n', '    if (!vast_) dma_->fillScreen(kleur);\n    if (!vast_ && proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
     ruil('  server.on("/proef", HTTP_GET, []() {', '''  proefBeeld = woordPak(16384, false);
   server.on("/proef/beeld", HTTP_GET, []() {
     server.setContentLength(16384);
@@ -94,11 +94,13 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     for a, b in [('class Scherm128 :', 'extern uint16_t *nepBeeld;\nclass Scherm128 :'),
                  ('    dma_->drawPixel(ketting * 64 + px, py, kleur);', '    nepBeeld[y * 128 + x] = kleur;\n    dma_->drawPixel(ketting * 64 + px, py, kleur);'),
                  ('    int16_t kolom = x / 64, rij = y / 32;', '    if (x < 0 || y < 0 || x > 127 || y > 63) return;\n    int16_t kolom = x / 64, rij = y / 32;'),
-                 ('dma_->fillScreen(kleur);', 'dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur;'),
+                 ('dma_->fillScreen(kleur);', '{ dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur; }'),
                  ('dma_->clearScreen();', 'dma_->clearScreen(); memset(nepBeeld, 0, 16384);')]:
         assert h.count(a) == 1, a
         h = h.replace(a, b)
     open(f'{doel}/Scherm128.h', 'w').write(h)
+if 'traag' in sys.argv:  # 5.62: overgangen 4 s in plaats van 0,45 s, zodat je ze kunt bekijken
+    ruil('#define OVERGANG_MS 450', '#define OVERGANG_MS 4000')
 if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
     ruilIn('Thuis.h', '1200000UL', '60000UL')
     ruilIn('Thuis.h', '180000UL', '15000UL')

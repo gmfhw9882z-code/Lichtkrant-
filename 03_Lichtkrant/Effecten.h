@@ -204,8 +204,8 @@ class Effect {
       case EF_CONFETTI:
         for (int i = 0; i < 140; i++) {
           bool links = i % 2 == 0;
-          float wacht = i < 90 ? 0 : 1.1f, hoek = rnd(0.95f, 1.48f), v = rnd(45, 100);
-          nieuw(links ? -2 : 130, 66, (links ? 1 : -1) * cosf(hoek) * v * 1.5f, -sinf(hoek) * v, 1, EF_RND() % 8, (uint8_t)(EF_RND() % 200), 0, wacht);
+          float wacht = i < 90 ? 0 : 1.1f, hoek = rnd(0.9f, 1.45f), v = rnd(90, 215);
+          nieuw(links ? -2 : 130, 66, (links ? 1 : -1) * cosf(hoek) * v, -sinf(hoek) * v, 1, EF_RND() % 8, (uint8_t)(EF_RND() % 200), 0, wacht);
         }
         break;
       case EF_BALLONNEN:
@@ -249,9 +249,9 @@ class Effect {
         for (int i = 0; i < MAXP; i++) {
           P &c = p_[i];
           if (!c.soort || t_ < c.t0) continue;
-          float rem = 1 - 2.2f * dt;
+          float rem = 1 - 2.4f * dt;
           c.vx *= rem;
-          c.vy = c.vy * rem + 46 * dt;
+          c.vy = c.vy * rem + 52 * dt;
           c.x += (c.vx + sinf(t_ * 5 + c.a) * 7) * dt;
           c.y += c.vy * dt;
           if (c.y > 66 && c.vy > 0) c.soort = 0;
@@ -603,7 +603,7 @@ class Effect {
         if (baan < 0) baan = 0;
         if (baan > 5) baan = 5;
         float kop = tot < 6.27f && tot - hoek < 0.12f ? 1 : 0;
-        punt(x, y, kop ? 0xFFFFFF : BAAN[baan], (int)(215 * rand_ * (1 - weg)));
+        punt(x, y, kop ? 0xFFFFFF : BAAN[baan], (int)(165 * rand_ * (1 - weg)));
       }
     for (int i = 0; i < MAXP; i++) {
       P &s = p_[i];
