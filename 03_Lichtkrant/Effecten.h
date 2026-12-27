@@ -104,7 +104,7 @@ class Effect {
     return true;
   }
 
- protected:  // Horror.h bouwt hierop voort (5.69)
+ protected:  // Horror.h bouwt hierop voort (5.70)
   P *p_ = nullptr;
   uint32_t *band_ = nullptr;
   uint32_t start_ = 0, vorige_ = 0, ms_ = 0;

@@ -1,4 +1,4 @@
-// Horror.h - horrormomenten in de nacht (versie 5.69). Tussen 00:00 en 04:00 gebeurt er elk uur 1 tot 3 keer iets engs over het
+// Horror.h - horrormomenten in de nacht (versie 5.70). Tussen 00:00 en 04:00 gebeurt er elk uur 1 tot 3 keer iets engs over het
 // beeld heen, op een willekeurig moment. Zonder geluid. Een melding gaat altijd voor. 100 varianten; pas als ze alle 100 geweest
 // zijn komt er weer een terug. Aan/uit in de app (instelling "ho").
 //
