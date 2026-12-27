@@ -21,6 +21,7 @@ void tekenKaartWeek(uint32_t nu, bool alles);
 void weekKijk(const Muziek &m);
 void welkomTussendoor();
 bool tekenFoto();
+bool fotoEr(uint32_t *som);
 
 // Mag er nu een beveiligd verzoek uit? 0 = ja, -2 = te weinig geheugen, -3 = diagnose staat aan
 // Gemeten in de simulator (5.57, met de kleine verzendbuffer uit Geheugen.cpp): Spotify, weer en NL-Alert gebruiken 30 tot 34 kB voor
@@ -908,6 +909,7 @@ void apiTekenLijst() {
   o += ']';
   jsGetal(o, "nu", tekening.actief ? tekening.vak : -1, true);
   jsGetal(o, "kan", tkDeel() ? 1 : 0, true);
+  jsGetal(o, "foto", fotoEr(nullptr) ? 1 : 0, true);  // er is een foto bewaard (5.61)
   o += '}';
   stuurJson(o);
 }
@@ -1084,7 +1086,7 @@ void apiSpelStart() {
 void apiSpelStop() { spelStop = true; stuurOk(); }
 
 // ===================================================================== web-API van de rest
-void paginaExtra() {  // /spel en /teken: dezelfde pagina, die kijkt zelf welk adres je opende
+void paginaExtra() {  // /spel, /teken en /foto: dezelfde pagina, die kijkt zelf welk adres je opende
   if (server.header("If-None-Match") == EXTRA_ETAG) {
     server.sendHeader("ETag", EXTRA_ETAG);
     server.sendHeader("Cache-Control", "max-age=300");

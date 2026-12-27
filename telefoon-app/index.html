@@ -235,10 +235,10 @@ nav button{min-width:0}
   </div>
 </details>
 <details class="kaart sec" id="s-spel">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.500 14h.01"/></svg></span><span class="st"><b>Spelen en tekenen</b><small>Pong, Snake en je eigen plaatjes</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.500 14h.01"/></svg></span><span class="st"><b>Spelen, tekenen en foto</b><small>Pong, Snake, je eigen plaatjes en foto&rsquo;s</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
-    <p class="mut">Je telefoon wordt de controller van Pong of Snake. Of teken zelf een plaatje voor op de lichtkrant.</p>
-    <div class="rij"><a class="doorlink" href="/spel">Spelen</a><a class="doorlink" href="/teken">Tekenen</a></div>
+    <p class="mut">Je telefoon wordt de controller van Pong of Snake. Of zet een eigen plaatje of een foto op de lichtkrant.</p>
+    <div class="rij"><a class="doorlink" href="/spel">Spelen</a><a class="doorlink" href="/teken">Tekenen</a><a class="doorlink" href="/foto">Foto</a></div>
   </div>
 </details>
 </section>
@@ -410,11 +410,29 @@ nav button{min-width:0}
     </div>
     <button class="hoofd" id="spKoppel" type="button">Koppel met Spotify</button>
     <button class="klein rood" id="spLos" type="button" style="width:100%;margin-top:8px" hidden>Ontkoppel Spotify</button>
+    <div style="margin-top:12px">
+    <div class="instel"><div class="t">Klok in de kleur van de muziek<small>Staat het nummer onder de klok, dan krijgt de klok de kleur van de albumhoes</small></div><label class="knop"><input type="checkbox" id="mk" aria-label="Klok in de kleur van de muziek"><span></span></label></div>
+    <div class="instel"><div class="t">Jouw muziekweek<small>Zondag om 12, 17 en 20 uur: je meest gespeelde artiest en nummer van de week</small></div><label class="knop"><input type="checkbox" id="mw" aria-label="Jouw muziekweek"><span></span></label></div>
+    <p class="mut" id="weekInfo" style="margin:8px 0">Elke week begint de telling op maandag opnieuw.</p>
+    <button class="klein" id="weekTest" type="button">Bekijk op de lichtkrant</button>
+    </div>
+  </div>
+</details>
+<details class="kaart sec" id="s-welkom">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.500V20h12V9.500"/><path d="M10 20v-5h4v5"/></svg></span><span class="st"><b>Welkom thuis</b><small>Een groet als je telefoon thuiskomt</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <div class="instel" style="border-top:0"><div class="t">Welkom thuis<small>Je telefoon was minstens 20 minuten weg en is weer op de wifi: 10 seconden een groet met je naam</small></div><label class="knop"><input type="checkbox" id="wt" aria-label="Welkom thuis"><span></span></label></div>
+    <label class="veld" for="wm">Naam in de groet</label>
+    <div class="rij"><input type="text" id="wm" maxlength="20" autocapitalize="characters" autocomplete="off"><button class="klein" id="welkomTest" type="button">Test</button></div>
+    <div class="rij" style="margin-top:8px;align-items:center;gap:8px"><button class="klein" id="mijnTel2" type="button">Dit is mijn telefoon</button><span class="mut" id="telInfo2"></span></div>
+    <p class="mut" style="margin:8px 0 0">Doe dit op je eigen iPhone, op de wifi van thuis. Kiest je iPhone later een ander adres, doe het dan opnieuw.</p>
   </div>
 </details>
 <details class="kaart sec" id="s-klokx">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span><span class="st"><b>Extra&rsquo;s op de klok</b><small>Jaarteller, nachtklok, vuurwerk en seizoen</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span><span class="st"><b>Extra&rsquo;s op de klok</b><small>Nieuws, jaarteller, nachtklok en vuurwerk</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
+    <div class="instel"><div class="t">Nieuwskoppen<small>Om de 5 minuten loopt er een kop van de NOS onder de klok langs. Niet &rsquo;s nachts, en niet als er muziek of een waarschuwing staat</small></div><label class="knop"><input type="checkbox" id="nk" aria-label="Nieuwskoppen"><span></span></label></div>
+    <div class="rij" style="margin:8px 0;align-items:center;gap:8px"><button class="klein" id="nieuwsTest" type="button">Laat nu een kop zien</button><span class="mut" id="nieuwsInfo"></span></div>
     <div class="instel"><div class="t">Jaarteller en record<small>Hoeveel Lifeliner-vluchten en A1-ritten dit jaar, en het record op één dag</small></div><label class="knop"><input type="checkbox" id="ja" aria-label="Jaarteller en record"><span></span></label></div>
     <div class="instel"><div class="t">Rode nachtklok<small>&rsquo;s Nachts (de stille uren) een gedimde rode klok. Meldingen blijven gewoon fel</small></div><label class="knop"><input type="checkbox" id="nr" aria-label="Rode nachtklok"><span></span></label></div>
     <div class="instel" hidden><div class="t">Laatste meldingen elke minuut<small>Elke minuut: 20 seconden de klok, 20 seconden de laatste 5 meldingen, 20 seconden de klok</small></div><label class="knop"><input type="checkbox" id="cy" aria-label="Laatste meldingen elke minuut"><span></span></label></div>
@@ -677,11 +695,11 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,vj:"14-03",vn:"SAM",pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0},spel:0,teken:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
@@ -717,11 +735,12 @@ function demoApi(pad,d){
     else if(pad==="/api/meldingen"){const n=Math.floor(Date.now()/1000);res([{t:"19:42",w:n-600,d:"AMBU",p:"A1",pl:"DEN BOSCH",e:"21-102",o:"Ambulance met spoed"},{t:"19:12",w:n-2400,d:"BRW",p:"P2",pl:"ROSMALEN",e:"TS-101",o:"Buitenbrand container"},{t:"18:55",w:n-90000,d:"MMT",p:"A1",pl:"VUGHT",e:"LL3",o:"Lifeliner inzet"}])}
     else if(pad==="/api/bericht"){demo.bericht={actief:1,tekst:d.tekst,kleur:d.kleur,rest:+d.duur||-1};res({ok:1})}
     else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
-    else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
+    else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","vj","vn","wm","pt","ti","tv"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
     else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:"Holiday in Spain",ar:"BL\u00d8F, Counting Crows",h:1});res({ok:1})}
     else if(pad==="/api/spotify/los"){demo.muz.st=0;res({ok:1})}
+    else if(pad==="/api/week")res({ok:1,genoeg:1,ti:"Holiday in Spain",ta:"BL\u00d8F",k:7,ar:"Racoon",am:134,m:412,n:63});
     else if(pad==="/api/bui/test"||pad.startsWith("/api/code/test"))res({ok:1});
     else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
     else if(pad==="/api/tv/zoek"){demo.inst.tv=d.ip;res({ok:1,poort:8001})}
@@ -1482,7 +1501,7 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","p0","p1","p2","p3","p4","p5","sz","sa","tz","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("tw",x=>x);
 bindSchuif("bm",x=>x+" min");
@@ -1500,7 +1519,7 @@ function vulExtra(i){
   $("bm").zetWaarde(i.bm||15);$("wg").value=String(i.wg||1);
   $("nv").value=String(i.nv===undefined?1:i.nv);$("nn").value=String(i.nn===undefined?1:i.nn);
   const vj=/^(\d\d)-(\d\d)$/.exec(i.vj||"");if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
-  $("vn").value=i.vn||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
+  $("vn").value=i.vn||"";$("wm").value=i.wm||"";$("pt").value=i.pt||"";$("tv").value=i.tv||"";
   laadJaar();
 }
 // Een instelling is ergens anders veranderd (Seinpost, een andere telefoon) terwijl deze pagina open stond: laten zien. Anders bleef hier de
@@ -1510,7 +1529,7 @@ function werkBij(i,oud){
   for(const k of ["hm","hr","vol","dl","dk","tw","bm"])if(a(k)&&$(k)!==nu)$(k).zetWaarde(i[k]);
   for(const k of ["ls","gl","kg","st","am",...EXTRA_AAN])if(a(k))$(k).checked=!!i[k];
   for(const k of ["nb","ne","nv","nn","wg"])if(a(k)&&$(k)!==nu)$(k).value=String(i[k]);
-  for(const k of ["pl","rg","ll","vn","pt","tv"])if(a(k)&&$(k).value===(oud[k]||""))$(k).value=i[k];
+  for(const k of ["pl","rg","ll","vn","wm","pt","tv"])if(a(k)&&$(k).value===(oud[k]||""))$(k).value=i[k];
   const vj=a("vj")&&/^(\d\d)-(\d\d)$/.exec(i.vj);if(vj){$("vjDag").value=vj[1];$("vjMaand").value=vj[2]}
   if(a("pl"))bouwPlaatsen();
   if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
@@ -1518,6 +1537,7 @@ function werkBij(i,oud){
   if(["st","am","vt","hk"].some(a))tekenStrip();
 }
 $("vn").onchange=()=>{const v=schoon($("vn").value).toUpperCase().slice(0,20);$("vn").value=v;zet("vn",v);tekenKlok()};
+$("wm").onchange=()=>{const v=schoon($("wm").value).toUpperCase().replace(/[^ -~]/g,"").trim().slice(0,20);$("wm").value=v;zet("wm",v)};
 $("pt").onchange=()=>{const v=$("pt").value.trim();if(!/^[A-Za-z0-9_-]{6,47}$/.test(v)){toast("Alleen letters, cijfers, - en _ (minstens 6)");$("pt").value=S.inst.pt;return}zet("pt",v)};
 $("ptKopie").onclick=async()=>{try{await navigator.clipboard.writeText($("pt").value);toast("Gekopieerd")}catch(e){$("pt").select();toast("Kopieer hem zelf")}};
 $("tv").onchange=()=>{const v=$("tv").value.trim();if(v&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)){toast("Vul een adres in zoals 192.168.1.50");return}zet("tv",v)};
@@ -1611,7 +1631,19 @@ $("pushTest").onclick=async()=>{
 };
 knopApi("herhaal","/api/herhaal","Laatste melding staat weer op het scherm");
 knopApi("dagOpScherm","/api/overzicht","Dagoverzicht staat op het scherm");
-knopApi("mijnTel","/api/telefoon",r=>{S.inst.ti=r.ip;$("telInfo").textContent="Onthouden: "+r.ip;return "Deze telefoon is onthouden"});
+for(const k of ["mijnTel","mijnTel2"])knopApi(k,"/api/telefoon",r=>{S.inst.ti=r.ip;$("telInfo").textContent=$("telInfo2").textContent="Onthouden: "+r.ip;return "Deze telefoon is onthouden"});
+knopApi("welkomTest","/api/welkom/test","De groet staat 10 seconden op het scherm");
+knopApi("nieuwsTest","/api/nieuws/test","Over een paar seconden loopt er een kop langs");
+knopApi("weekTest","/api/week/test","Jouw muziekweek staat op het scherm");
+const duurT=m=>m<60?m+(m===1?" minuut":" minuten"):Math.floor(m/60)+" uur"+(m%60?" en "+m%60+" min":"");
+async function laadWeek(){  // de stand van deze week, als je de kaart van Spotify opent (5.61)
+  try{
+    const w=await api("/api/week"),t=$("weekInfo");
+    if(!w.ok||!w.n){t.textContent="Deze week is er nog geen muziek geteld. Op maandag begint de telling opnieuw.";return}
+    t.textContent="Deze week tot nu toe: "+duurT(w.m)+" muziek, "+w.n+(w.n===1?" nummer":" nummers")+". Meest geluisterd naar "+w.ar+" ("+duurT(w.am)+"). Vaakst gespeeld: "+w.ti+" van "+w.ta+" ("+w.k+" keer)."+(w.genoeg?"":" Voor de zondag is nog wat meer muziek nodig.");
+  }catch(e){}
+}
+$("s-muziek").addEventListener("toggle",()=>{if($("s-muziek").open)laadWeek()});
 knopApi("tvZoek","/api/tv/zoek",r=>{S.inst.tp=r.poort;$("tvInfo").textContent="Tv gevonden";return "Tv gevonden"},()=>({ip:$("tv").value.trim()}));
 // dagoverzicht
 const DAGN=["zo","ma","di","wo","do","vr","za"];
@@ -1714,7 +1746,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, favorieten en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz","mst"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","vj","vn","pa","pt","p0","p1","p2","p3","p4","p5","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","ti","tz","tv","tw","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     for(let n=0;n<8;n++){const e=(b.eigen||[])[n]||{n:"",r:""};await api("/api/eigen",{i:n,n:e.n||"",r:e.r||""})}
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
@@ -1877,6 +1909,9 @@ async function verversNu(){
   toonUpdate(s);
   const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
   if(s.zonOp)$("zonInfo").textContent="Zon op "+hm(s.zonOp)+", onder "+hm(s.zonOnder)+". Werkt samen met de lichtsensor";
+  $("telInfo2").textContent=s.inst.ti?"Onthouden: "+s.inst.ti+(s.tel>=0?s.tel<2?" (thuis)":" ("+duurT(s.tel)+" niet gezien)":""):"Nog geen telefoon gekozen";
+  $("wm").placeholder=s.inst.vn&&s.inst.vn!=="JARIG"?s.inst.vn:"Bijv. je voornaam";
+  if(s.nieuws)$("nieuwsInfo").textContent=!s.inst.nk?"":s.nieuws.n?s.nieuws.n+" koppen, "+duurT(Math.round(s.nieuws.g/60))+" geleden opgehaald":s.nieuws.f===-2?"Te weinig geheugen, ik probeer het later weer":s.nieuws.f&&s.nieuws.f!==-1?"Ophalen lukt nog niet (fout "+s.nieuws.f+")":"Nog niet opgehaald";
   $("telInfo").textContent=s.inst.ti?("Onthouden: "+s.inst.ti+(s.inst.sa?(s.thuis?" (thuis)":" (niet thuis)"):"")):"Nog geen telefoon gekozen";
   $("tvInfo").textContent=s.inst.tv?(s.inst.tp?("Tv gevonden"+(s.tvAan?", staat nu aan":", staat nu uit")):"Tik op Zoek tv terwijl de tv aan staat"):"";
   maakSiriLink();

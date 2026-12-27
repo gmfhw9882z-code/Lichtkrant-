@@ -1153,8 +1153,8 @@ function datumNL(d, zonderJaar) { const [j, m, dd] = String(d || "").split("-");
 function spelBlok() {
   if (lkInst().br === undefined) return "";
   const hier = LK.modus === "direct" ? "" : "http://" + (inst.lkAdres || "lichtkrant.local").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  return `<div class="blok"><h2>Spelen en tekenen</h2><p>Pong en Snake met je telefoon als controller, en zelf plaatjes tekenen. Werkt thuis, op dezelfde wifi.</p>
-    <div class="vak2"><a class="knop" href="${esc(hier)}/spel">Spelen</a><a class="knop" href="${esc(hier)}/teken">Tekenen</a></div></div>`;
+  return `<div class="blok"><h2>Spelen${lkInst().nk === undefined ? " en tekenen" : ", tekenen en foto"}</h2><p>Pong en Snake met je telefoon als controller, en zelf plaatjes tekenen${lkInst().nk === undefined ? "" : " of een foto laten zien"}. Werkt thuis, op dezelfde wifi.</p>
+    <div class="vak2"><a class="knop" href="${esc(hier)}/spel">Spelen</a><a class="knop" href="${esc(hier)}/teken">Tekenen</a>${lkInst().nk === undefined ? "" : `<a class="knop" href="${esc(hier)}/foto">Foto</a>`}</div></div>`;
 }
 function paStatus() {
   const s = LK.s;
@@ -1214,7 +1214,11 @@ function paKlok() {
     ${sw("wc", "Weerwaarschuwingen", "Code geel, oranje en rood van het KNMI (via MeteoAlarm)")}
     <label class="veld" for="wg">Vanaf welke kleur</label><select id="wg" data-k="wg">${[[1, "Geel"], [2, "Oranje"], [3, "Alleen rood"]].map(([k, n]) => `<option value="${k}" ${(+i.wg || 1) === k ? "selected" : ""}>${n}</option>`).join("")}</select>
     ${sw("bp", "Piepje erbij", "Kort geluidje bij een bui of een nieuwe code; ’s nachts blijft het stil")}${sw("rt", "Dagen zonder reanimatie", "Telt de dagen sinds de laatste A0 of reanimatie in jouw plaatsen")}${sw("mz", "Spotify op het scherm", "Welk nummer er speelt. Koppelen doe je thuis in de lichtkrant-app")}${i.mst === undefined ? "" : `<label class="veld" for="mst">Zo staat het nummer op het scherm</label><select id="mst" data-k="mst">${[[1, "Draaiende plaat"], [2, "Albumhoes met voortgangsbalk"], [0, "Onder de klok"]].map(([k, n]) => `<option value="${k}" ${(+i.mst || 0) === k ? "selected" : ""}>${n}</option>`).join("")}</select>`}</div>`;
-  return `${nieuw}<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>${LK.s ? "" : alleenThuis("Eigen thema’s maken of kiezen kan hier niet")}
+  // versie 5.61: klokkleur, muziekweek, nieuws en de groet (alleen als de lichtkrant ze al kent)
+  const n61 = i.nk === undefined ? "" : `<div class="blok"><h2>Muziek, nieuws en welkom</h2>${sw("mk", "Klok in de kleur van de muziek", "Staat het nummer onder de klok, dan krijgt de klok de kleur van de albumhoes")}${sw("mw", "Jouw muziekweek", "Zondag om 12, 17 en 20 uur: je meest gespeelde artiest en nummer")}${sw("nk", "Nieuwskoppen", "Om de 5 minuten een kop van de NOS onder de klok, niet ’s nachts")}${sw("wt", "Welkom thuis", "Een groet met je naam als je telefoon na 20 minuten of langer weer op de wifi is")}
+    <label class="veld" for="wm">Naam in de groet</label><div class="vak" style="grid-template-columns:1fr auto"><input type="text" id="wm" data-k="wm" data-str="1" maxlength="20" value="${esc(i.wm || "")}" autocapitalize="characters" placeholder="${esc(i.vn && i.vn !== "JARIG" ? i.vn : "Bijv. je voornaam")}">${knopje("welkomtest", "Test")}</div>
+    ${i.ti === "" ? "<p>Kies eerst thuis je telefoon, bij Meer onder Slimme stilte.</p>" : ""}</div>`;
+  return `${nieuw}${n61}<div class="blok"><h2>Thema</h2><div class="thema">${basis}${eigen}</div>${LK.s ? "" : alleenThuis("Eigen thema’s maken of kiezen kan hier niet")}
     ${kt === 6 ? `<div class="rij"><span class="l">Eigen kleur</span><input type="color" data-k="kk" data-str="1" value="${leesHex(i.kk) || "#ffaa3c"}" aria-label="Kleur van de klok"></div>` : ""}
     <h3>Versieringen</h3><div class="thema">${deco}</div>
     <h3>Cijfers</h3><div class="balk">${[["0", "Gewoon"], ["1", "Digitaal"]].map(([v, n]) => `<button class="chip" data-a="cijfers" data-v="${v}" aria-pressed="${i.ks !== undefined && (i.ks | 0) === +v}">${n}</button>`).join("")}</div>
@@ -1323,6 +1327,7 @@ const lkAct = {
   feest() { lkDoe("/api/feest", {}, "Feestshow gestart"); },
   vuurwerktest() { lkDoe("/api/vuurwerk/test", {}, "Vuurwerk staat 20 seconden op het scherm"); },
   jarigtest() { lkDoe("/api/jarig/test", {}, "Felicitatie staat op het scherm"); },
+  welkomtest() { lkDoe("/api/welkom/test", {}, "De groet staat 10 seconden op het scherm"); },
   noodtest() { lkDoe("/api/nood/test", { soort: "amber" }, "Test AMBER Alert staat op het scherm"); },
   noodtestnl() { lkDoe("/api/nood/test", { soort: "nl" }, "Test NL-Alert staat op het scherm"); },
   noodstop() { lkDoe("/api/nood/stop", {}, "Noodmelding gestopt"); },

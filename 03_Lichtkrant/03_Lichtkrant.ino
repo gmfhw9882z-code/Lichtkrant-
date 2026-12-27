@@ -2421,7 +2421,7 @@ String ntfyJsonTekst(const String &r, const char *sleutel) {
 }
 // Wat Seinpost op afstand mag doen: precies de paden uit de telefoon-app, maar niet wifi, herstart, wachtwoord of de .bin-update.
 const char *const AFSTAND_PADEN[] = {"/api/bericht", "/api/bericht/stop", "/api/test", "/api/herhaal", "/api/overzicht", "/api/feest", "/api/inst", "/api/speel",
-                                     "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/weer/test",
+                                     "/api/fav", "/api/plan", "/api/plan/wis", "/api/eigen", "/api/vuurwerk/test", "/api/jarig/test", "/api/welkom/test", "/api/weer/test",
                                      "/api/push/test", "/api/nood", "/api/nood/test", "/api/nood/stop", "/api/effect", "/api/effect/stop",
                                      "/api/teken/toon", "/api/teken/stop", "/api/bui/test", "/api/code/test", "/api/rea"};  // versie 5.17: update/zoek niet meer op afstand (kon bij een herhaald bericht een herstart-lus geven)
 bool afstandPadMag(const String &p) {

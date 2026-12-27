@@ -12,7 +12,7 @@ for i in range(0, len(gz), 20):
     regels.append("  " + ",".join("0x%02x" % b for b in gz[i:i + 20]) + ",")
 uit = os.path.join(hier, "..", "03_Lichtkrant", "Extra.h")
 with open(uit, "w", encoding="utf-8", newline="\n") as f:
-    f.write("// De pagina voor de spellen en het tekenen (/spel en /teken), ingepakt (gzip). Gemaakt door extra-app/maak_extra.py uit\n")
+    f.write("// De pagina voor de spellen en het tekenen (/spel, /teken en /foto), ingepakt (gzip). Gemaakt door extra-app/maak_extra.py uit\n")
     f.write("// extra-app/index.html. Niet met de hand aanpassen.\n")
     f.write("#pragma once\n#include <Arduino.h>\n\n")
     f.write("#define EXTRA_ETAG %s\n" % ('"\\"' + etag.strip('"') + '\\""'))
