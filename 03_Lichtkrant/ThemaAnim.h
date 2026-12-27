@@ -20,7 +20,7 @@ enum { TA_AQUARIUM = 9, TA_RUIMTE, TA_MATRIX, TA_KAMPVUUR, TA_HERFST, TA_NOORDER
 inline bool themaAnimIs(uint8_t s) { return s >= TA_EERSTE && s <= TA_LAATSTE; }
 inline bool themaAnimVeld(uint8_t s) { return s == TA_MATRIX || s == TA_KAMPVUUR || s == TA_NOORDERLICHT || (s >= TA_ZWAAILICHT && s != TA_VUURVLIEG); }
 // minuten na middernacht; op/onder < 0 = onbekend (dan 7 en 19 uur)
-struct TaHemel { int min, op, onder; bool carnaval; };  // carnaval: in februari (5.67)
+struct TaHemel { int min, op, onder; bool carnaval; };  // carnaval: in februari (5.71)
 
 inline uint32_t taHusel(uint32_t n) { return (n * 2654435761u) >> 16; }  // vast "willekeurig" getal 0..65535
 inline int taGolf(uint32_t p) {  // golf van -64..64 met periode 256

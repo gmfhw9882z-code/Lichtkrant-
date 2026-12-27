@@ -1,4 +1,4 @@
-// Blus.h - blusanimatie bij een brandmelding (versie 5.67): 30 seconden lang blust de brandweer wat er volgens de melding brandt.
+// Blus.h - blusanimatie bij een brandmelding (versie 5.71): 30 seconden lang blust de brandweer wat er volgens de melding brandt.
 // Gewone C++ zonder scherm en zonder werkgeheugen: een beeld hangt alleen af van wat er brandt en de tijd (extra-test/test.cpp).
 #pragma once
 #include <stdint.h>
