@@ -1905,6 +1905,10 @@ function thAnim(soort,ms,zet,hemel){
           let raam;if(toren)raam=x>=6&&x<=8&&(y>=33&&y<=37||y>=44&&y<=49);else if(schip)raam=x%5===4&&y>=48&&y<=54;else raam=(inn===2||inn===6)&&y>dak+2&&(y-dak)%4>=2&&y<62;
           if(raam){const kerk=toren||schip,n=toren?900+d(y,8):schip?950+x:nr*17+inn+d(y-dak,4)*5;if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){r=255;g=200;b=60}}
           if(toren&&x>=5&&x<=9&&y>=29&&y<=31&&(x!==7||y!==30)){r=255;g=255;b=220}}
+        if(hemel.carnaval){const vi=x%43,koord=1+d(vi*(42-vi),80),nr=d(x,5),vx=x%5;let k=-1;
+          if(y===koord)r=g=b=90;else if(y>koord&&y<=koord+4&&vx>=d(y-koord-1,2)&&vx<=3-d(y-koord-1,2))k=nr%3;
+          const val=(y+640-d(ms,90+taHusel(x)%90)%640+taHusel(x*7))%40;if(!val&&taHusel(x*13)%3===0)k=taHusel(x*29)%3;
+          if(k>=0)[r,g,b]=[[230,20,20],[235,235,235],[255,205,0]][k]}
         zet(x,y,r,g,b)}}
   }
 }
@@ -1960,7 +1964,7 @@ const anim={s:"",st:0,n:false,
 };
 function tekenAnim(rood,nu){
   const ag=!rood&&weerBekijk==="echt"?S.inst.ag|0:0;
-  if(ag){const n=new Date();anim.kies("geen",2,false);thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(vrij(x,y))klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:n.getHours()*60+n.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1});return}
+  if(ag){const n=new Date();anim.kies("geen",2,false);thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(vrij(x,y))klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:n.getHours()*60+n.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:n.getMonth()===1});return}
   const [s,st,n]=rood?["geen",2,false]:animKeuze();anim.kies(s,st,n);anim.teken(klokLed,nu);
   if(s==="sneeuw")for(let x=0;x<128;x++){klokLed.zet(x,63,"#aaaabe");if(x%9<4||x%13<2)klokLed.zet(x,62,"#aaaabe")}
 }

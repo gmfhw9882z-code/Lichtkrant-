@@ -90,6 +90,7 @@
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
 #include "ThemaAnim.h"  // versie 5.64: bewegende klokthema's
+#include "Blus.h"      // versie 5.71: blusanimatie bij een brandmelding
 #include "Buien.h"     // versie 5.52: buienalarm (Buienradar)
 #include "WeerCode.h"  // versie 5.52: code geel, oranje en rood van het KNMI
 #include "Muziek.h"    // versie 5.52: het nummer dat op Spotify speelt
@@ -108,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.69 (27 dec)"
+#define VERSIE "5.71 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -2764,25 +2765,28 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
     for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, woordLees16(ambuVak, r * 124 + c));
 }
 
-// ---------- Lifeliner vliegt over het scherm (eerste 2,5 seconde van een MMT-melding)
-const uint32_t HELI_VLUCHT_MS = 2500;
-int16_t heliVorigeX = -999;
+// ---------- Lifeliner vliegt over de skyline van Den Bosch (begin van een MMT-melding, sinds 5.71 met skyline en zoeklicht)
+const uint32_t HELI_VLUCHT_MS = 4000;
+int16_t heliVorigeX = -999;  // -999 = er vliegt niets
 void tekenHeliVlucht(uint32_t t, uint32_t nu) {
-  const int S = 2, W = 34, H = 16;
-  const int16_t y0 = 16;
-  if (heliVorigeX == -999) { scherm->fillScreen(ZWART); heliVorigeX = -W * S; }
-  int16_t x = (int16_t)(-W * S + (long)(128 + W * S) * t / HELI_VLUCHT_MS);
-  if (x > heliVorigeX) {
-    int16_t a = heliVorigeX < 0 ? 0 : heliVorigeX;
-    if (x > a) scherm->fillRect(a, y0, x - a, H * S, ZWART);
-  }
+  static uint32_t vorig = 0;
+  if (heliVorigeX != -999 && nu - vorig < 40) return;
+  vorig = nu;
+  int16_t x = (int16_t)(-36 + (long)164 * t / HELI_VLUCHT_MS), y = 9 + taGolf(nu / 5) / 32;
   heliVorigeX = x;
-  spriteGroot(HELI_GROOT, W, H, x, y0, S, true, nu, D_MMT);
-  const int8_t *ro = ROTOR_GROOT[(nu / 45) % 4];
-  for (int16_t c = ro[1]; c <= ro[2]; c++) {
-    int16_t px = x + c * S;
-    if (px >= 0 && px < 128) scherm->fillRect(px, y0 + ro[0] * S, S, S, scherm->color565(150, 150, 150));
-  }
+  TijdNu td = tijdNu();
+  TaHemel hemel = {td.ok ? td.uur * 60 + td.min : -1, zonOpMin, zonOnderMin, td.ok && td.maand == 2};
+  auto zet = [&](int px, int py, int r, int g, int b) {  // elk punt een keer: geen geflikker
+    uint32_t k;
+    if (px >= x && px < x + 34 && py >= y && py < y + 17 && efVoertuig(3, px - x, py - y, nu, &k)) {
+      r = k >> 16; g = (k >> 8) & 255; b = k & 255;
+    } else {
+      int d = py - (y + 16), mid = px - (x + 19) - d / 3;  // zoeklicht schuin naar beneden
+      if (d > 0 && mid <= d / 4 + 1 && mid >= -(d / 4 + 1)) { r += (255 - r) / 4; g += (255 - g) / 4; b += (200 - b) / 5; }
+    }
+    scherm->drawPixel(px, py, scherm->color565(r, g, b));
+  };
+  taSkyline(nu, hemel, zet);
 }
 
 // ---------- vuurwerk (1 januari 00:00, één minuut; ook in de feestshow)
@@ -3108,6 +3112,13 @@ void tekenMelding(uint32_t nu, bool alles) {
   int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
   int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
   // de overgang naar een nieuwe melding zit in laagStap() (5.62); A0 en een UPDATE verschijnen meteen
+  bool blusGroot = false;
+  uint8_t blus = m.dienst == D_BRW && inst.voertuigen ? blusSoort(m.omschrijving, &blusGroot) : BL_GEEN;
+  bool blusNu = blus && millis() - huidigStart < BLUS_MS;
+  {
+    static bool vorigeBlus = false;
+    if (blusNu != vorigeBlus) { vorigeBlus = blusNu; alles = true; }
+  }
   int phaseVan = (vanTxt[0] && afstTxt[0] && !inst.striping) ? (int)((nu / 4000) % 2) : 0;
   {
     static int vorigeFase = 0;
@@ -3129,7 +3140,7 @@ void tekenMelding(uint32_t nu, bool alles) {
     int16_t xRechts = xPrio;
     if (rechts[0]) { xRechts = xPrio - 6 - tekstBreedte(rechts, 1); tekst(rechts, xRechts, 2, 1, GRIJS); }
     scherm->drawFastHLine(2, 11, 124, k);
-    scherm->drawFastHLine(2, 41, 124, k);
+    if (!blusNu) scherm->drawFastHLine(2, 41, 124, k);
     if (afstTxt[0] && !inst.striping) {
       const char *bt = phaseVan ? vanTxt : afstTxt;
       int16_t xa = xRechts - 5 - tekstBreedte(bt, 1);
@@ -3145,6 +3156,24 @@ void tekenMelding(uint32_t nu, bool alles) {
       tekenStriping(m.dienst, STRIP_X, 2, w, 7);
     }
   }
+  // Blusanimatie (5.71): de eerste 30 seconden van een brandmelding, zolang de voertuigen aan staan.
+  // Plaats, eenheden en omschrijving blijven leesbaar boven het vak; een nieuwe melding begint meteen opnieuw.
+  if (blusNu) {
+    static char regel[280];
+    snprintf(regel, sizeof(regel), "%s%s%s%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden,
+             etaTxt[0] ? " - " : "", etaTxt, "");
+    schuif(m.plaats, 2, 124, 13, 2, WIT, nu, !alles);
+    schuif(regel, 2, 124, 28, 1, WIT, nu, !alles);
+    static uint32_t vorigBlus = 0;
+    if (alles || nu - vorigBlus >= 50) {
+      vorigBlus = nu;
+      uint32_t t = millis() - huidigStart;
+      blusTeken(blus, blusGroot || m.grip, t,
+                [](int c, int r, uint32_t ms, uint32_t *k) { return efVoertuig(1, c, r, ms, k); },
+                [](int x, int y, uint32_t k) { scherm->drawPixel(x, 64 - BLUS_H + y, rgb(k >> 16, (k >> 8) & 255, k & 255)); });
+      if (t >= BLUS_UIT_MS + 500) tekst("GEBLUST!", 40, 40, 1, scherm->color565(60, 255, 90));
+    }
+  } else {
   static char ehTekst[150];
   if (m.eenheden[0]) {
     kopie(ehTekst, m.eenheden, sizeof(ehTekst));
@@ -3183,6 +3212,7 @@ void tekenMelding(uint32_t nu, bool alles) {
   if (m.vws) zwaai = false;  // voorwaardenscheppend: geen spoed naar een patiënt
   if (ambu && m.dienst == D_MMT && inst.radar && metAfstand && 126 - (vrij + 3) >= 26) tekenRadar(112, 52, 10, afstGr, k, nu);
   else if (ambu) tekenVoertuig(m.dienst, vrij + 3, zwaai, nu);
+  }
   // grote melding (GRIP of 4 eenheden of meer): rood/blauw knipperende rand, de eerste 30 seconden (5.19)
   static bool randStond = false;
   bool randNu = groot && !m.crit && millis() - huidigStart < 30000;
@@ -6209,7 +6239,7 @@ void loop() {
       static uint8_t vorigeThema = 0;
       uint8_t thema = !fase && !rood && !weerTestTot && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
       if (thema) soort = WA_GEEN;
-      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin};  // voor de lucht boven de skyline
+      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin, tijdNu().maand == 2};  // voor de lucht boven de skyline
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)
       bool nieuwsWissel = nieuwsBeurt(nu, wissel != vorigeWissel) || nieuwsKlaar;
