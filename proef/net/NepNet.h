@@ -111,6 +111,33 @@ static void nepLees(void *) {
     r = (r + 1) % NRX;
   }
 }
+// Geheugenlijst in het logboek. Regels: STREEK begin eind vrij; BLOK adres grootte eerste 8 bytes (alleen in gebruik); TAAK naam stapel over.
+#include <freertos/task.h>
+void nepLijst(bool blokken) {
+  static uint32_t a[600][2]; static int n; static uint32_t hb[24], he[24], hv[24], hn[24]; static int h;
+  n = h = 0;
+  heap_caps_walk_all([](walker_heap_into_t w, walker_block_info_t b, void *) {
+    int i = 0;
+    while (i < h && hb[i] != (uint32_t)w.start) i++;
+    if (i == h && h < 24) { hb[h] = (uint32_t)w.start; he[h] = (uint32_t)w.end; hv[h] = hn[h] = 0; h++; }
+    if (i < 24) { if (b.used) hn[i]++; else hv[i] += b.size; }
+    if (b.used && n < 600) { a[n][0] = (uint32_t)b.ptr; a[n][1] = b.size; n++; }
+    return true;
+  }, nullptr);
+  uint32_t som = 0;
+  for (int i = 0; i < n; i++) som += a[i][1];
+  ets_printf("LIJST begin %u blokken %u bytes\n", n, som);
+  for (int i = 0; i < h; i++) ets_printf("STREEK %08x %08x maat %u vrij %u blokken %u\n", hb[i], he[i], he[i] - hb[i], hv[i], hn[i]);
+  if (blokken) for (int i = 0; i < n; i++) {
+    const volatile uint32_t *p = (const volatile uint32_t *)a[i][0];
+    ets_printf("BLOK %08x %u %08x %08x %08x\n", a[i][0], a[i][1], p[0], p[1], a[i][1] > 8 ? p[2] : 0);
+    if (i % 8 == 7) vTaskDelay(1);
+  }
+  static TaskStatus_t t[32];
+  UBaseType_t nt = uxTaskGetSystemState(t, 32, nullptr);
+  for (unsigned i = 0; i < nt; i++) ets_printf("TAAK %s over %u prio %u\n", t[i].pcTaskName, (unsigned)t[i].usStackHighWaterMark, (unsigned)t[i].uxCurrentPriority);
+  ets_printf("LIJST eind\n");
+}
 // Hoeveel verbindingen met onze webserver zijn er, en hoeveel bytes houden ze nog vast om te versturen?
 static const char *nepTcp() {
   static char r[60];

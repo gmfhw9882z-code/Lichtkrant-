@@ -36,10 +36,6 @@ class Scherm128 : public Adafruit_GFX {
     if (x < 0 || y < 0 || x >= 128 || y >= 64) return;
     if (x < kx0_ || x > kx1_ || y < ky0_ || y > ky1_) return;  // buiten het venster (voor schuiftekst)
     if (x < rx0_ || x > rx1_ || y < ry0_ || y > ry1_) return;  // tweede venster (voor rollende letters)
-    if (dy_) {  // hele beeld schuift omhoog het scherm in (versie 5.23)
-      y += dy_;
-      if (y < 0 || y >= 64) return;
-    }
     if (naarBuf_) {  // rollende letters: eerst in het geheugen, pas klaar op het scherm (geen flits)
       if (y < by0_ || y > by1_) return;
       woordZet16(buf_, (size_t)(y - by0_) * 128 + x, kleur);
@@ -77,6 +73,77 @@ class Scherm128 : public Adafruit_GFX {
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
     if (telt_) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
+    if (sch_) {  // er ligt iets over het beeld, of er loopt een overgang: het beeld zelf ook in de kopie bijhouden
+      woordZet16(sch_, (size_t)y * 128 + x, kleur);
+      if (vast_ || bedekt(x, y)) return;
+    }
+    rauw(x, y, kleur);
+  }
+
+  // ---------- de kopie van het beeld (versie 5.62)
+  // Een effect ligt over het beeld heen en een overgang schuift een nieuw beeld in. Daarvoor is een kopie nodig van wat er
+  // eigenlijk hoort te staan (16 kB). Die is er alleen zolang het nodig is, liefst in het woordgeheugen (Geheugen.h).
+  bool startSchaduw() {
+    if (sch_) return true;
+    sch_ = woordPak(128 * 64 * 2 + 64 * 16, ramVrij() > 30000 + 128 * 64 * 2 + 64 * 16);  // beeld + 1 bit per punt
+    if (!sch_) return false;
+    dek_ = (volatile uint32_t *)sch_ + 128 * 64 / 2;
+    for (int i = 0; i < 128 * 64 / 2 + 64 * 4; i++) ((volatile uint32_t *)sch_)[i] = 0;
+    vast_ = false;
+    return true;
+  }
+  bool schaduw() const { return sch_ != nullptr; }
+  void houdVast(bool aan) { vast_ = aan && sch_; }  // aan: wat er nu getekend wordt komt alleen in de kopie
+  bool vast() const { return vast_; }
+  void stopSchaduw() {  // alles wat eroverheen lag weghalen en de kopie vrijgeven
+    if (!sch_) return;
+    if (!vast_)
+      for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 128; x++)
+          if (bedekt(x, y)) rauw(x, y, onder(x, y));
+    free(sch_);
+    sch_ = nullptr;
+    vast_ = false;
+    extra_ = 0;
+  }
+  uint16_t onder(int x, int y) const { return woordLees16(sch_, (size_t)y * 128 + x); }
+  bool bedekt(int x, int y) const { return dek_[y * 4 + (x >> 5)] >> (x & 31) & 1; }
+  uint32_t dekRij(int y, int deel) const { return dek_[y * 4 + deel]; }
+  void bovenop(int x, int y, uint16_t k) { dek_[y * 4 + (x >> 5)] |= 1u << (x & 31); rauw(x, y, k); }
+  void herstel(int x, int y) { dek_[y * 4 + (x >> 5)] &= ~(1u << (x & 31)); rauw(x, y, onder(x, y)); }
+  void zetExtra(uint32_t som) { extra_ = som; }  // stroomschatting van wat eroverheen ligt
+  void toonAlles() {
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y));
+  }
+  // Een stap van de overgang naar het beeld in de kopie. soort 1 schuiven, 2 oplossen, 3 vegen; e loopt van 0 naar 1.
+  // ver = wat de vorige stap teruggaf.
+  int overgang(uint8_t soort, float e, int ver) {
+    if (!sch_) return 0;
+    if (soort == 2) {  // oplossen: de punten in een door elkaar gehusselde volgorde
+      int n = (int)(e * 8192);
+      for (int i = ver; i < n; i++) {
+        int p = (i * 5003) & 8191;
+        rauw(p & 127, p >> 7, woordLees16(sch_, p));
+      }
+      return n;
+    }
+    if (soort == 3) {  // vegen van links naar rechts, met een lichtende rand
+      int n = (int)(e * 128);
+      for (int x = ver; x < n; x++)
+        for (int y = 0; y < 64; y++) rauw(x, y, onder(x, y));
+      if (n < 128)
+        for (int y = 0; y < 64; y++) rauw(n, y, 0x5D7F);
+      return n;
+    }
+    int n = (int)(e * 64 + 0.5f);  // schuiven: het nieuwe beeld komt van onderen over het oude heen
+    if (n != ver)
+      for (int y = 64 - n; y < 64; y++)
+        for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y - (64 - n)));
+    return n;
+  }
+  // Rechtstreeks naar de panelen, zonder kopie, venster of telling
+  void rauw(int16_t x, int16_t y, uint16_t kleur) {
     int16_t kolom = x / 64, rij = y / 32;
     int16_t px = x % 64, py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
@@ -97,7 +164,14 @@ class Scherm128 : public Adafruit_GFX {
       return;
     }
     telt_ = true;
-    telFrame(); dma_->fillScreen(kleur); geenKlem(); geenRolKlem(); som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31)); }
+    telFrame();
+    if (sch_)
+      for (int i = 0; i < 128 * 64 / 2; i++) ((volatile uint32_t *)sch_)[i] = (uint32_t)kleur << 16 | kleur;
+    if (!vast_) dma_->fillScreen(kleur);
+    geenKlem();
+    geenRolKlem();
+    som_ = (uint32_t)8192 * (((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31));
+  }
   // Voor beelden die daarna stukje bij beetje worden bijgewerkt (Spotify, 5.57): het getekende beeld telt nu, en wat erbij komt niet
   // meer. Anders lijkt het scherm na een halve minuut propvol en zet de stroombegrenzing het bijna uit.
   void beeldKlaar() { telFrame(); telt_ = false; }
@@ -108,12 +182,9 @@ class Scherm128 : public Adafruit_GFX {
   void zetVul(uint32_t som) { laatste_ = som; som_ = 0; telt_ = false; }
   void clearScreen() { telFrame(); dma_->clearScreen(); }
   // Hoe vol het laatste getekende beeld was: 0 = zwart, 1 = alles wit. Alleen een schatting (overtekenen telt dubbel).
-  float vulling() const { return laatste_ / 761856.0f; }
+  float vulling() const { return (laatste_ + extra_) / 761856.0f; }
   uint16_t color565(uint8_t r, uint8_t g, uint8_t b) { return dma_->color565(r, g, b); }
   void setBrightness8(uint8_t h) { dma_->setBrightness8(h); }
-
-  // Het hele beeld dy rijen omlaag schuiven (0 = normaal). Voor het inrollen van een melding of bericht.
-  void versprong(int16_t dy) { dy_ = dy; }
 
   // Alleen tekenen binnen dit venster (voor tekst die schuift). geenKlem() = weer overal.
   void klem(int16_t x0, int16_t y0, int16_t x1, int16_t y1) { kx0_ = x0; ky0_ = y0; kx1_ = x1; ky1_ = y1; }
@@ -133,9 +204,11 @@ class Scherm128 : public Adafruit_GFX {
   int16_t kx0_ = 0, ky0_ = 0, kx1_ = 127, ky1_ = 63;
   int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
   void vul(uint16_t k) { for (size_t i = 0, n = (size_t)(by1_ - by0_ + 1) * 64; i < n; i++) ((volatile uint32_t *)buf_)[i] = (uint32_t)k << 16 | k; }
-  uint32_t *buf_ = nullptr;
+  uint32_t *buf_ = nullptr, *sch_ = nullptr;
+  volatile uint32_t *dek_ = nullptr;  // per punt of er iets overheen ligt, achter de kopie
+  uint32_t extra_ = 0;
+  bool vast_ = false;
   int16_t bufRijen_ = 0;
   bool naarBuf_ = false;
-  int16_t dy_ = 0;
   int16_t by0_ = 0, by1_ = 63;
 };

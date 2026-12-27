@@ -18,6 +18,10 @@ ruil('  server.begin();\n', '''  server.on("/proef", HTTP_GET, []() {  // ?verli
     if (server.hasArg("verlies")) nepVerlies = server.arg("verlies").toInt();
     if (server.hasArg("doof")) nepDoof = server.arg("doof").toInt();
     if (server.hasArg("crash")) { nepTimerUit(); abort(); }  // een echte crash, voor de herstartmelding in de app (5.60)
+    if (server.hasArg("lijst")) {  // waar zit het geheugen: elke geheugenstreek, elk blok in gebruik (grootte), en per taak de kleinste stapelruimte ooit
+      extern void nepLijst(bool blokken);
+      nepLijst(server.arg("lijst") == "2");
+    }
     static void *hap[400]; static int nHap = 0;
     if (server.hasArg("vrij")) {  // zoveel kB bruikbaar geheugen overlaten, de rest bezet houden
       size_t doel = server.arg("vrij").toInt() * 1000;

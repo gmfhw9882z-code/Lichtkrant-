@@ -19,6 +19,8 @@
 #pragma once
 #include <Arduino.h>
 
+bool magGeluid();  // staat in het hoofdbestand: false als "alleen geluid als ik thuis ben" aan staat en je weg bent
+
 class Speler {
  public:
   void begin(uint8_t pin) {
@@ -36,9 +38,11 @@ class Speler {
   void volume(uint8_t v) { vol_ = v > 10 ? 10 : v; }
 
   // Begin met spelen (een lege tekst = stoppen). Geeft false als de tekst niet klopt.
-  bool speel(const char *rtttl) {
+  // altijd = true: een proefgeluid uit de app. Al het andere zwijgt als je niet thuis bent (magGeluid, 5.62).
+  bool speel(const char *rtttl, bool altijd = false) {
     stop();
-    if (!rtttl || !*rtttl) return true;
+    altijd_ = altijd;
+    if (!rtttl || !*rtttl || (!altijd && !magGeluid())) return true;
     strncpy(buf_, rtttl, sizeof(buf_) - 1);
     buf_[sizeof(buf_) - 1] = 0;
     // kop lezen: "naam:instellingen:noten", "instellingen:noten" of alleen noten
@@ -74,6 +78,7 @@ class Speler {
   // Elke ronde van loop() aanroepen.
   void stap() {
     if (!actief_) return;
+    if (!altijd_ && !magGeluid()) { stop(); return; }
     uint32_t nu = millis();
     if ((int32_t)(nu - volgende_) < 0) return;
     if (aan_) {  // korte stilte tussen twee noten, zodat herhaalde noten los klinken
@@ -106,7 +111,7 @@ class Speler {
   char buf_[640];
   char *pos_ = buf_;
   int d_ = 4, o_ = 6, bpm_ = 63;
-  bool actief_ = false, aan_ = false, gat_ = true;
+  bool actief_ = false, aan_ = false, gat_ = true, altijd_ = false;
   uint32_t volgende_ = 0, stilte_ = 0;
 
   void leesInstellingen(const char *s) {
