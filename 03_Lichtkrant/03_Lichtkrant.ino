@@ -293,6 +293,7 @@ void schoonTekst(char *doel, const String &bron, size_t n);
 // versie 5.52, staan in Extras.h
 void extrasNet();
 void wachtRonde(uint32_t ms);
+void muziekTussendoor();
 void reaGebeurt();
 bool reaRegel(char *b, size_t n);
 bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &dringend);
@@ -1411,6 +1412,7 @@ void feedTaak(void *) {
       xSemaphoreGive(slot);
       rtcFeed = 4;
       for (int i = 0; i < np; i++) stuurPush(p[i].titel, p[i].tekst, p[i].prio, p[i].tags);
+      muziekTussendoor();
       rtcFeed = 5;
       pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
       rtcFeed = 6;
@@ -1432,6 +1434,7 @@ void feedTaak(void *) {
         aanwezigVolgende = millis() + 60000;
         rtcFeed = 9;
         if (!(diagBits & 2)) controleerAanwezig();
+        muziekTussendoor();
       }
       extrasNet();  // versie 5.52: buien, weerwaarschuwing en muziek (rtcFeed 11, 12 en 13)
       rtcFeed = 10;

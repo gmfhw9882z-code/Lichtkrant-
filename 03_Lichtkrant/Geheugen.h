@@ -9,6 +9,7 @@ size_t ramBlok();
 // Er is nu een beveiligde verbinding open en er is weinig geheugen over (5.57): laat iets anders dat geheugen kost even wachten.
 // Duurt hooguit 8 seconden, meestal 1 of 2.
 bool tlsKrap();
+extern volatile uint32_t tlsHervat;  // zo vaak ging een verbinding met Spotify met een kaartje van de vorige keer (5.57.1)
 
 // ---------- het "woordgeheugen" (versie 5.55)
 // De ESP32 heeft ruim 45 kB werkgeheugen dat alleen per 4 bytes te lezen en te schrijven is. Gewone code kan daar niets mee, dus het
