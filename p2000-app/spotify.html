@@ -6,16 +6,20 @@
 <meta name="theme-color" content="#0d0f14">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src https://accounts.spotify.com;form-action 'none';base-uri 'none'">
 <title>Spotify koppelen aan de lichtkrant</title>
 <style>
+:root{--sq:1}
+/* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
+@supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
 :root{--bg:#0d0f14;--kaart:#171a22;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--op-acc:#1a1000;--fout:#ff6b6b}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{max-width:480px;margin:0 auto;padding:24px 16px}
 h1{font-size:22px;font-weight:600;margin:0 0 12px}
-.kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:16px;padding:16px}
+.kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:calc(16px*var(--sq));padding:16px}
 p{margin:0 0 12px}.mut{color:var(--mut);font-size:14px}.fout{color:var(--fout)}
-a.knop{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;background:var(--acc);color:var(--op-acc);font-weight:600;font-size:17px;text-decoration:none;margin-top:4px}
+a.knop{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:calc(12px*var(--sq));background:var(--acc);color:var(--op-acc);font-weight:600;font-size:16px;text-decoration:none;margin-top:4px}
 a.knop:focus-visible{outline:2px solid var(--tekst);outline-offset:2px}
 code{word-break:break-all;color:var(--mut)}
 </style>
