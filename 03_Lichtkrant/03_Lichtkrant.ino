@@ -231,7 +231,7 @@ struct Instellingen {
   uint8_t codeVanaf = 1;        // 1 vanaf geel, 2 vanaf oranje, 3 alleen rood
   bool reaAan = true;           // dagen zonder reanimatie in de wisselregel
   bool muziekLijn = true;       // Spotify op het scherm (werkt pas na koppelen)
-  uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57)
+  uint8_t muziekStijl = 0;      // 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes (5.57), 3 = om en om plaat en hoes (5.59)
 } inst;
 
 // Standaardgeluiden (zelfde piepjes als eerst). Zelfde teksten als in de telefoon-app.
@@ -492,7 +492,7 @@ void laadInstellingen() {
   inst.reaAan = prefs.getBool("rt", true);
   inst.muziekLijn = prefs.getBool("mz", true);
   inst.muziekStijl = prefs.getUChar("mst", MB_KLOK);
-  if (inst.muziekStijl > MB_HOES) inst.muziekStijl = MB_KLOK;
+  if (inst.muziekStijl > MB_OM) inst.muziekStijl = MB_KLOK;
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
@@ -4257,7 +4257,7 @@ void apiInstellingen() {
   inst.codeVanaf = argGetal("wg", 1, 3, inst.codeVanaf);
   inst.reaAan = argGetal("rt", 0, 1, inst.reaAan);
   inst.muziekLijn = argGetal("mz", 0, 1, inst.muziekLijn);
-  inst.muziekStijl = argGetal("mst", 0, 2, inst.muziekStijl);
+  inst.muziekStijl = argGetal("mst", 0, 3, inst.muziekStijl);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     if (!server.hasArg(k)) continue;

@@ -97,6 +97,17 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
 .doorlink{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:calc(12px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);color:var(--tekst);text-decoration:none;font-weight:500}
 input[type=number]{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:8px 12px;min-height:44px}
 #s-muziek a{color:var(--acc)}
+#mstKeus{grid-template-columns:repeat(2,1fr)}
+.spnu{margin:4px 0 16px;padding:12px;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq))}
+.spnu p{margin:0;overflow-wrap:anywhere}.spnu .ti{font-weight:600}
+.spknop{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:12px}
+.spknop button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0;background:var(--kaart)}
+.spknop button.acc{background:var(--acc)}.spknop button:disabled{opacity:.5}
+.spknop svg{width:24px;height:24px;fill:currentColor}
+.sprij{list-style:none;margin:4px 0 12px;padding:0;counter-reset:n}
+.sprij li{counter-increment:n;display:grid;grid-template-columns:24px 1fr;padding:8px 0;border-top:1px solid var(--lijn);font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.sprij li:first-child{border-top:0}.sprij li::before{content:counter(n);color:var(--mut);font-variant-numeric:tabular-nums}
+.sprij small{display:block;font-size:14px;color:var(--mut)}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .seg3 button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px;padding:8px 4px;border:2px solid var(--lijn);border-radius:calc(12px*var(--sq));background:var(--kaart2);color:var(--tekst);font:inherit;font-size:14px;font-weight:600;line-height:1.2}
 .seg3 svg{width:100%;height:auto;background:#000;border-radius:calc(6px*var(--sq))}
@@ -404,13 +415,26 @@ nav button{min-width:0}
   </div>
 </details>
 <details class="kaart sec" id="s-muziek">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Draaiende plaat, albumhoes of onder de klok</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Spotify</b><small>Plaat, albumhoes, wachtrij en bediening</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <div class="instel" style="border-top:0"><div class="t">Spotify op het scherm<small>Als er niets speelt, staat er gewoon de klok</small></div><label class="knop"><input type="checkbox" id="mz" aria-label="Spotify op het scherm"><span></span></label></div>
+    <div class="spnu" id="spNu" hidden>
+      <p class="ti" id="spTi"></p><p class="mut" id="spAr"></p>
+      <div class="spknop" id="spKnop" role="group" aria-label="Spotify bedienen">
+        <button type="button" data-d="vorige" aria-label="Vorig nummer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button>
+        <button type="button" class="acc" data-d="pauze" id="spSpeel" aria-label="Pauze"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+        <button type="button" data-d="volgende" aria-label="Volgend nummer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z"/></svg></button>
+      </div>
+      <div id="spRijVak"><p class="mut" id="spRijKop" style="margin-top:16px">Hierna</p><ol class="sprij" id="spRij" aria-labelledby="spRijKop"></ol>
+        <button class="klein" id="spRijToon" type="button" style="width:100%">Wachtrij op het scherm</button></div>
+    </div>
+    <div class="spnu" id="spMeer" hidden><p class="mut">Voor de wachtrij en de knoppen (pauze, volgende, vorige) wil Spotify nog één keer je toestemming.</p>
+      <button class="klein" id="spWeer" type="button" style="width:100%;margin-top:12px">Opnieuw koppelen</button></div>
     <div class="seg3" id="mstKeus" role="radiogroup" aria-label="Zo staat het nummer op het scherm">
       <button type="button" role="radio" data-v="1"><svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#555"/><circle cx="16" cy="16" r="9" fill="none" stroke="#222"/><circle cx="16" cy="16" r="5" fill="#ff7a59"/><circle cx="16" cy="16" r="1" fill="#fff"/><path d="M29 2l-2 16-3 4" fill="none" stroke="#ddd" stroke-width="2"/><path d="M36 11h22M36 16h15M36 23h18" stroke="#fff" stroke-width="3"/></svg><span>Draaiende plaat</span></button>
       <button type="button" role="radio" data-v="2"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="2" fill="#3b6fb5"/><path d="M2 24l9-9 7 7 5-5 7 7v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#f2b84b"/><path d="M36 8h22M36 14h15" stroke="#fff" stroke-width="3"/><path d="M36 26h24" stroke="#555" stroke-width="2"/><path d="M36 26h10" stroke="#1ed760" stroke-width="2"/></svg><span>Albumhoes</span></button>
       <button type="button" role="radio" data-v="0"><svg viewBox="0 0 64 32" aria-hidden="true"><text x="32" y="15" text-anchor="middle" font-size="16" font-weight="700" fill="#ffaa3c" font-family="monospace">22:31</text><circle cx="8" cy="23" r="3" fill="#1ed760"/><path d="M15 21h30M15 25h20" stroke="#fff" stroke-width="2"/><path d="M4 30h56" stroke="#555" stroke-width="2"/><path d="M4 30h22" stroke="#1ed760" stroke-width="2"/></svg><span>Onder de klok</span></button>
+      <button type="button" role="radio" data-v="3"><svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="13" cy="16" r="11" fill="#555"/><circle cx="13" cy="16" r="4" fill="#ff7a59"/><circle cx="13" cy="16" r="1" fill="#fff"/><path d="M27 12h9l-3-3M37 20h-9l3 3" fill="none" stroke="#fff" stroke-width="2"/><rect x="40" y="5" width="22" height="22" fill="#3b6fb5"/><path d="M40 22l7-7 5 5 4-3 6 6v4H40z" fill="#f2b84b"/></svg><span>Om en om</span></button>
     </div>
     <p class="mut" id="mstUitleg" style="margin:8px 0 0"></p>
     <p id="spStatus" style="margin:8px 0"></p>
@@ -698,7 +722,7 @@ const demo={
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,tvAan:0,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0},spel:0,teken:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1
 };
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
 // Antwoorden die /api/start al meegebracht heeft: de eerste vraag erom hoeft dan niet over wifi (13 dec)
@@ -728,6 +752,7 @@ async function api(pad,data){
   try{return await poging(pad==="/api/status"||pad==="/api/start"?6000:12000)}
   catch(e){if(e&&e.http)throw e;await new Promise(r=>setTimeout(r,300));return poging(pad==="/api/status"||pad==="/api/start"?8000:15000)}
 }
+const demoRij=[{t:"Holiday in Spain",a:"BL\u00d8F, Counting Crows"},{t:"Radar Love",a:"Golden Earring"},{t:"Dance Monkey",a:"Tones And I"},{t:"Bohemian Rhapsody - Remastered 2011",a:"Queen"}];
 function demoApi(pad,d){
   return new Promise(res=>setTimeout(()=>{
     if(pad==="/api/status")res(JSON.parse(JSON.stringify(demo)));
@@ -738,7 +763,12 @@ function demoApi(pad,d){
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/herstart/gezien"){demo.hs={n:0};res({ok:1})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
-    else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:"Holiday in Spain",ar:"BL\u00d8F, Counting Crows",h:1});res({ok:1})}
+    else if(pad==="/api/spotify"){Object.assign(demo.muz,{st:1,p:1,ti:demoRij[0].t,ar:demoRij[0].a,h:1,rc:3,rn:3});res({ok:1})}
+    else if(pad==="/api/spotify/rij")res({ok:1,r:demoRij.slice(1)});
+    else if(pad==="/api/spotify/doe"){const m=demo.muz;
+      if(d.d==="volgende"||d.d==="vorige"){demoRij.push(...(d.d==="volgende"?demoRij.splice(0,1):[]));if(d.d==="vorige")demoRij.unshift(demoRij.pop());m.p=1;m.pz=0;m.ti=demoRij[0].t;m.ar=demoRij[0].a}
+      else if(d.d==="pauze"){m.p=0;m.pz=1}else if(d.d==="speel"){m.p=1;m.pz=0}
+      res({ok:1})}
     else if(pad==="/api/spotify/los"){demo.muz.st=0;res({ok:1})}
     else if(pad==="/api/bui/test"||pad.startsWith("/api/code/test"))res({ok:1});
     else if(pad==="/api/telefoon"){demo.inst.ti="192.168.1.23";res({ok:1,ip:"192.168.1.23"})}
@@ -1566,15 +1596,58 @@ const SP_PAGINA="https://gmfhw9882z-code.github.io/Lichtkrant-/spotify.html";
 const lees=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},schrijf=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 $("spUri").value=SP_PAGINA;$("spCi").value=lees("lk_spci");
 $("spKopie").onclick=async()=>{try{await navigator.clipboard.writeText(SP_PAGINA);toast("Gekopieerd")}catch(e){$("spUri").select();toast("Kopieer hem zelf")}};
+let spHulpOpen=false;  // zelf geopend om opnieuw te koppelen: de status mag hem dan niet weer dichtdoen (5.59)
 $("spKoppel").onclick=()=>{
   const ci=$("spCi").value.trim();
-  if(!/^[A-Za-z0-9]{32}$/.test(ci)){toast("De Client ID is 32 letters en cijfers");$("spHulp").hidden=false;$("spCi").focus();return}
+  if(!/^[A-Za-z0-9]{32}$/.test(ci)){toast(ci?"De Client ID is 32 letters en cijfers":"Vul eerst de Client ID in");spHulpOpen=true;$("spHulp").hidden=$("spKoppel").hidden=false;$("spCi").focus();return}
   if(DEMO){toast("Dit werkt alleen op de lichtkrant zelf");return}
   const n=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
   schrijf("lk_spci",ci);schrijf("lk_spn",n);
   location.assign(SP_PAGINA+"?"+new URLSearchParams({ci,n,terug:location.origin}));
 };
-$("spLos").onclick=async()=>{try{await api("/api/spotify/los",{x:1});toast("Spotify ontkoppeld");ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+$("spLos").onclick=async()=>{try{await api("/api/spotify/los",{x:1});toast("Spotify ontkoppeld");spHulpOpen=false;ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+// Al gekoppeld, maar nog zonder de toestemming voor de wachtrij en de knoppen. De lichtkrant weet de Client ID nog, dus die hoeft niet opnieuw.
+$("spWeer").onclick=async()=>{
+  if(!$("spCi").value.trim())try{const r=await api("/api/spotify/rij");if(r.ci)$("spCi").value=r.ci}catch(e){}
+  $("spKoppel").click();
+};
+// Bediening en wachtrij (5.59). De lichtkrant geeft de opdracht door aan Spotify; in de status staat daarna of het lukte (dc: 1 = bezig).
+const SP_FOUT={403:"Spotify staat dit nu niet toe",404:"Spotify is nergens open. Start het eerst op je telefoon",429:"Spotify vraagt om even te wachten","-2":"De lichtkrant is te druk, probeer het zo nog eens"};
+let spBezig=false;
+async function spDoe(d){
+  if(spBezig)return;spBezig=true;for(const b of $("spKnop").children)b.disabled=true;
+  try{
+    await api("/api/spotify/doe",{d});if(navigator.vibrate)navigator.vibrate(20);
+    let m=null;
+    for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,i?900:500));try{const s=await api("/api/status");m=s.muz;if(m.dc!==1)break}catch(e){}}
+    if(m&&m.dc&&m.dc!==1)toast(SP_FOUT[m.dc]||"Niet gelukt (fout "+m.dc+")");
+    else if(d==="volgende"||d==="vorige")await new Promise(r=>setTimeout(r,DEMO?0:1200));  // het nieuwe nummer komt met de volgende vraag aan Spotify
+  }catch(e){toast("Niet gelukt: "+e.message)}
+  spBezig=false;for(const b of $("spKnop").children)b.disabled=false;
+  ververs();
+}
+for(const b of $("spKnop").children)b.onclick=()=>spDoe(b.dataset.d);
+$("spRijToon").onclick=async()=>{const uit=S&&S.muz&&S.muz.ro;try{await api("/api/spotify/doe",{d:uit?"rijuit":"rij"});toast(uit?"De wachtrij is weer weg":"De wachtrij staat op het scherm");ververs()}catch(e){toast("Niet gelukt: "+e.message)}};
+let spRijVan="",spRijT=0;
+async function spLaadRij(m){  // alleen als de kaart open staat, bij een ander nummer of na 20 seconden
+  const van=m.ti+"|"+m.ar+"|"+m.rn;
+  if(!$("s-muziek").open||(van===spRijVan&&Date.now()-spRijT<20000))return;
+  spRijVan=van;spRijT=Date.now();
+  try{const r=await api("/api/spotify/rij");
+    $("spRij").innerHTML=r.r.map(x=>`<li><span>${esc(x.t)}<small>${esc(x.a)}</small></span></li>`).join("")||`<li style="display:block" class="mut">${m.rf?"De wachtrij ophalen lukt nog niet (fout "+m.rf+")":"De wachtrij is leeg"}</li>`;
+  }catch(e){spRijVan=""}
+}
+function toonSpNu(m){
+  const gekoppeld=m.st===1&&m.rc!==undefined&&!!S.inst.mz,rij=gekoppeld&&!!(m.rc&1),doe=gekoppeld&&!!(m.rc&2),iets=!!m.ti&&!!(m.p||m.pz);
+  $("spNu").hidden=!gekoppeld;$("spMeer").hidden=!gekoppeld||m.rc===3;
+  $("spTi").textContent=iets?m.ti:"Er speelt nu niets";$("spAr").textContent=iets?(m.pz?"Op pauze. ":"")+(m.ar||""):"";
+  $("spKnop").hidden=!doe;$("spRijVak").hidden=!rij;
+  const d=m.p?"pauze":"speel",b=$("spSpeel");
+  if(b.dataset.d!==d){b.dataset.d=d;b.setAttribute("aria-label",m.p?"Pauze":"Afspelen");b.querySelector("path").setAttribute("d",m.p?"M7 5h3.5v14H7zM13.5 5H17v14h-3.5z":"M7.5 4.5v15l11.5-7.5z")}
+  $("spRijToon").textContent=m.ro?"Wachtrij van het scherm halen":"Wachtrij op het scherm";
+  if(rij)spLaadRij(m);
+}
+$("s-muziek").addEventListener("toggle",()=>{if(S&&S.muz)toonSpNu(S.muz)});
 async function spTerug(){
   if(!location.hash.startsWith("#sp="))return;
   const q=new URLSearchParams(location.hash.slice(1)),rt=q.get("sp")||"",ci=q.get("ci")||"",n=q.get("n")||"";
@@ -1584,10 +1657,10 @@ async function spTerug(){
   try{await api("/api/spotify",{ci,rt});schrijf("lk_spn","");schrijf("lk_spci",ci);$("spCi").value=ci;toast("Spotify is gekoppeld");kiesTab("scherm");$("s-muziek").open=true;ververs()}
   catch(e){toast("Koppelen mislukt: "+e.message)}
 }
-// Hoe het nummer op het scherm staat (5.57): 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes
-const MST=["Titel en artiest staan onder de klok, met een balkje dat meeloopt.","Een plaat die ronddraait, met titel en artiest ernaast. De arm schuift mee met het nummer.","De hoes van het album, met titel, artiest en een balk hoe ver het nummer is."];
+// Hoe het nummer op het scherm staat (5.57): 0 = onder de klok, 1 = draaiende plaat, 2 = albumhoes, 3 = om en om (5.59)
+const MST=["Titel en artiest staan onder de klok, met een balkje dat meeloopt.","Een plaat die ronddraait, met titel en artiest ernaast. De arm schuift mee met het nummer.","De hoes van het album, met titel, artiest en een balk hoe ver het nummer is.","Het ene nummer krijgt de draaiende plaat, het volgende de albumhoes."];
 function toonMst(v){v=+v||0;for(const b of $("mstKeus").children){const aan=+b.dataset.v===v;b.setAttribute("aria-checked",aan);b.tabIndex=aan?0:-1}
-  $("mstUitleg").textContent=MST[v]+(v?" \u2019s\u00a0Nachts, met de rode klok aan, staat het nummer onder de klok.":"")}
+  $("mstUitleg").textContent=(MST[v]||"")+(v?" \u2019s\u00a0Nachts, met de rode klok aan, staat het nummer onder de klok.":"")}
 for(const b of $("mstKeus").children){
   b.onclick=()=>{toonMst(b.dataset.v);zet("mst",+b.dataset.v)};
   b.onkeydown=e=>{const r={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!r)return;e.preventDefault();const l=[...$("mstKeus").children],n=l[(l.indexOf(b)+r+l.length)%l.length];n.focus();n.click()};
@@ -1609,10 +1682,10 @@ function toonExtra(s){
   if(m){
     if(s.inst.mst!==undefined)toonMst(s.inst.mst);$("mstKeus").hidden=$("mstUitleg").hidden=s.inst.mst===undefined;
     const hoes=m.st===1&&m.p&&s.inst.mst&&m.h===0&&m.hf?" De albumhoes ophalen lukt nog niet (fout "+m.hf+").":"";
-    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke paar seconden opnieuw.":m.st===1?(m.p?"Speelt nu: "+m.ti+(m.ar?" van "+m.ar:""):"Gekoppeld. Er speelt nu niets."):m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
+    const t=m.f===-2&&m.st!==2&&m.st!==0?"De lichtkrant had even te weinig geheugen om Spotify te bereiken. Hij probeert het elke paar seconden opnieuw.":m.st===1?"":m.st===2?"De koppeling is verlopen. Koppel opnieuw.":m.st===3?"Spotify weigert (fout 403). Heb je Spotify Premium, en staat het e-mailadres van je Spotify-account bij User Management van je app? Ik probeer het elke 10 minuten opnieuw."
       :m.st===4?(m.f===-1||m.f<-4?"Geen verbinding met Spotify (fout "+m.f+"), ik probeer het later weer.":m.f===429?"Spotify vraagt om even te wachten (fout 429). Daarna gaat het vanzelf verder.":"Ophalen lukt niet (fout "+m.f+"), ik probeer het later weer."):m.st===5?"Gekoppeld, wachten op Spotify.":"Nog niet gekoppeld.";
-    $("spStatus").textContent=t+hoes;
-    const los=m.st>0;$("spLos").hidden=!los;$("spHulp").hidden=m.st===1||m.st===5;$("spKoppel").hidden=m.st===1||m.st===5;
+    $("spStatus").textContent=(t+hoes).trim();$("spStatus").hidden=!(t+hoes);toonSpNu(m);
+    const los=m.st>0,dicht=(m.st===1||m.st===5)&&!spHulpOpen;$("spLos").hidden=!los;$("spHulp").hidden=dicht;$("spKoppel").hidden=dicht;
   }
 }
 knopApi("jarigTest","/api/jarig/test","Felicitatie staat op het scherm");
