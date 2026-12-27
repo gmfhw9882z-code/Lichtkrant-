@@ -1,4 +1,4 @@
-// Stijlen.h - hoe een eigen bericht verschijnt (versie 5.67): typemachine, golven, branden of uit pixels.
+// Stijlen.h - hoe een eigen bericht verschijnt (versie 5.68): typemachine, golven, branden of uit pixels.
 // Alles hangt af van de tijd sinds het bericht binnenkwam, er wordt niets onthouden. Om niet te flikkeren wordt de strook met
 // tekst eerst in het geheugen opgebouwd (Scherm128::startBuf); lukt dat niet, dan wordt er rechtstreeks getekend.
 #pragma once

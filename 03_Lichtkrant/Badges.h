@@ -1,4 +1,4 @@
-// Badges.h - pixelmedailles bij bijzondere momenten (versie 5.67). Verdiend blijft verdiend (NVS "bad").
+// Badges.h - pixelmedailles bij bijzondere momenten (versie 5.68). Verdiend blijft verdiend (NVS "bad").
 // Het tellen begint bij de eerste start met deze versie: eerdere meldingen zijn niet bewaard.
 #pragma once
 

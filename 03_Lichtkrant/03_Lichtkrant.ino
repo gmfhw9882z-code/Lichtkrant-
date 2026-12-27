@@ -81,7 +81,6 @@
 #include "Geluid.h"
 #include "Aanwezig.h"  // versie 5.62: is de telefoon op de wifi?
 #include "Pagina.h"
-#include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Effecten.h"  // versie 5.46: vuurwerk, confetti, ballonnen, emoji-regen en meer
 #include "Jarigen.h"    // versie 5.62: meer verjaardagen
@@ -109,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.67 (27 dec)"
+#define VERSIE "5.68 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -335,6 +334,7 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
 void yukiStatus(String &o);
+void yukiStap(uint32_t nu);
 void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
@@ -2842,9 +2842,11 @@ void stopEffect() {
   laagOpruimen();
 }
 // Speelt over wat er staat heen, "keer" maal achter elkaar, en is daarna vanzelf weg.
-bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1) {
+bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1, uint8_t richting = 0, uint8_t snelheid = 2) {
   if (soort >= EF_AANTAL) return false;
   effEff.eind();
+  effEff.richting = richting;
+  effEff.snelheid = snelheid;
   effectAan = ramVrij() >= 22000 && effEff.begin(soort, emo, keer ? keer : 1) && laagKlaarzetten();
   effectSoort = effectAan ? soort : -1;
   if (!effectAan) { effEff.eind(); laagOpruimen(); }
@@ -3782,7 +3784,7 @@ void tekstBericht(const char *s, int16_t x, int16_t y, uint8_t sz, int eerste, u
 }
 
 uint32_t vorigeRegenboog = 0;
-#include "Stijlen.h"  // versie 5.67: typemachine, golven, branden, uit pixels
+#include "Stijlen.h"  // versie 5.68: typemachine, golven, branden, uit pixels
 void tekenBericht(uint32_t nu, bool alles) {
   if (alles) {
     scherm->fillScreen(ZWART);
@@ -4076,19 +4078,6 @@ void paginaHoofd() {
   // Daarna vraagt de telefoon met de ETag of er iets nieuws is (304 = niets opnieuw sturen).
   server.sendHeader("Cache-Control", "max-age=300");
   stuurPagina((const uint8_t *)PAGINA_GZ, PAGINA_GZ_LEN);
-}
-
-void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lichtkrant: alles live, zonder omweg via ntfy
-  if (server.header("If-None-Match") == SEINPOST_ETAG) {
-    server.sendHeader("ETag", SEINPOST_ETAG);
-    server.sendHeader("Cache-Control", "max-age=300");
-    server.send(304);
-    return;
-  }
-  server.sendHeader("Content-Encoding", "gzip");
-  server.sendHeader("ETag", SEINPOST_ETAG);
-  server.sendHeader("Cache-Control", "max-age=300");
-  stuurPagina((const uint8_t *)SEINPOST_GZ, SEINPOST_GZ_LEN);
 }
 
 void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
@@ -4499,14 +4488,14 @@ void apiBericht() {
 }
 
 // Effecten (versie 5.46): soort 0 vuurwerk, 1 confetti, 2 ballonnen, 3 emoji-regen, 4 sterrenhemel, 5 disco, 6 bubbels, 7 sneeuw.
-// duur in seconden (0 = tot je stopt), emoji 0-34 (alleen bij emoji-regen; leeg = allerlei).
+// keer 1-10, emoji 0-34 (bij emoji-regen en eigen; leeg = allerlei), richting 0-7 en snelheid 1-3 (alleen eigen).
 void apiEffect() {
   int soort = server.arg("soort").toInt();
   if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
   int keer = argGetal("keer", 1, 10, 1);
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo >= EMOJI_AANTAL) emo = 255;
-  if (!startEffect(soort, emo, keer)) { stuurFout("geen geheugen vrij"); return; }
+  if (!startEffect(soort, emo, keer, argGetal("richting", 0, 7, 0), argGetal("snelheid", 1, 3, 2))) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
 void apiEffectStop() { stopEffect(); stuurOk(); }
@@ -4705,6 +4694,8 @@ String bouwPlan() {
     jsVeld(o, "rtttl", prefs.getString(k, "").c_str(), true);
     snprintf(k, sizeof(k), "d%d", i);
     jsGetal(o, "duur", prefs.getInt(k, 60), true);
+    snprintf(k, sizeof(k), "x%d", i);
+    jsVeld(o, "fx", prefs.getString(k, "").c_str(), true);
     o += '}';
   }
   prefs.end();
@@ -4733,6 +4724,7 @@ void apiStart() {
 
 // Nieuw ingepland bericht: modus (1 eenmalig, 2 elke dag, 3 elk jaar), datum JJJJ-MM-DD, tijd UU:MM,
 // tekst, kleur, rtttl, duur (seconden). i = -1: eerste vrije plek.
+// fx (5.66, mag leeg): "soort,emoji,richting,snelheid,keer,geheim". soort -1 = geen effect; geheim 1 = de app verbergt de tekst.
 void apiPlan() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   int i = server.hasArg("i") ? server.arg("i").toInt() : -1;
@@ -4755,6 +4747,8 @@ void apiPlan() {
   ok = ok && bewaarTekst(prefs, k, server.arg("kleur").substring(0, 11));
   snprintf(k, sizeof(k), "r%d", i);
   ok = ok && bewaarTekst(prefs, k, server.arg("rtttl").substring(0, MAX_MELODIE));
+  snprintf(k, sizeof(k), "x%d", i);
+  ok = ok && bewaarTekst(prefs, k, server.arg("fx").substring(0, 23));
   snprintf(k, sizeof(k), "d%d", i);
   if (ok && !prefs.putInt(k, server.arg("duur").toInt())) { ok = false; opslagFoutTotaal++; }
   prefs.end();
@@ -4779,7 +4773,8 @@ void apiPlanWis() {
   stuurOk();
 }
 
-// Elke minuut: is er een ingepland bericht voor nu? (Staat de lichtkrant op dat moment uit, dan wordt hij overgeslagen.)
+// Elke minuut: is er een ingepland bericht voor nu? Staat de lichtkrant op dat moment uit, dan wordt hij overgeslagen.
+// Behalve een eenmalig bericht met een effect of geheim (een verrassing): dat komt tot 12 uur later alsnog.
 void controleerPlanning() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   if (!tijdGeldig()) return;
@@ -4791,7 +4786,21 @@ void controleerPlanning() {
   laatstePlanMinuut = sleutel;
   for (int i = 0; i < MAX_PLAN; i++) {
     const Plan &p = plan[i];
-    if (p.modus == P_UIT || p.uur != t.tm_hour || p.minuut != t.tm_min) continue;
+    if (p.modus == P_UIT) continue;
+    char k[5];
+    bool inhalen = false;
+    if (p.modus == P_EENMALIG) {
+      struct tm g = {};
+      g.tm_year = p.jaar - 1900; g.tm_mon = p.maand - 1; g.tm_mday = p.dag; g.tm_hour = p.uur; g.tm_min = p.minuut; g.tm_isdst = -1;
+      long teLaat = (long)(nu - mktime(&g));
+      if (teLaat >= 60 && teLaat < 12 * 3600) {
+        snprintf(k, sizeof(k), "x%d", i);
+        prefs.begin("plan", true);
+        inhalen = prefs.getString(k, "").length() > 0;
+        prefs.end();
+      }
+    }
+    if (!inhalen && (p.uur != t.tm_hour || p.minuut != t.tm_min)) continue;
     bool weekdag = false;
     if (p.modus == P_ELKE_WEEK) {
       struct tm g = {};
@@ -4799,11 +4808,10 @@ void controleerPlanning() {
       mktime(&g);  // vult de weekdag in
       weekdag = g.tm_wday == t.tm_wday;
     }
-    bool nuDoen = p.modus == P_ELKE_DAG || weekdag ||
+    bool nuDoen = inhalen || p.modus == P_ELKE_DAG || weekdag ||
                   (p.modus == P_ELK_JAAR && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday) ||
                   (p.modus == P_EENMALIG && p.jaar == t.tm_year + 1900 && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday);
     if (!nuDoen) continue;
-    char k[5];
     prefs.begin("plan", true);
     snprintf(k, sizeof(k), "t%d", i);
     String tekst = prefs.getString(k, "");
@@ -4813,10 +4821,16 @@ void controleerPlanning() {
     String rtttl = prefs.getString(k, "");
     snprintf(k, sizeof(k), "d%d", i);
     long duur = prefs.getInt(k, 60);
+    snprintf(k, sizeof(k), "x%d", i);
+    String fx = prefs.getString(k, "");
     prefs.end();
     Serial.printf("Ingepland bericht %d: %s\n", i, tekst.c_str());
+    if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }  // eerst wissen: nooit twee keer
     startBericht(tekst, kleur.c_str(), rtttl.c_str(), duur);
-    if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }
+    int soort = -1, emo = 255, richting = 0, snelheid = 2, keer = 1;
+    sscanf(fx.c_str(), "%d,%d,%d,%d,%d", &soort, &emo, &richting, &snelheid, &keer);
+    if (soort >= 0 && soort < EF_AANTAL)
+      startEffect(soort, emo >= 0 && emo < EMOJI_AANTAL ? emo : 255, constrain(keer, 1, 10), richting & 7, constrain(snelheid, 1, 3));
   }
 }
 
@@ -5438,7 +5452,6 @@ void nietGevonden() {
 void geenIcoon() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); }
 const Route ROUTES[] = {
   {"/", HTTP_GET, paginaHoofd, nullptr},
-  {"/seinpost", HTTP_GET, paginaSeinpost, nullptr},
   {"/papa", HTTP_GET, paginaHoofd, nullptr},  // dezelfde app; op dit adres laat hij de instellingen weg (5.63)
   {"/api/status", HTTP_GET, apiStatus, nullptr},
   {"/api/start", HTTP_GET, apiStart, nullptr},
@@ -5635,7 +5648,7 @@ void wifiStap() {
 #include "Extras.h"
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
 #include "Yuki.h"     // huisdier Yuki (5.65)
-#include "Badges.h"   // versie 5.67: pixelmedailles
+#include "Badges.h"   // versie 5.68: pixelmedailles
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -6067,6 +6080,7 @@ void loop() {
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot && !spel);
   spelMeld();
+  yukiStap(nu);  // Yuki reageert op meldingen en muziek (5.66)
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
@@ -6088,7 +6102,7 @@ void loop() {
     vorigBericht = bericht.start;
     bool rustig = inhoud == S_RUST || inhoud == S_YUKI || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
-    // splitflap (5.67): een verse gewone melding klapt om, ook als de overgangen uit staan
+    // splitflap (5.68): een verse gewone melding klapt om, ook als de overgangen uit staan
     bool klap = inst.splitflap && inhoud == S_MELDING && verseMelding && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT);
     if (inhoud == S_BERICHT && bericht.stijl) rustig = false;  // de stijl van het bericht is zelf al de overgang
     if (nieuwBeeld) {
@@ -6112,7 +6126,7 @@ void loop() {
   vorigeInhoud = inhoud;
   felScherm = inhoud != S_RUST && inhoud != S_MUZIEK && inhoud != S_YUKI;
   muziekGroot = inhoud == S_MUZIEK;
-  if (inhoud != S_BERICHT && inhoud != S_RUST) scherm->geefBuf();  // strook van een berichtstijl weer vrij (5.67)
+  if (inhoud != S_BERICHT && inhoud != S_RUST) scherm->geefBuf();  // strook van een berichtstijl weer vrij (5.68)
   rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
   if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
   if (!overgangStart || alles) switch (inhoud) {

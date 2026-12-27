@@ -1147,7 +1147,7 @@ function paBericht() {
   const emo = EMOJI.e.map(([n, cs]) => `<button data-a="emoji" data-v="${esc(cs[0])}" aria-label="${esc(n)}">${cs[0]}</button>`).join("");
   const plan = LK.plan.filter(Boolean).map((p) => {
     const w = p.modus === 2 ? "elke dag " + p.tijd : p.modus === 3 ? "elk jaar " + datumNL(p.datum, 1) + " " + p.tijd : p.modus === 4 ? "elke " + new Date(p.datum + "T12:00").toLocaleDateString("nl-NL", { weekday: "long" }) + " " + p.tijd : datumNL(p.datum) + " " + p.tijd;
-    return `<div class="rij"><span class="l"><b>${esc(hart(p.tekst))}</b><small>${esc(w)}</small></span><button class="knop klein" data-a="planwis" data-v="${p.i}" aria-label="Verwijder gepland bericht">${IC.kruis}</button></div>`;
+    return `<div class="rij"><span class="l"><b>${esc(/,1$/.test(p.fx || "") ? "🎁 Verrassing" : hart(p.tekst))}</b><small>${esc(w)}</small></span><button class="knop klein" data-a="planwis" data-v="${p.i}" aria-label="Verwijder gepland bericht">${IC.kruis}</button></div>`;
   }).join("");
   return `${nu}
   <div class="blok"><h2>Bericht sturen</h2>
@@ -1458,7 +1458,7 @@ const lkAct = {
       for (const f of LK.fav.slice()) await lkApi("/api/fav", { i: f.i, d: "" });  // vervangen, niet erbij: er passen er maar 8
       for (const f of (o.fav || []).slice(0, 8)) await lkApi("/api/fav", { i: -1, d: f });
       for (const p of LK.plan.filter(Boolean)) await lkApi("/api/plan/wis", { i: p.i });
-      for (const p of (o.plan || []).filter(Boolean).slice(0, 6)) await lkApi("/api/plan", { modus: p.modus, datum: p.datum, tijd: p.tijd, tekst: p.tekst, kleur: p.kleur, rtttl: p.rtttl, duur: p.duur });
+      for (const p of (o.plan || []).filter(Boolean).slice(0, 6)) await lkApi("/api/plan", { modus: p.modus, datum: p.datum, tijd: p.tijd, tekst: p.tekst, kleur: p.kleur, rtttl: p.rtttl, duur: p.duur, fx: p.fx || "" });
       toast("Teruggezet");
     } catch (e) { toast("Terugzetten ging half mis: " + (e.message || e), true); }
     if (LK.modus === "direct") await lkProbe();
