@@ -81,7 +81,6 @@
 #include "Geluid.h"
 #include "Aanwezig.h"  // versie 5.62: is de telefoon op de wifi?
 #include "Pagina.h"
-#include "Seinpost.h"  // Seinpost, de webapp voor P2000 + bediening (gemaakt met p2000-app/maak_seinpost.py)
 #include "Emoji.h"     // versie 5.2
 #include "Effecten.h"  // versie 5.46: vuurwerk, confetti, ballonnen, emoji-regen en meer
 #include "Jarigen.h"    // versie 5.62: meer verjaardagen
@@ -4071,19 +4070,6 @@ void paginaHoofd() {
   stuurPagina((const uint8_t *)PAGINA_GZ, PAGINA_GZ_LEN);
 }
 
-void paginaSeinpost() {  // thuis (http) werkt Seinpost rechtstreeks met de lichtkrant: alles live, zonder omweg via ntfy
-  if (server.header("If-None-Match") == SEINPOST_ETAG) {
-    server.sendHeader("ETag", SEINPOST_ETAG);
-    server.sendHeader("Cache-Control", "max-age=300");
-    server.send(304);
-    return;
-  }
-  server.sendHeader("Content-Encoding", "gzip");
-  server.sendHeader("ETag", SEINPOST_ETAG);
-  server.sendHeader("Cache-Control", "max-age=300");
-  stuurPagina((const uint8_t *)SEINPOST_GZ, SEINPOST_GZ_LEN);
-}
-
 void zetGeluid(bool aan) {  // uit: ook een sirene die al bezig is stopt meteen (5.60)
   if (inst.geluid && !aan) speler.stop();
   inst.geluid = aan;
@@ -5429,7 +5415,6 @@ void nietGevonden() {
 void geenIcoon() { server.sendHeader("Cache-Control", "max-age=86400"); server.send(204); }
 const Route ROUTES[] = {
   {"/", HTTP_GET, paginaHoofd, nullptr},
-  {"/seinpost", HTTP_GET, paginaSeinpost, nullptr},
   {"/papa", HTTP_GET, paginaHoofd, nullptr},  // dezelfde app; op dit adres laat hij de instellingen weg (5.63)
   {"/api/status", HTTP_GET, apiStatus, nullptr},
   {"/api/start", HTTP_GET, apiStart, nullptr},
