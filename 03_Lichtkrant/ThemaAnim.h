@@ -20,7 +20,7 @@ enum { TA_AQUARIUM = 9, TA_RUIMTE, TA_MATRIX, TA_KAMPVUUR, TA_HERFST, TA_NOORDER
 inline bool themaAnimIs(uint8_t s) { return s >= TA_EERSTE && s <= TA_LAATSTE; }
 inline bool themaAnimVeld(uint8_t s) { return s == TA_MATRIX || s == TA_KAMPVUUR || s == TA_NOORDERLICHT || (s >= TA_ZWAAILICHT && s != TA_VUURVLIEG); }
 // minuten na middernacht; op/onder < 0 = onbekend (dan 7 en 19 uur)
-struct TaHemel { int min, op, onder; };
+struct TaHemel { int min, op, onder; bool carnaval; };  // carnaval: in februari (5.67)
 
 inline uint32_t taHusel(uint32_t n) { return (n * 2654435761u) >> 16; }  // vast "willekeurig" getal 0..65535
 inline int taGolf(uint32_t p) {  // golf van -64..64 met periode 256
@@ -303,6 +303,17 @@ void taLavalamp(uint32_t ms, F &zet) {
 
 // ---------- skyline van Den Bosch met de Sint-Jan; de lucht kleurt mee met de echte zon (veld)
 inline int taMeng(int a, int b, int f) { return a + (b - a) * f / 256; }  // f 0..256
+// carnaval (Oeteldonk: rood, wit en geel): slingers met vlaggetjes en vallende confetti over de skyline
+inline void taCarnaval(uint32_t ms, int x, int y, int &r, int &g, int &b) {
+  static const uint8_t KL[3][3] = {{230, 20, 20}, {235, 235, 235}, {255, 205, 0}};
+  int in = x % 43, koord = 1 + in * (42 - in) / 80;  // drie slingers die doorhangen
+  int nr = x / 5, dx = x % 5, k = -1;
+  if (y == koord) r = g = b = 90;
+  else if (y > koord && y <= koord + 4 && dx >= (y - koord - 1) / 2 && dx <= 3 - (y - koord - 1) / 2) k = nr % 3;
+  int val = (y + 640 - (int)(ms / (90 + taHusel(x) % 90) % 640) + taHusel(x * 7)) % 40;  // confetti
+  if (!val && taHusel(x * 13) % 3 == 0) k = taHusel(x * 29) % 3;
+  if (k >= 0) { r = KL[k][0]; g = KL[k][1]; b = KL[k][2]; }
+}
 template <class F>
 void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
   int op = h.op >= 0 ? h.op : 420, onder = h.onder >= 0 ? h.onder : 1140, m = h.min < 0 ? 720 : h.min;
@@ -355,6 +366,7 @@ void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
         if (raam && licht < 180 && (toren || schip || taHusel(nr * 17 + in + (y - dak) / 4 * 5) % 3 == 0)) { r = 255; g = 200; b = 60; }  // licht aan
         if (toren && x >= 5 && x <= 9 && y >= 29 && y <= 31 && (x != 7 || y != 30)) { r = 255; g = 255; b = 220; }  // wijzerplaat
       }
+      if (h.carnaval) taCarnaval(ms, x, y, r, g, b);
       zet(x, y, r, g, b);
     }
   }
@@ -380,13 +392,13 @@ void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet) {
 class ThemaAnim {
  public:
   uint8_t soort = 0;  // 0 = geen levende achtergrond
-  TaHemel hemel = {-1, -1, -1};
+  TaHemel hemel = {-1, -1, -1, false};
   void kies(uint8_t s) { soort = themaAnimIs(s) ? s : 0; }
   // opnieuw: het scherm is net leeggemaakt (niets te wissen); nuMeteen: niet op de volgende beurt wachten
   template <class G, class V>
   void stap(G *g, V vrij, uint32_t nu, bool opnieuw, bool nuMeteen = false) {
     if (!soort) return;
-    uint32_t tussen = soort == TA_SKYLINE ? 500 : soort == TA_LAVALAMP ? 120 : TA_TUSSEN_MS;  // hele scherm: rustiger
+    uint32_t tussen = soort == TA_SKYLINE ? (hemel.carnaval ? 120 : 500) : soort == TA_LAVALAMP ? 120 : TA_TUSSEN_MS;  // hele scherm: rustiger
     if (!opnieuw && !nuMeteen && nu - vorige_ < tussen) return;
     if (!opnieuw && !themaAnimVeld(soort))
       themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int, int, int) { if (vrij(x, y)) g->drawPixel(x, y, 0); });
