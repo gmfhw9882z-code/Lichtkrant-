@@ -85,7 +85,8 @@ class Scherm128 : public Adafruit_GFX {
   // eigenlijk hoort te staan (16 kB). Die is er alleen zolang het nodig is, liefst in het woordgeheugen (Geheugen.h).
   bool startSchaduw() {
     if (sch_) return true;
-    sch_ = woordPak(128 * 64 * 2 + 64 * 16, ramVrij() > 30000 + 128 * 64 * 2 + 64 * 16);  // beeld + 1 bit per punt
+    // In het gewone geheugen alleen als daar heel veel over is: een beveiligde verbinding heeft zelf al bijna 40 kB nodig.
+    sch_ = woordPak(128 * 64 * 2 + 64 * 16, ramVrij() > 70000 + 128 * 64 * 2 + 64 * 16);  // beeld + 1 bit per punt
     if (!sch_) return false;
     dek_ = (volatile uint32_t *)sch_ + 128 * 64 / 2;
     for (int i = 0; i < 128 * 64 / 2 + 64 * 4; i++) ((volatile uint32_t *)sch_)[i] = 0;

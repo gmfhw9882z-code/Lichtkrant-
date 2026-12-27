@@ -114,7 +114,10 @@ static void nepLees(void *) {
 // Geheugenlijst in het logboek. Regels: STREEK begin eind vrij; BLOK adres grootte eerste 8 bytes (alleen in gebruik); TAAK naam stapel over.
 #include <freertos/task.h>
 void nepLijst(bool blokken) {
-  static uint32_t a[600][2]; static int n; static uint32_t hb[24], he[24], hv[24], hn[24]; static int h;
+  // pas bij het eerste gebruik geheugen nemen: anders had de proefversie altijd 6 kB minder dan de echte
+  static uint32_t (*a)[2]; static int n; static uint32_t hb[24], he[24], hv[24], hn[24]; static int h;
+  if (!a) a = (uint32_t (*)[2])malloc(600 * 2 * sizeof(uint32_t));
+  if (!a) return;
   n = h = 0;
   heap_caps_walk_all([](walker_heap_into_t w, walker_block_info_t b, void *) {
     int i = 0;
@@ -133,7 +136,9 @@ void nepLijst(bool blokken) {
     ets_printf("BLOK %08x %u %08x %08x %08x\n", a[i][0], a[i][1], p[0], p[1], a[i][1] > 8 ? p[2] : 0);
     if (i % 8 == 7) vTaskDelay(1);
   }
-  static TaskStatus_t t[32];
+  static TaskStatus_t *t;
+  if (!t) t = (TaskStatus_t *)malloc(32 * sizeof(TaskStatus_t));
+  if (!t) return;
   UBaseType_t nt = uxTaskGetSystemState(t, 32, nullptr);
   for (unsigned i = 0; i < nt; i++) ets_printf("TAAK %s over %u prio %u\n", t[i].pcTaskName, (unsigned)t[i].usStackHighWaterMark, (unsigned)t[i].uxCurrentPriority);
   ets_printf("LIJST eind\n");
