@@ -306,6 +306,7 @@ html.papa nav button{font-size:16px}
 <div class="groepvak">
   <div class="optie"><span class="mut">Kleur</span><div class="kleuren" id="kleuren"></div><div id="kiezerPlek"></div></div>
   <div class="optie"><span class="mut">Hoe lang in beeld</span><div class="seg" id="duur"></div></div>
+  <div class="optie"><span class="mut">Hoe het verschijnt</span><div class="seg" id="stijl" style="flex-wrap:wrap"></div></div>
 <details class="kaart sec" id="s-deuntje">
   <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg></span><span class="st"><b>Deuntje</b><small>Geen geluid</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
@@ -394,6 +395,13 @@ html.papa nav button{font-size:16px}
     <div class="rij" style="justify-content:flex-end"><button class="klein" id="dagOpScherm">Op het scherm</button></div>
     <div id="week" style="margin-top:8px"></div>
     <div id="dag" style="margin-top:8px" aria-busy="true"><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div><div class="skelet skrij" aria-hidden="true"></div></div>
+  </div>
+</details>
+<details class="kaart sec" id="s-badges">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="6"/><path d="M8.5 10L5 3h5l2 5 2-5h5l-3.5 7"/></svg></span><span class="st"><b>Badges</b><small>Medailles voor bijzondere momenten</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut" id="badgeInfo"></p>
+    <div id="badges" aria-busy="true"></div>
   </div>
 </details>
 <details class="kaart sec" id="s-test">
@@ -539,6 +547,7 @@ html.papa nav button{font-size:16px}
   <div class="in">
     <label class="veld" for="ao" style="margin-top:4px">Overgang tussen schermen</label>
     <select id="ao"><option value="1">Schuiven</option><option value="2">Oplossen</option><option value="3">Vegen</option><option value="4">Om de beurt</option><option value="0">Geen</option></select>
+    <div class="instel"><div class="t">Splitflap bij een melding<small>Een nieuwe melding klapt om als een oud stationsbord. Niet bij A0, Lifeliner en updates</small></div><label class="knop"><input type="checkbox" id="sf" aria-label="Splitflap bij een melding"><span></span></label></div>
     <div class="schuif"><div class="kop"><span>Snelheid van de overgang</span><span class="waarde" id="v-as"></span></div><input type="range" aria-label="Snelheid van de overgang" id="as" min="1" max="5" step="1"></div>
     <div class="schuif"><div class="kop"><span>Onderste regel wisselt elke</span><span class="waarde" id="v-rw"></span></div><input type="range" aria-label="Onderste regel wisselt elke" id="rw" min="3" max="30" step="1"></div>
     <div class="schuif"><div class="kop"><span>Overzicht van de laatste meldingen</span><span class="waarde" id="v-od"></span></div><input type="range" aria-label="Overzicht van de laatste meldingen" id="od" min="0" max="60" step="5"></div>
@@ -904,7 +913,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
@@ -917,7 +926,7 @@ const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify
 const VOORAF={};
 // Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
 const PAPA=location.pathname==="/papa";
-const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","yuki"].map(x=>"/api/"+x);
+const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","yuki","badges/toon"].map(x=>"/api/"+x);
 const papaMag=(pad,data)=>PAPA_MAG.includes(pad)&&data.doe!=="stand"||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
   if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
@@ -955,6 +964,8 @@ function demoApi(pad,d){
     else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
     else if(pad==="/api/inst"){for(const k in d)demo.inst[k]=isNaN(+d[k])||k[0]==="s"||["pl","rg","ll","wm","pt","ti","fx","c0","c1","c2","c3","c4","r1","r2","r3"].includes(k)?d[k]:+d[k];res({ok:1})}
     else if(pad==="/api/jarigen"){if(d)demoJarigen=d.lijst.split("\n").filter(Boolean).map(l=>{const m=l.match(/^(\d\d-\d\d)(?:-(\d{4}))? (.*)$/);return{d:m[1],j:+m[2]||0,n:m[3]}});res(d?{ok:1}:JSON.parse(JSON.stringify(demoJarigen)))}
+    else if(pad==="/api/badges")res({tot:142,mmt:3,d:[20261201,20261208,0,20261202,0,20261203,20261205,0,0]});
+    else if(pad==="/api/badges/toon")res({ok:1});
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/herstart/gezien"){demo.hs={n:0};res({ok:1})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
@@ -1072,6 +1083,23 @@ class Led{
     for(let yy=0;yy<64;yy++)for(let xx=0;xx<128;xx++){const k=this.px[yy*128+xx];if(k){x.fillStyle=k;x.beginPath();x.arc((xx+.5)*s,(yy+.5)*s,rad,0,7);x.fill()}}
   }
 }
+const STIJLEN=["Gewoon","Typen","Golven","Branden","Pixels"];
+let vbStart=0;
+// het voorbeeld van een stijl (Stijlen.h): bewerkt het al getekende beeld. oud = ms sinds de start
+function stijlVoorbeeld(led,st,oud,sz){
+  const van=led.px.slice(),aan=[];for(let i=0;i<van.length;i++)if(van[i])aan.push(i);
+  if(!aan.length)return;
+  if(st===1){const tot=Math.floor(oud/85);for(const i of aan){const x=i%128;if(Math.floor(x/(6*sz))+(Math.floor(i/128/(8*sz)))*Math.floor(128/(6*sz))>tot)led.px[i]=null}return}
+  led.wis();
+  const y0=Math.floor(aan[0]/128),y1=Math.floor(aan[aan.length-1]/128);
+  if(st===3){for(let x=0;x<128;x++){const h=2+Math.floor(Math.random()*(y1<52?7:2));for(let j=0;j<h;j++)led.zet(x,63-j,j>h/2?"#ff2800":"#ffbe00")}
+    for(let n=0;n<45;n++){const op=Math.floor(oud/(20+n%20)+n*17)%60;led.zet((n*53)%128,63-op,op<30?"#ff8c00":"#a01400")}}
+  for(const i of aan){let x=i%128,y=Math.floor(i/128),k=van[i];
+    if(st===2)y+=Math.round(Math.sin(oud/160+Math.floor(x/(6*sz))*.75)*2.5);
+    else if(st===3){const d=(y-y0)%(8*sz)/sz;k=d<2.5?"#ff2800":d<5?"#ff7800":"#ffdc28"}
+    else if(st===4&&oud<1800){let v=(1800-oud)/1800;v*=v;const h=Math.imul(i,2654435761)>>>12;x+=Math.round((h%81-40)*v);y+=Math.round(((h>>>7)%61-30)*v)}
+    led.zet(x,y,k)}
+}
 function tekenBericht(led,tekst,kleur,t){
   led.wis();
   if(!tekst.trim()){led.teken("JOUW BERICHT",(128-71)/2|0,28,1,"#3a3a3a");return false}
@@ -1150,6 +1178,8 @@ function bouwBericht(){
   bouwSnel();bouwKleuren();
   const du=$("duur");du.innerHTML="";
   for(const [n,s] of DUREN){const b=el("button",{type:"button",textContent:n,className:gekozen.duur===s?"aan":""});b.onclick=()=>{gekozen.duur=s;bewaarKeuze();[...du.children].forEach(x=>x.classList.toggle("aan",x===b))};du.append(b)}
+  const st=$("stijl");st.innerHTML="";
+  STIJLEN.forEach((n,i)=>{const b=el("button",{type:"button",textContent:n,className:(gekozen.stijl|0)===i?"aan":""});b.onclick=()=>{gekozen.stijl=i;bewaarKeuze();[...st.children].forEach(x=>x.classList.toggle("aan",x===b));vbStart=performance.now()};st.append(b)});
   bouwDeuntjes();
 }
 // Snel sturen (5.62): eigen knoppen (favorieten op de lichtkrant) en de standaardzinnen. Eén tik zet het bericht meteen op het scherm.
@@ -1194,8 +1224,8 @@ let verstuurd=0;  // moment van versturen: dan schuift het bericht in beeld in h
 async function stuurNu(tekst,kleur,rtttl,duur){
   const t=schoon(tekst).trim();
   try{
-    await api("/api/bericht",{tekst:t,kleur,rtttl:rtttl||"",duur});
-    verstuurd=performance.now();vbBeweegt=true;
+    await api("/api/bericht",{tekst:t,kleur,rtttl:rtttl||"",duur,stijl:gekozen.stijl|0});
+    verstuurd=vbStart=performance.now();vbBeweegt=true;
     toast(S&&S.melding?"Verstuurd. Er staat nu een melding; je bericht komt daarna.":"Staat op de lichtkrant");
     if(navigator.vibrate)navigator.vibrate(30);
     await ververs();return true;
@@ -1776,6 +1806,12 @@ const taHusel=n=>Math.imul(n,2654435761)>>>16;
 const taGolf=p=>{const q=p&255,x=q&127,v=x*(128-x)/64|0;return q<128?v:-v};
 const taRuis=(x,t)=>{const n=t>>>8,f=t&255,a=taHusel(x*131+n)&255,b=taHusel(x*131+n+1)&255;return a+((b-a)*f/256|0)};
 const TA_KL=[[255,140,0],[220,50,20],[255,200,0],[160,90,30],[230,90,10]];
+function taLampAan(n,m,op,onder,kerk){
+  const h=taHusel(n*7+3),t=(m+720)%1440,aan=onder-745+h%100;
+  let uit=kerk?720+(h>>7)%30:630+(h>>7)%180;
+  if(h%11===0)uit=op+720;
+  return t>=aan&&t<uit||h%3===0&&t>=1110+(h>>4)%60&&t<op+730+(h>>9)%30;
+}
 function thAnim(soort,ms,zet,hemel){
   const d=(a,b)=>a/b|0,punt=(x,y,r,g,b)=>{if(x>=0&&x<128&&y>=0&&y<64)zet(x,y,r,g,b)};
   const sprite=(rij,x,y,spiegel,r,g,b)=>{const w=rij[0].length;for(let j=0;j<rij.length;j++)for(let i=0;i<w;i++){const c=rij[j][spiegel?w-1-i:i];if(c===".")continue;
@@ -1860,7 +1896,7 @@ function thAnim(soort,ms,zet,hemel){
         if(huis||toren||schip){r=meng(34,75,licht);g=meng(10,28,licht);b=meng(16,20,licht);
           if(toren||schip){r=meng(105,165,licht);g=meng(72,135,licht);b=meng(30,95,licht)}
           let raam;if(toren)raam=x>=6&&x<=8&&(y>=33&&y<=37||y>=44&&y<=49);else if(schip)raam=x%5===4&&y>=48&&y<=54;else raam=(inn===2||inn===6)&&y>dak+2&&(y-dak)%4>=2&&y<62;
-          if(raam&&licht<180&&(toren||schip||taHusel(nr*17+inn+d(y-dak,4)*5)%3===0)){r=255;g=200;b=60}
+          if(raam){const kerk=toren||schip,n=toren?900+d(y,8):schip?950+x:nr*17+inn+d(y-dak,4)*5;if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){r=255;g=200;b=60}}
           if(toren&&x>=5&&x<=9&&y>=29&&y<=31&&(x!==7||y!==30)){r=255;g=255;b=220}}
         if(hemel.carnaval){const vi=x%43,koord=1+d(vi*(42-vi),80),nr=d(x,5),vx=x%5;let k=-1;
           if(y===koord)r=g=b=90;else if(y>koord&&y<=koord+4&&vx>=d(y-koord-1,2)&&vx<=3-d(y-koord-1,2))k=nr%3;
@@ -2060,7 +2096,7 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk"];
+const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk","sf"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("wd",x=>x+" min");
 bindSchuif("bm",x=>x+" min");
@@ -2366,6 +2402,21 @@ async function laadWeek(){  // de stand van deze week, als je de kaart van Spoti
 const DAGN=["zo","ma","di","wo","do","vr","za"];
 function datumTekst(d){if(!d)return"";const y=Math.floor(d/10000),m=Math.floor(d/100)%100,dd=d%100,dt=new Date(y,m-1,dd);return DAGN[dt.getDay()]+" "+dd+" "+["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][m-1]}
 async function laadJaar(){try{const r=await api("/api/dag");jaarInfo=r.jaar;tekenKlok();return r}catch(e){return null}}
+// zelfde volgorde als Badges.h
+const BADGES=[["Eerste melding","De allereerste",24],["100 meldingen","Honderd op de teller",14],["1000 meldingen","Duizend op de teller",31],["Eerste Lifeliner","De eerste traumaheli",23],
+  ["10x Lifeliner","Tien keer de traumaheli",23],["Alle drie op een dag","Ambulance, brandweer en politie",22],["Nachtbraker","Een melding tussen 2 en 5 uur",30],["Drukke dag","25 meldingen op een dag",19],["Eerste GRIP","Een grote inzet",21]];
+async function laadBadges(){
+  const d=$("badges");let r;
+  try{r=await api("/api/badges")}catch(e){laadFout(d,"Kon de badges niet laden.",laadBadges);return}
+  d.removeAttribute("aria-busy");d.innerHTML="";
+  $("badgeInfo").textContent=r.d.filter(Boolean).length+" van "+BADGES.length+" verdiend. "+r.tot+(r.tot===1?" melding":" meldingen")+" geteld sinds deze versie. Tik op een badge om hem op het scherm te zien.";
+  BADGES.forEach(([naam,uitleg,emoji],i)=>{
+    const dt=r.d[i],b=el("button",{type:"button",style:"display:flex;width:100%;align-items:center;gap:12px;text-align:left;margin-top:8px;padding:10px 12px"+(dt?"":";opacity:.45")});
+    const tx=el("span");tx.append(el("b",{textContent:naam,style:"display:block"}),el("small",{className:"mut",textContent:dt?uitleg+" \u00b7 "+datumTekst(dt):uitleg+" \u00b7 nog niet"}));
+    b.append(el("span",{textContent:EMOJI.e[emoji][1][0],style:"font-size:28px"}),tx);
+    b.onclick=async()=>{if(!dt){toast("Die heb je nog niet");return}try{await api("/api/badges/toon",{n:i});toast("Kijk op de lichtkrant")}catch(e){toast("Niet gelukt: "+e.message)}};
+    d.append(b)});
+}
 async function laadDag(){
   const r=await laadJaar();const d=$("dag");
   if(!r){laadFout(d,"Kon het dagoverzicht niet laden.",laadDag);return}
@@ -2450,7 +2501,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","ao","as","kd","od","rw","df","dp","nh","nx","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
@@ -2603,7 +2654,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&blad&&!/^(INPUT|TEXTAREA|SEL
 document.querySelectorAll("details.sec>summary").forEach(s=>s.addEventListener("click",e=>{e.preventDefault();const d=s.parentNode;if(blad===d)terug();else openBlad(d)}));
 // Pas ophalen als het onderdeel open staat en in beeld is (5.62). Eerder vroeg de app dit bij het openen allemaal tegelijk, terwijl de
 // lichtkrant maar één vraag tegelijk aankan.
-const LAAD={"s-log":laadLog,"s-dag":laadDag,"s-muziek":laadWeek,"s-klok":()=>{tekenKlok();laadJaar()},"s-strip":()=>tekenStrip(),"s-wifi":()=>{if(!$("netwerken").children.length)zoekNetwerken()}};
+const LAAD={"s-badges":laadBadges,"s-log":laadLog,"s-dag":laadDag,"s-muziek":laadWeek,"s-klok":()=>{tekenKlok();laadJaar()},"s-strip":()=>tekenStrip(),"s-wifi":()=>{if(!$("netwerken").children.length)zoekNetwerken()}};
 function laadOpen(id){if(!echtGehad&&!mislukt)return;if(blad&&LAAD[blad.id]&&(!id||id===blad.id))LAAD[blad.id]()}
 document.querySelectorAll("details.sec").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)laadOpen(d.id)}));
 
@@ -2759,7 +2810,7 @@ const ZOEKT={bericht:"Bericht",meldingen:"Meldingen",scherm:"Scherm",geluid:"Gel
 // woorden die mensen ook gebruiken, maar die niet op het scherm staan
 const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit","s-regels":"tekst zelf aftellen dagen countdown eigen","s-kleuren":"kleur ambulance brandweer politie lifeliner","s-momenten":"effect vuurwerk confetti hartjes a0 thuiskomt heel uur","s-overgang":"animatie schuiven oplossen vegen snelheid seconden tijd wisselen","s-klok":"tijd kleur thema lettertype datum nacht rood","s-klokx":"nos krant record teller 22 uur","s-weer":"temperatuur regen sneeuw","s-bui":"knmi code regen onweer storm",
   "s-muziek":"liedje nummer plaat hoes wachtrij pauze playlist","s-welkom":"thuiskomst groet naam telefoon","s-verj":"jarig jarigen verjaardag kerst oud nieuw feest vuurwerk","s-aanzet":"opstarten starten","s-geluid":"zoemer hard zacht stil mute nacht volume piep","s-soort":"sirene toon alarm piep zoemer",
-  "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
+  "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-badges":"medaille prijs beloning lifeliner duizend","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
   "s-strip":"auto wagen strepen","s-nood":"burgernet amber vermist kind sirene","s-onderweg":"seinpost ntfy afstand buiten onderweg","s-status":"info geheugen crash storing fout verbinding ip adres opnieuw starten reset","s-wifi":"internet netwerk wachtwoord router","s-upd":"update versie firmware bin nieuwe software",
   "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen verrassing geheim","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest eigen emoji richting","s-spel":"game pong snake plaatje teken foto","s-yuki":"hond huisdier voeren eten aaien spelen"};
 const nrm=t=>" "+t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g,"").replace(/[^a-z0-9]+/g," ").trim();
@@ -2835,7 +2886,11 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.67",NIEUW=[
+const NIEUW_VAN="5.68",NIEUW=[
+  ["Berichten met stijl","Typemachine, golven, branden of uit pixels",()=>kiesTab("bericht")],
+  ["Badges","Een medaille bij je eerste Lifeliner of 1000e melding","s-badges"],
+  ["Splitflap","Meldingen klappen om als een stationsbord","s-overgang"],
+  ["Lampjes in de skyline","'s Avonds gaan de ramen een voor een aan","s-klok"],
   ["Maak je eigen effect","Kies een plaatje, een richting en een snelheid","s-effect"],
   ["Verrassing klaarzetten","Een bericht met effect dat op jouw tijd verschijnt","s-later"],
   ["Yuki woont op de lichtkrant","Voeren, aaien, spelen en roepen","s-yuki"],
@@ -2863,8 +2918,11 @@ let klokTik=0,vbVan="",vbBeweegt=false;  // voorbeeld van je bericht: stilstaand
 // animatie van het voorbeeld (alleen als het bericht-tabblad zichtbaar is)
 function frame(t){
   if($("t-bericht").classList.contains("aan")&&!document.hidden){
-    const k=$("tekst").value+"|"+gekozen.kleur+"|"+led.c.clientWidth;
+    const k=$("tekst").value+"|"+gekozen.kleur+"|"+(gekozen.stijl|0)+"|"+led.c.clientWidth;
+    const st=$("tekst").value.trim()?gekozen.stijl|0:0;
+    if(st&&k!==vbVan)vbStart=t;
     if(k!==vbVan||vbBeweegt){vbVan=k;vbBeweegt=tekenBericht(led,intern(schoon($("tekst").value)),gekozen.kleur,t);
+      if(st){const oud=t-vbStart;stijlVoorbeeld(led,st,oud,opmaak(intern(schoon($("tekst").value))).sz);vbBeweegt=vbBeweegt||st===2||st===3||oud<(st===1?9000:2000)}
       const p=(t-verstuurd)/600;
       if(verstuurd&&p<1){const x=Math.floor(p*128);for(let i=0;i<128*64;i++){const c=i%128;if(c>x)led.px[i]=null;else if(c>x-2)led.px[i]="#ffb020"}vbBeweegt=true}
       led.toon()}
