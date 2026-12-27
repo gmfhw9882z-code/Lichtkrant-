@@ -278,23 +278,13 @@ bool haalNieuws() {  // in de feed-taak
   if (!http.begin(veilig, NIEUWS_ADRES)) { nieuwsFout = -1; return false; }
   int code = http.GET();
   if (code != 200) { nieuwsFout = code ? code : -1; http.end(); return false; }
-  WiFiClient *st = http.getStreamPtr();
-  uint8_t blok[256];
-  uint32_t t0 = millis(), data = t0, totaal = 0;
-  while (!l->klaar() && millis() - t0 < 15000 && totaal < 200000) {  // na acht koppen is het genoeg: de rest halen we niet op
-    int a = st->available();
-    if (a <= 0) {
-      if (!http.connected() || millis() - data > 5000) break;
-      vTaskDelay(pdMS_TO_TICKS(5));
-      continue;
-    }
-    int k = st->read(blok, a < (int)sizeof(blok) ? a : (int)sizeof(blok));
-    if (k <= 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-    data = millis();
+  uint32_t totaal = 0;
+  leesStroom(http, 15000, 5000, [&](const uint8_t *blok, int k) {
     totaal += k;
     l->lees(blok, k);
     if ((totaal & 0x7FF) < (uint32_t)k) vTaskDelay(1);
-  }
+    return !l->klaar() && totaal < 200000;  // na acht koppen is het genoeg: de rest halen we niet op
+  });
   http.end();
   if (!l->n) { nieuwsFout = -4; return false; }
   Serial.printf("Nieuws: %d koppen (%lu bytes)\n", l->n, (unsigned long)totaal);

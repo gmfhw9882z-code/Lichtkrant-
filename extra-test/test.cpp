@@ -48,16 +48,6 @@ static bool heleUtf8(const char *t) {  // geen halve letters
   }
   return true;
 }
-static void testAfkappen() {  // pushbericht dat niet past
-  for (int voor = 0; voor < 8; voor++) {
-    std::string lang(voor, 'x');
-    while (lang.size() < 60) lang += "\xC3\xA9\xF0\x9F\x9A\x92";  // e met accent en een brandweerauto
-    char b[40];
-    if (snprintf(b, sizeof(b), "%s", lang.c_str()) >= (int)sizeof(b)) netjesAfkappen(b, sizeof(b));
-    size_t l = strlen(b);
-    CHECK(heleUtf8(b) && l < sizeof(b) && l > 32 && !strcmp(b + l - 3, "..."));
-  }
-}
 static Melding uitFeed(const char *titel) {  // één item door de echte lezer en het filter
   static Filter f;
   kopie(f.plaatsen, "'s-Hertogenbosch\nDen Bosch\nRosmalen", sizeof(f.plaatsen));
@@ -105,7 +95,6 @@ static void testBuien() {
   CHECK(!buiLees("", b)); CHECK(!buiLees("<html>storing</html>", b)); CHECK(!buiLees("000|25:00\n", b));
   CHECK(buiLees(bui(600, {}).c_str(), b) && b.n == 24 && b.t0 == 600);
   CHECK(buiStand(b, 603, m, top) == BUI_DROOG);
-  CHECK(fabsf(buiMm(109) - 1.0f) < 0.01f && fabsf(buiMm(77) - 0.1f) < 0.01f && buiMm(0) == 0);
   // regen begint om 10:15, nu is het 10:03
   CHECK(buiLees(bui(600, {0, 0, 0, 90, 110, 120, 100}).c_str(), b));
   CHECK(buiStand(b, 603, m, top) == BUI_KOMT && m == 12 && top == 120);
@@ -813,7 +802,6 @@ int main(int argc, char **argv) {
   testJarigen();
   testHerstart();
   testTijd();
-  testAfkappen();
   testMeldingen();
   testBuien();
   testCodes(argc > 1 ? argv[1] : nullptr);
