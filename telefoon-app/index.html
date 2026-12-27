@@ -337,12 +337,14 @@ html.papa nav button{font-size:16px}
   <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="19" cy="10" r="2"/><path d="M8 17c0-3 2-5 4.5-5s4.5 2 4.5 5c0 2-2 2.500-4.500 2.500S8 19 8 17z"/></svg></span><span class="st"><b>Yuki</b><small>Voeren, aaien en spelen met de hond</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <p class="mut" id="ykInfo">Yuki woont op de lichtkrant.</p>
+    <div id="ykKnoppen">
     <div class="rij"><button class="klein" type="button" style="flex:1" data-yuki="voer">Voeren</button><button class="klein" type="button" style="flex:1" data-yuki="aai">Aaien</button></div>
     <div class="rij" style="margin-top:8px"><button class="klein" type="button" style="flex:1" data-yuki="speel">Spelen</button><button class="klein" type="button" style="flex:1" data-yuki="roep">Roepen</button></div>
+    </div>
     <div id="ykStandVak">
       <label class="veld">Hoe vaak komt Yuki in beeld</label>
-      <div class="seg" id="ykStand"><button type="button" data-v="0">Niet</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
-      <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts komt ze niet langs.</p>
+      <div class="seg" id="ykStand"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
+      <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts slaapt ze. Na een melding spitst ze haar oren, bij muziek danst ze, en ze reageert op regen en warmte. Uit zet haar helemaal uit, ook in de app van papa.</p>
     </div>
   </div>
 </details>
@@ -1324,7 +1326,8 @@ function toonYuki(s){
   const y=s.yuki;$("s-yuki").hidden=!y;if(!y)return;
   const hoe=y.h<0?"Yuki heeft nog niet gegeten.":y.h>=840?"Yuki is zielig van de honger!":y.h>=480?"Yuki heeft honger!":y.h<90?"Yuki zit vol.":"Yuki voelt zich prima.";
   const toen=y.h<0?"":" Laatst gegeten: "+(y.h<60?y.h+" min":Math.floor(y.h/60)+" uur")+" geleden.";
-  $("ykInfo").textContent=hoe+toen+" Vandaag gevoerd: "+(PAPA?"jij ":"papa ")+y.ep+" keer, "+(PAPA?"de ander ":"jij ")+y.ey+" keer.";
+  $("ykKnoppen").hidden=!y.st;
+  $("ykInfo").textContent=!y.st?(PAPA?"Yuki staat uit.":"Yuki staat uit. Kies hieronder hoe vaak ze weer komt."):hoe+toen+" Vandaag gevoerd: "+(PAPA?"jij ":"papa ")+y.ep+" keer, "+(PAPA?"de ander ":"jij ")+y.ey+" keer.";
   [...$("ykStand").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.st));
 }
 const YUKI_DOE={voer:"Yuki krijgt eten",aai:"Yuki wordt geaaid",speel:"Yuki gaat spelen",roep:"Yuki komt eraan"};
