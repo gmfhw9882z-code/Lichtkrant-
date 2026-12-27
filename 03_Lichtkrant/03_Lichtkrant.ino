@@ -245,6 +245,7 @@ struct Instellingen {
   uint8_t datumStijl = 0;       // 0 lang, 1 kort, 2 geen datum
   bool knipper = false;         // knipperende dubbele punt
   uint8_t helderNacht = 0;      // helderheid van de klok 's nachts, 0 = vanzelf
+  bool horror = true;           // horrormomenten tussen 00:00 en 04:00 (5.70)
   bool nachtUit = false;        // scherm uit 's nachts (meldingen en berichten blijven)
   char kleurDienst[5][8] = {"", "", "", "", ""};  // AMBU, BRW, POL, MMT, MELD; leeg = standaard
   char regel[3][41] = {"", "", ""};  // eigen regels onder de klok; {25-12} = dagen tot die datum
@@ -551,6 +552,7 @@ void laadInstellingen() {
   inst.knipper = prefs.getBool("dp", false);
   inst.helderNacht = constrain(prefs.getUChar("nh", 0), 0, 60);
   inst.nachtUit = prefs.getBool("nx", false);
+  inst.horror = prefs.getBool("ho", true);
   for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; kopie(inst.kleurDienst[i], prefs.getString(k, "").c_str(), sizeof(inst.kleurDienst[i])); }
   for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; kopie(inst.regel[i], prefs.getString(k, "").c_str(), sizeof(inst.regel[i])); }
   if (prefs.getBytesLength("fx") == sizeof(inst.fx)) prefs.getBytes("fx", inst.fx, sizeof(inst.fx));
@@ -687,6 +689,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("dp", inst.knipper));
   opslagCheck(prefs.putUChar("nh", inst.helderNacht));
   opslagCheck(prefs.putBool("nx", inst.nachtUit));
+  opslagCheck(prefs.putBool("ho", inst.horror));
   for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; opslagTekst(prefs, k, inst.kleurDienst[i]); }
   for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; opslagTekst(prefs, k, inst.regel[i]); }
   opslagCheck(prefs.putBytes("fx", inst.fx, sizeof(inst.fx)));
@@ -2790,6 +2793,7 @@ const char *vuurRegel1 = nullptr, *vuurRegel2 = nullptr;  // andere tekst onder 
 
 // ---------- effecten en overgangen (versie 5.62): beide gebruiken de kopie van het beeld in Scherm128.h
 Effect effEff;
+Effect *effNu = &effEff;  // wat er nu over het beeld speelt: een effect, of een horrormoment (5.70)
 bool effectAan = false;
 int8_t effectSoort = -1;
 bool schaduwVers = false;   // het beeld is net alleen in de kopie getekend en moet nog op het scherm
@@ -2838,7 +2842,8 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
 }
 
 void stopEffect() {
-  effEff.eind();
+  effNu->eind();
+  effNu = &effEff;
   effectAan = false;
   effectSoort = -1;
   laagOpruimen();
@@ -2846,7 +2851,8 @@ void stopEffect() {
 // Speelt over wat er staat heen, "keer" maal achter elkaar, en is daarna vanzelf weg.
 bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1, uint8_t richting = 0, uint8_t snelheid = 2) {
   if (soort >= EF_AANTAL) return false;
-  effEff.eind();
+  effNu->eind();
+  effNu = &effEff;
   effEff.richting = richting;
   effEff.snelheid = snelheid;
   effectAan = ramVrij() >= 22000 && effEff.begin(soort, emo, keer ? keer : 1) && laagKlaarzetten();
@@ -2870,7 +2876,7 @@ void laagStap(uint32_t nu) {
     return;
   }
   if (vuurEff.actief()) vuurEff.stap(scherm, nu);
-  if (effectAan && !effEff.stap(scherm, nu)) stopEffect();
+  if (effectAan && !effNu->stap(scherm, nu)) stopEffect();
 }
 
 // ---------- feestshow (versie 5.1, knop in de app): optocht van ambulance, brandweer en politie,
@@ -3957,6 +3963,7 @@ void regelHelderheid() {
   } else if (inst.zonVolgen) doel = (uint8_t)(doel * zonFactor() + 0.5f);
   if (!felScherm && nachtRoodNu()) doel = doel / 2;  // rode nachtklok: ook gedimd
   if (inst.helderNacht && !felScherm && isNacht()) doel = inst.helderNacht;  // zelf gekozen (5.62)
+  if (effNu != &effEff && doel < 24) doel = 24;  // een horrormoment moet je wel kunnen zien (5.70)
   if (doel < 2) doel = 2;
   if (doel > MAX_HELDER) doel = MAX_HELDER;  // nooit boven 96 met één 4A-adapter
   // Stroombegrenzing (5.18): veel wit op het scherm = veel stroom. Volle witte vlakken x helderheid mogen samen niet boven
@@ -4254,6 +4261,7 @@ String bouwStatus() {
   jsGetal(o, "dp", inst.knipper, true);
   jsGetal(o, "nh", inst.helderNacht, true);
   jsGetal(o, "nx", inst.nachtUit, true);
+  jsGetal(o, "ho", inst.horror, true);
   for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; jsVeld(o, k, inst.kleurDienst[i], true); }
   for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; jsVeld(o, k, inst.regel[i], true); }
   {
@@ -4412,6 +4420,7 @@ void apiInstellingen() {
   inst.knipper = argGetal("dp", 0, 1, inst.knipper);
   inst.helderNacht = argGetal("nh", 0, 60, inst.helderNacht);
   inst.nachtUit = argGetal("nx", 0, 1, inst.nachtUit);
+  inst.horror = argGetal("ho", 0, 1, inst.horror);
   for (int i = 0; i < 5; i++) {
     char k[3] = {'c', (char)('0' + i), 0};
     if (server.hasArg(k) && (!server.arg(k).length() || isHex(server.arg(k).c_str())))
@@ -5652,6 +5661,7 @@ void wifiStap() {
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
 #include "Yuki.h"     // huisdier Yuki (5.65)
 #include "Badges.h"   // versie 5.68: pixelmedailles
+#include "Horror.h"   // horrormomenten 's nachts (5.70)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -5810,6 +5820,7 @@ void setup() {
   zetRoutes(server, ROUTES);
   extrasRoutes();  // versie 5.52
   yukiRoutes();    // versie 5.65
+  horrorRoutes();  // versie 5.70
   server.onNotFound(nietGevonden);
   server.begin();
 
@@ -6093,6 +6104,9 @@ void loop() {
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm, spel of een effect: dat moet meteen zichtbaar zijn.
+  horrorStap(nu, inhoud);  // 5.70: 's nachts af en toe iets engs; een melding gaat altijd voor
+  alles = alles || schermOpnieuw;
+  schermOpnieuw = false;
   {
     static uint32_t vorigeMelding = 0, vorigBericht = 0;
     static bool eerste = true;

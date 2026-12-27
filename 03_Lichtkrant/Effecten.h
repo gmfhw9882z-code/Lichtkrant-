@@ -104,7 +104,7 @@ class Effect {
     return true;
   }
 
- private:
+ protected:  // Horror.h bouwt hierop voort (5.70)
   P *p_ = nullptr;
   uint32_t *band_ = nullptr;
   uint32_t start_ = 0, vorige_ = 0, ms_ = 0;
@@ -206,7 +206,7 @@ class Effect {
     if (q) *q = {x, y, vx, vy, t_ + wacht, srt, kleur, a, b};
   }
 
-  void herbegin(uint32_t ms) {
+  virtual void herbegin(uint32_t ms) {
     memset(p_, 0, MAXP * sizeof(P));
     start_ = vorige_ = ms_ = ms;
     t_ = 0;
@@ -274,7 +274,7 @@ class Effect {
   }
 
   // ---------- bewegen: een keer per beeld. Geeft false als het effect voorbij is.
-  bool beweeg(float dt) {
+  virtual bool beweeg(float dt) {
     switch (soort) {
       case EF_VUURWERK: return vuurwerk(dt);
       case EF_CONFETTI:
@@ -565,7 +565,7 @@ class Effect {
   }
 
   // ---------- tekenen: per strook, verandert niets aan de toestand
-  void teken() {
+  virtual void teken() {
     switch (soort) {
       case EF_VUURWERK: tekenVuurwerk(); break;
       case EF_CONFETTI:
