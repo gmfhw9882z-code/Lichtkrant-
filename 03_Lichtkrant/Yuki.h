@@ -1,4 +1,4 @@
-// Yuki.h - het huisdier op het scherm (versie 5.65, reacties sinds 5.66, post en feesthoedje sinds 5.67): Yuki, de hond. Yent en papa verzorgen haar samen vanuit de app.
+// Yuki.h - het huisdier op het scherm (versie 5.65): Yuki, de hond. Ze komt vanzelf langs en reageert zelf; verzorgen hoeft niet (5.72).
 // De plaatjes staan in YukiPlaatjes.h (in het flashgeheugen). Er wordt geen extra werkgeheugen gepakt: elk puntje van haar vak
 // wordt in een keer geschreven (hond of achtergrond), dus ook zonder buffer flikkert er niets.
 // Hoort bij 03_Lichtkrant.ino en wordt daar na Extras2.h ingevoegd.
@@ -10,20 +10,13 @@
 #define YUKI_BEZOEK_MS 20000UL
 #define YUKI_POST_MS 3800UL  // zo lang doet ze over het brengen van een bericht
 #define YUKI_POST_X 40
-#define YUKI_HONGER_MIN 480   // na 8 uur zonder eten: honger
-#define YUKI_ZIELIG_MIN 840   // na 14 uur: zielig
-#define YUKI_VOL_MIN 90       // zo kort na het eten hoeft ze niets
-
-enum YukiDoe : uint8_t { YD_BEZOEK, YD_ETEN, YD_VOL, YD_AAI, YD_SPEEL, YD_ROEP, YD_ALARM, YD_DANS, YD_BRIEF };
-enum YukiStrook : uint8_t { YS_NIETS, YS_HARTEN, YS_NOTEN, YS_UITROEP, YS_PARAPLU };
+uint8_t animSoortNu(uint8_t &sterkte, bool &nacht);  // voor de regen op haar scherm (verderop)
+enum YukiDoe : uint8_t { YD_BEZOEK, YD_ALARM, YD_DANS, YD_BRIEF };
+enum YukiStrook : uint8_t { YS_NIETS, YS_NOTEN, YS_UITROEP };
 
 struct YukiStaat {
   bool geladen = false;
-  uint8_t stand = 1;            // 0 uit (ook de knoppen), 1 af en toe, 2 vaak, 3 altijd (in plaats van de klok)
-  uint32_t gegeten = 0;         // tijdstip (epoch), 0 = nog nooit
-  long dag = 0;                 // de dag waarop de tellers horen
-  uint8_t papa = 0, ik = 0;     // hoe vaak vandaag gevoerd
-  uint8_t wie = 0;              // wie het laatst iets deed: 0 ik, 1 papa
+  uint8_t stand = 1;            // 0 uit, 1 af en toe, 2 vaak, 3 altijd (in plaats van de klok)
   YukiDoe doe = YD_BEZOEK;
   uint32_t doeStart = 0, doeTot = 0;  // loopt er iets (millis)
   uint32_t vorigBezoek = 0;
@@ -37,11 +30,6 @@ void yukiLaad() {
   Preferences p;
   if (!p.begin("yuki", true)) return;
   yk.stand = p.getUChar("st", 1);
-  yk.gegeten = p.getUInt("te", 0);
-  yk.dag = p.getInt("dg", 0);
-  yk.papa = p.getUChar("ep", 0);
-  yk.ik = p.getUChar("ey", 0);
-  yk.wie = p.getUChar("wie", 0);
   yk.post = p.getUChar("po", 1);
   p.end();
 }
@@ -49,27 +37,9 @@ void yukiBewaar() {
   Preferences p;
   if (!p.begin("yuki", false)) { opslagCheck(0); return; }
   opslagCheck(p.putUChar("st", yk.stand));
-  opslagCheck(p.putUInt("te", yk.gegeten));
-  opslagCheck(p.putInt("dg", yk.dag));
-  opslagCheck(p.putUChar("ep", yk.papa));
-  opslagCheck(p.putUChar("ey", yk.ik));
-  opslagCheck(p.putUChar("wie", yk.wie));
   opslagCheck(p.putUChar("po", yk.post));
   p.end();
 }
-void yukiDag() {  // nieuwe dag: de tellers weer op nul
-  TijdNu t = tijdNu();
-  if (!t.ok || datumGetal(t) == yk.dag) return;
-  yk.dag = datumGetal(t);
-  yk.papa = yk.ik = 0;
-}
-long yukiHonger() {  // minuten sinds het laatste eten, -1 = onbekend
-  if (!yk.gegeten || !tijdGeldig()) return -1;
-  long s = (long)(time(nullptr) - (time_t)yk.gegeten);
-  return s > 0 ? s / 60 : 0;
-}
-const char *yukiNaam(uint8_t wie) { return wie ? "PAPA" : inst.welkomNaam[0] ? inst.welkomNaam : "YENT"; }
-
 bool yukiActie(uint32_t nu) {
   if (yk.doeTot && (int32_t)(yk.doeTot - nu) <= 0) yk.doeTot = 0;  // voorbij is voorbij, ook na weken (millis loopt rond)
   if (yk.doe == YD_BRIEF && !bericht.actief) yk.doeTot = 0;  // bericht gestopt: dan ook niets te brengen
@@ -132,16 +102,62 @@ uint16_t yukiKleur(uint8_t r, uint8_t g, uint8_t b, bool rood) {
   if (rood) return rgb((uint8_t)((r * 3 + g * 6 + b) / 14), 0, 0);  // nachtrood: alleen rood, en zachter
   return rgb(r, g, b);
 }
-// Wat er achter haar staat: de vloer en de voerbak (met brokken)
-uint16_t yukiAchter(int x, int y, int brokken, bool paraplu, bool rood) {
-  if (paraplu && x == 41 && y < 52) return yukiKleur(170, 170, 170, rood);  // de steel
-  if (y == 63) return yukiKleur(60, 40, 25, rood);
-  if (brokken < 0) return ZWART;  // zonder voerbak (ze brengt een bericht)
-  if (x >= 50 && x <= 62 && y >= 58) return yukiKleur(40, 110, 220, rood);
-  if (brokken > 0 && y >= 56 && y < 58 && x >= 52 && x < 52 + brokken && ((x + y) & 1)) return yukiKleur(200, 120, 50, rood);
+// ---------- regen en paraplu (5.72)
+// Elke kolom van het scherm heeft hooguit één druppel; hier staat waar die nu is (-99 = geen). 128 bytes, meer kost de regen niet.
+int8_t yukiDrup[128];
+#define YUKI_SCHERM_R 23  // halve breedte van de paraplu
+int yukiSchermX() { return YUKI_THUIS + YUKI_KRUIN[YB_IDLE][0]; }  // midden boven haar kop
+int yukiSchermBoven(int dx) {  // eerste rij van het doek in deze kolom (11 = de onderrand)
+  float u = (float)dx / YUKI_SCHERM_R;
+  return 11 - (int)(10.0f * sqrtf(1.0f - u * u));
+}
+void yukiRegenStap(uint32_t nu, uint8_t sterkte) {  // sterkte 0 = droog
+  for (int x = 0; x < 128; x++) {
+    uint32_t h = (uint32_t)(x + 7) * 2654435761u;
+    if ((h >> 8) % 8 >= (sterkte ? 1u + sterkte : 0u)) { yukiDrup[x] = -99; continue; }  // 1/4, 3/8 of de helft van de kolommen
+    uint32_t stap = 22 + (h >> 16) % 14;  // ms per rij
+    yukiDrup[x] = (int8_t)((int)((nu / stap + (h >> 20)) % 84) - 8);
+  }
+}
+// Kleur van de regen op dit punt, of zwart. Onder de paraplu komt niets: daar houdt het doek de druppels tegen.
+uint16_t yukiNatPunt(int x, int y, bool paraplu, bool rood) {
+  int top = 64;
+  if (paraplu && abs(x - yukiSchermX()) <= YUKI_SCHERM_R) {
+    top = yukiSchermBoven(x - yukiSchermX());
+    for (int n = x - 1; n <= x + 1; n += 2)  // spetters waar ernaast een druppel op het doek slaat
+      if (y == top - 1 && yukiDrup[n] >= top - 1 && yukiDrup[n] < top + 5) return yukiKleur(150, 190, 255, rood);
+  }
+  int d = y - yukiDrup[x];
+  if (yukiDrup[x] != -99 && d <= 0 && d > -3 && y < top) return d ? yukiKleur(0, 40, 110, rood) : yukiKleur(60, 120, 255, rood);
+  if (y == 62 && top == 64)  // spat op de vloer
+    for (int n = x - 1; n <= x + 1; n += 2)
+      if (n >= 0 && n < 128 && yukiDrup[n] >= 62 && yukiDrup[n] < 68) return yukiKleur(60, 110, 200, rood);
   return ZWART;
 }
-void yukiVak(int beeld, int px, int brokken, bool paraplu, bool tong, bool rood, int balX, int balY, int breed = 64, bool brief = false) {
+// De paraplu: een bol doek met banen en een schulprand, met de stok achter haar tot op de grond
+uint16_t yukiParapluPunt(int x, int y, bool rood) {
+  int cx = yukiSchermX(), dx = x - cx;
+  if (abs(dx) <= YUKI_SCHERM_R && y <= 11 && y >= yukiSchermBoven(dx)) {
+    int schulp = (dx + YUKI_SCHERM_R + 100 * 8) % 8;  // zes boogjes langs de onderrand
+    if ((y == 11 && schulp >= 2 && schulp <= 6) || (y == 10 && schulp >= 3 && schulp <= 5)) return ZWART;
+    int half = max(1, (int)(YUKI_SCHERM_R * sqrtf(1.0f - (11 - y) * (11 - y) / 100.0f)));
+    int baan = (dx * 6 / (half + 1) + 6) / 2;  // de banen lopen samen in de punt
+    return baan & 1 ? yukiKleur(40, 90, 230, rood) : yukiKleur(230, 50, 60, rood);
+  }
+  if (dx == 0 && (y == 0 || (y > 9 && y < 63))) return yukiKleur(170, 170, 170, rood);  // punt en stok
+  return ZWART;
+}
+
+// Wat er achter haar staat: de vloer, de paraplu en de regen
+uint16_t yukiAchter(int x, int y, bool paraplu, bool rood) {
+  if (y == 63) return yukiKleur(60, 40, 25, rood);
+  if (paraplu) {
+    uint16_t k = yukiParapluPunt(x, y, rood);
+    if (k != ZWART) return k;
+  }
+  return yukiNatPunt(x, y, paraplu, rood);
+}
+void yukiVak(int beeld, int px, bool paraplu, bool tong, bool rood, int breed = 64, bool brief = false, int vanaf = YUKI_Y) {
   bool hoed = isJarig();
   int kx = YUKI_KRUIN[beeld][0], ky = YUKI_KRUIN[beeld][1];
   bool opzij = beeld >= YB_RUNNING_RIGHT && beeld < YB_RUNNING_LEFT;
@@ -153,7 +169,7 @@ void yukiVak(int beeld, int px, int brokken, bool paraplu, bool tong, bool rood,
   int over = 0;
   uint8_t c = 0;
   uint8_t rij[YB_W];
-  for (int r = 0; r < YB_H; r++) {
+  for (int r = vanaf - YUKI_Y; r < YB_H; r++) {  // r < 0: de strook boven haar (paraplu en regen)
     memset(rij, 0, sizeof(rij));
     if (r >= b.y && r < b.y + b.h)
       for (int i = 0; i < b.w; i++) {
@@ -164,10 +180,9 @@ void yukiVak(int beeld, int px, int brokken, bool paraplu, bool tong, bool rood,
     int y = YUKI_Y + r;
     for (int x = 0; x < breed; x++) {
       int i = x - px;
-      uint16_t k = i >= 0 && i < YB_W && rij[i] ? pal[rij[i]] : yukiAchter(x, y, brokken, paraplu, rood);
-      if (balX >= 0 && abs(x - balX) <= 2 && abs(y - balY) <= 2 && abs(x - balX) + abs(y - balY) < 4) k = yukiKleur(230, 40, 40, rood);
+      uint16_t k = i >= 0 && i < YB_W && rij[i] ? pal[rij[i]] : yukiAchter(x, y, paraplu, rood);
       if (tong && i >= 22 && i <= 23 && r >= 25 && r <= 27) k = yukiKleur(255, 60, 110, rood);  // hijgen
-      if (hoed && r <= ky && r >= ky - 8) {  // feesthoedje: een puntmuts met strepen en een pluim
+      if (hoed && r >= 0 && r <= ky && r >= ky - 8) {  // feesthoedje: een puntmuts met strepen en een pluim
         int h = ky - r, half = (7 - h) / 2;
         if (h == 8) { if (i == kx) k = yukiKleur(255, 255, 255, rood); }
         else if (abs(i - kx) <= half) k = h % 3 == 1 ? yukiKleur(255, 210, 0, rood) : yukiKleur(220, 40, 200, rood);
@@ -185,17 +200,9 @@ int yukiBeeld(int begin, int n, uint16_t stap, uint16_t laatste, uint32_t t) {
   uint32_t i = t % ((uint32_t)stap * (n - 1) + laatste) / stap;
   return begin + (i < (uint32_t)n ? i : n - 1);
 }
-void yukiHart(int x, int y, uint16_t k) {
-  static const uint8_t H[5] = {0b01010, 0b11111, 0b11111, 0b01110, 0b00100};
-  for (int r = 0; r < 5; r++)
-    for (int i = 0; i < 5; i++)
-      if (H[r] >> (4 - i) & 1) scherm->drawPixel(x + i, y + r, k);
-}
-// De strook boven haar: opstijgende hartjes of muzieknoten, een uitroepteken of de paraplu
+// De strook boven haar: muzieknoten of een uitroepteken
 void yukiStrook(uint8_t soort, int stap, bool rood) {
   scherm->fillRect(0, 0, 64, YUKI_Y, ZWART);
-  if (soort == YS_HARTEN)
-    for (int i = 0; i < 3; i++) yukiHart(8 + i * 18, (21 - (stap + i * 4) % 14) % 14 - 3, yukiKleur(255, 50, 90, rood));
   if (soort == YS_NOTEN)
     for (int i = 0; i < 3; i++) {
       int x = 6 + i * 20 + ((stap + i) & 2), y = 7 - (stap + i * 3) % 8;
@@ -209,20 +216,33 @@ void yukiStrook(uint8_t soort, int stap, bool rood) {
     scherm->fillRect(24, 1, 3, 7, k);
     scherm->fillRect(24, 9, 3, 2, k);
   }
-  if (soort == YS_PARAPLU) {
-    for (int dy = 0; dy <= 8; dy++) {  // halve ellips: 41 breed, 9 hoog
-      int half = (int)(20.0f * sqrtf(1.0f - (8 - dy) * (8 - dy) / 81.0f));
-      for (int x = 24 - half; x <= 24 + half; x++)
-        scherm->drawPixel(x, 2 + dy, yukiKleur((x + 100) / 8 & 1 ? 40 : 230, 90, (x + 100) / 8 & 1 ? 230 : 60, rood));
-    }
-    scherm->fillRect(41, 9, 1, 3, yukiKleur(170, 170, 170, rood));
-    scherm->fillRect(24, 0, 1, 2, yukiKleur(170, 170, 170, rood));
-  }
 }
-void yukiRegel(const char *s, int16_t y, uint16_t k) {  // in het midden van de rechterhelft (hooguit 10 tekens)
+// De rechterhelft staat als masker van 1 bit per punt klaar (512 bytes), zodat de regen tussen de letters door kan vallen
+// zonder zwarte vlakken om de tekst.
+GFXcanvas1 &yukiDoek() {
+  static GFXcanvas1 doek(64, 64);
+  return doek;
+}
+void yukiRegel(const char *s, int16_t y) {  // in het midden van de rechterhelft (hooguit 10 tekens)
   char t[11];
   kopie(t, s, sizeof(t));
-  tekst(t, 64 + (64 - (int)strlen(t) * 6 + 1) / 2, y, 1, k);
+  GFXcanvas1 &d = yukiDoek();
+  d.setTextSize(1);
+  d.setCursor((64 - (int)strlen(t) * 6 + 1) / 2, y);
+  d.print(t);
+}
+void yukiRechts(bool rood) {
+  GFXcanvas1 &d = yukiDoek();
+  uint16_t klok = rood ? rgb(150, 0, 0) : rgb(themaNu.t1[0], themaNu.t1[1], themaNu.t1[2]);
+  uint16_t naam = yukiKleur(255, 190, 60, rood), een = yukiKleur(255, 255, 255, rood), twee = yukiKleur(150, 200, 255, rood);
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 64; x++) {
+      uint16_t k;
+      if (y == 63) k = yukiKleur(60, 40, 25, rood);
+      else if (d.getPixel(x, y)) k = y < 18 ? klok : y < 31 ? naam : y < 44 ? een : twee;
+      else k = yukiNatPunt(64 + x, y, false, rood);
+      scherm->drawPixel(64 + x, y, k);
+    }
 }
 
 void tekenYuki(uint32_t nu, bool alles) {
@@ -230,9 +250,16 @@ void tekenYuki(uint32_t nu, bool alles) {
   static uint32_t vorigeKop = 0;
   yukiLaad();
   bool rood = nachtRoodNu(), nacht = isNacht();
+  uint8_t sterkte = 0;
+  bool animNacht;
+  uint8_t anim_ = animSoortNu(sterkte, animNacht);  // volgt de instelling "achtergrond volgt het weer"
+  bool bui = anim_ == WA_REGEN || anim_ == WA_ONWEER;
+  static uint32_t vorigeDrup = 0;
+  bool druppelt = bui && nu / 60 != vorigeDrup;  // zo'n 16 beelden per seconde
+  if (druppelt) vorigeDrup = nu / 60;
+  yukiRegenStap(nu, bui ? sterkte : 0);
   bool actie = yukiActie(nu) && yk.doe != YD_BEZOEK;
   uint32_t t = nu - yk.doeStart;
-  long honger = yukiHonger();
   if (actie && yk.doe == YD_BRIEF) {  // een bericht: ze rent het beeld in met een brief in haar bek
     int beeld, x = YUKI_POST_X;
     if (t < 2200) { x = -48 + (int)t * (48 + YUKI_POST_X) / 2200; beeld = yukiBeeld(YB_RUNNING_RIGHT, 8, 120, 220, t); }
@@ -242,77 +269,36 @@ void tekenYuki(uint32_t nu, bool alles) {
       inMidden("POST!", 2, 1, yukiKleur(255, 190, 60, rood));
       vorigBeeld = -1;
     }
-    if (beeld != vorigBeeld || x != vorigX) {
+    if (beeld != vorigBeeld || x != vorigX || druppelt) {
       vorigBeeld = beeld;
       vorigX = x;
-      yukiVak(beeld, x, -1, false, false, rood, -1, 0, 128, true);
+      yukiVak(beeld, x, false, false, rood, 128, true);
     }
     if (alles) scherm->beeldKlaar();
     else scherm->tellen(false);
     return;
   }
-  bool trek = honger < 0 || honger >= YUKI_HONGER_MIN, zielig = honger >= YUKI_ZIELIG_MIN;
-  int beeld, x = YUKI_THUIS, brokken = trek ? 0 : honger < 240 ? 9 : 4, balX = -1, balY = 0;
+  int beeld, x = YUKI_THUIS;
   uint8_t strook = YS_NIETS;
   int stap = 0;
   bool paraplu = false, tong = false;
   bool wVers = weer.geldig && verstreken(nu, weer.wanneer) < 2UL * 3600 * 1000;
   int soort = wVers ? weerSoort(weer.code, false) : 0;
-  bool regen = soort == 4 || soort == 6, warm = wVers && weer.temp >= 25;
+  bool regen = bui || soort == 4 || soort == 6, warm = wVers && weer.temp >= 25;
   char r1[11] = "", r2[11] = "";
 
-  if (actie && (yk.doe == YD_ETEN)) {
-    if (t < 4500) {  // hoofd omlaag, de brokken gaan op
-      beeld = YB_LOOK_DIRECTIONS + ((t / 220) & 1 ? 8 : 7);
-      brokken = 9 - (int)(t / 500);
-      kopie(r1, "MJAM!", sizeof(r1));
-    } else {
-      beeld = yukiBeeld(YB_JUMPING, 5, 140, 280, t - 4500);
-      brokken = 0;
-      strook = YS_HARTEN;
-      stap = (t - 4500) / 120;
-      kopie(r1, "LEKKER!", sizeof(r1));
-    }
-    snprintf(r2, sizeof(r2), "%s", yukiNaam(yk.wie));
-  } else if (actie && yk.doe == YD_VOL) {
-    beeld = yukiBeeld(YB_REVIEW, 6, 150, 280, t);
-    brokken = 9;
-    kopie(r1, "IK ZIT", sizeof(r1));
-    kopie(r2, "VOL!", sizeof(r2));
-  } else if (actie && yk.doe == YD_AAI) {
-    beeld = yukiBeeld(YB_RUNNING, 6, 120, 220, t);  // ogen dicht, genieten
-    strook = YS_HARTEN;
-    stap = t / 120;
-    snprintf(r1, sizeof(r1), "%s", yukiNaam(yk.wie));
-    kopie(r2, "AAIT YUKI", sizeof(r2));
-  } else if (actie && yk.doe == YD_SPEEL) {
-    int f = t % 2400;
-    brokken = 0;
-    if (t < 7200) {  // achter de bal aan, heen en weer
-      bool heen = f < 1200;
-      x = heen ? -4 + f * 22 / 1200 : 18 - (f - 1200) * 22 / 1200;
-      beeld = yukiBeeld(heen ? YB_RUNNING_RIGHT : YB_RUNNING_LEFT, 8, 120, 220, t);
-      balX = heen ? 46 + f * 14 / 1200 : 60 - (f - 1200) * 14 / 1200;
-      balY = 60 - abs((int)(t % 600) - 300) / 20;
-    } else beeld = yukiBeeld(YB_JUMPING, 5, 140, 280, t);
-    snprintf(r1, sizeof(r1), "%s", yukiNaam(yk.wie));
-    kopie(r2, "SPEELT!", sizeof(r2));
-  } else if (actie && yk.doe == YD_ALARM) {  // er was een melding: oren omhoog, kijken waar het was
+  if (actie && yk.doe == YD_ALARM) {  // er was een melding: oren omhoog, kijken waar het was
     static const uint8_t KIJK[6] = {0, 0, 4, 4, 12, 12};  // omhoog, rechts, links
     beeld = YB_LOOK_DIRECTIONS + KIJK[(t / 500) % 6];
     strook = YS_UITROEP;
     kopie(r1, "WOEF?!", sizeof(r1));
     kopie(r2, yk.alarm == D_AMBU ? "AMBULANCE" : yk.alarm == D_BRW ? "BRANDWEER" : yk.alarm == D_POL ? "POLITIE" : yk.alarm == D_MMT ? "LIFELINER" : "MELDING", sizeof(r2));
-  } else if ((actie && yk.doe == YD_DANS) || (!actie && !nacht && !(trek && honger >= 0) && muziekSpeelt() && (yk.stand == 3 || t >= 1200))) {  // muziek: dansen
+  } else if ((actie && yk.doe == YD_DANS) || (!actie && !nacht && muziekSpeelt() && (yk.stand == 3 || t >= 1200))) {  // muziek: dansen
     uint32_t deel = (nu / 1400) % 4;
     beeld = deel & 1 ? yukiBeeld(deel == 1 ? YB_RUNNING_LEFT : YB_RUNNING_RIGHT, 8, 90, 90, nu) : yukiBeeld(YB_JUMPING, 5, 120, 160, nu);
     strook = YS_NOTEN;
     stap = nu / 200;
     kopie(r1, "DANSEN!", sizeof(r1));
-  } else if (actie) {  // geroepen: komt aanrennen en zwaait
-    if (t < 1200) { x = -44 + (int)t * (44 + YUKI_THUIS) / 1200; beeld = yukiBeeld(YB_RUNNING_RIGHT, 8, 120, 220, t); }
-    else beeld = yukiBeeld(YB_WAVING, 4, 140, 280, t - 1200);
-    kopie(r1, "WOEF!", sizeof(r1));
   } else {  // gewoon: op bezoek, of de hele tijd
     bool bezoek = yk.stand != 3;
     uint32_t tt = bezoek ? t : nu;
@@ -326,14 +312,12 @@ void tekenYuki(uint32_t nu, bool alles) {
       uint32_t weg = t + 1200 - YUKI_BEZOEK_MS;
       x = YUKI_THUIS - (int)(weg < 1200 ? weg : 1200) * 50 / 1200;
       beeld = yukiBeeld(YB_RUNNING_LEFT, 8, 120, 220, t);
-    } else if (zielig) beeld = yukiBeeld(YB_FAILED, 8, 140, 240, tt);
-    else if (warm) {  // hijgen: tong uit de bek
+    } else if (warm) {  // hijgen: tong uit de bek
       beeld = yukiBeeld(YB_IDLE, 2, 400, 400, tt);
       tong = (tt / 250) & 1;
       kopie(r1, "PUF PUF", sizeof(r1));
       kopie(r2, "WARM!", sizeof(r2));
-    } else if (trek) beeld = yukiBeeld(YB_WAITING, 6, 150, 260, tt);
-    else if (regen) beeld = yukiBeeld(YB_IDLE, 6, 130, 320, tt);
+    } else if (regen) beeld = yukiBeeld(YB_IDLE, 6, 130, 320, tt);
     else {  // om de 4 seconden iets anders: zitten, rondkijken, zwaaien, snuffelen
       uint32_t beurt = tt / 4000, deel = tt % 4000;
       switch (beurt % 5) {
@@ -343,13 +327,11 @@ void tekenYuki(uint32_t nu, bool alles) {
         default: beeld = yukiBeeld(YB_IDLE, 6, 130, 320, deel);
       }
     }
-    if (regen && !nacht && x == YUKI_THUIS) {  // paraplu, ook als ze honger heeft
+    if (regen && x == YUKI_THUIS) {  // paraplu, ook als ze slaapt
       paraplu = true;
-      strook = YS_PARAPLU;
       if (!r1[0]) kopie(r1, "REGEN!", sizeof(r1));
     }
     if (!r1[0] && !nacht && isJarig()) kopie(r1, "HOERA!", sizeof(r1));
-    if (!nacht && trek) { kopie(r1, zielig ? "ZIELIG..." : "HONGER!", sizeof(r1)); kopie(r2, "VOER MIJ", sizeof(r2)); }
   }
 
   TijdNu tn = tijdNu();
@@ -357,8 +339,13 @@ void tekenYuki(uint32_t nu, bool alles) {
   uint32_t kop = 2166136261u ^ rood;
   for (const char *c = r1; *c; c++) kop = (kop ^ *c) * 16777619u;
   for (const char *c = r2; *c; c++) kop = (kop ^ *c) * 16777619u;
-  int extra = strook * 100000 + (strook == YS_HARTEN || strook == YS_NOTEN ? stap % 100000 : 0) + rood * 1000000;
-  int vak = paraplu + 2 * tong + 4 * rood + 8 * brokken;
+  int extra = strook * 100000 + (strook == YS_NOTEN ? stap % 100000 : 0) + rood * 1000000;
+  int vak = paraplu + 2 * tong + 4 * rood;
+  bool heel = strook == YS_NIETS && (paraplu || bui);  // de strook hoort dan bij het beeld zelf
+  static bool vorigHeel = false, vorigeBui = false;
+  if (heel != vorigHeel || bui != vorigeBui) alles = true;
+  vorigHeel = heel;
+  vorigeBui = bui;
   if (alles) {
     scherm->fillScreen(ZWART);
     vorigBeeld = -1;
@@ -366,32 +353,32 @@ void tekenYuki(uint32_t nu, bool alles) {
     vorigeKop = 0;
     vorigeExtra = -1;
   }
-  if (minuut != vorigeMinuut) {
+  bool rechts = druppelt || alles;
+  if (minuut != vorigeMinuut || kop != vorigeKop) {
     vorigeMinuut = minuut;
+    vorigeKop = kop;
+    rechts = true;
+    GFXcanvas1 &d = yukiDoek();
+    d.fillScreen(0);
+    d.setTextColor(1);
+    d.setTextWrap(false);
     char k[8] = "--:--";
     if (tn.ok) snprintf(k, sizeof(k), "%02d:%02d", tn.uur, tn.min);
-    scherm->fillRect(65, 1, 63, 14, ZWART);
-    tekst(k, 67, 1, 2, rood ? rgb(150, 0, 0) : rgb(themaNu.t1[0], themaNu.t1[1], themaNu.t1[2]));
+    d.setTextSize(2);
+    d.setCursor(3, 1);
+    d.print(k);
+    yukiRegel("YUKI", 21);
+    yukiRegel(r1, 35);
+    yukiRegel(r2, 45);
   }
-  if (kop != vorigeKop) {
-    vorigeKop = kop;
-    scherm->fillRect(64, 18, 64, 45, ZWART);
-    yukiRegel("YUKI", 21, yukiKleur(255, 190, 60, rood));
-    yukiRegel(r1, 35, yukiKleur(255, 255, 255, rood));
-    yukiRegel(r2, 45, yukiKleur(150, 200, 255, rood));
-    // de maag: vijf blokjes, leeg na 14 uur
-    int vol = honger < 0 ? 0 : 5 - (int)(honger * 5 / YUKI_ZIELIG_MIN);
-    for (int i = 0; i < 5; i++)
-      scherm->fillRect(79 + i * 7, 57, 5, 4, i < vol ? yukiKleur(vol > 2 ? 40 : 230, vol > 2 ? 200 : 110, 40, rood) : yukiKleur(45, 45, 45, rood));
-  }
-  scherm->fillRect(64, 63, 64, 1, yukiKleur(60, 40, 25, rood));
-  if (beeld != vorigBeeld || x != vorigX || vak != vorigVak || balX >= 0 || actie) {
+  if (rechts) yukiRechts(rood);
+  if (beeld != vorigBeeld || x != vorigX || vak != vorigVak || actie || druppelt) {
     vorigVak = vak;
     vorigBeeld = beeld;
     vorigX = x;
-    yukiVak(beeld, x, brokken, paraplu, tong, rood, balX, balY);
+    yukiVak(beeld, x, paraplu, tong, rood, 64, false, heel ? 0 : YUKI_Y);
   }
-  if (extra != vorigeExtra) {
+  if (!heel && extra != vorigeExtra) {
     vorigeExtra = extra;
     yukiStrook(strook, stap, rood);
   }
@@ -400,60 +387,29 @@ void tekenYuki(uint32_t nu, bool alles) {
 }
 
 // ===================================================================== app
-// POST /api/yuki  doe=voer|aai|speel|roep (wie=papa voor papa's app), of doe=stand&v=0..3
+// POST /api/yuki  doe=stand&v=0..3 (hoe vaak ze komt) of doe=post&v=0..1 (berichten brengen)
 void apiYuki() {
   String doe = server.arg("doe");
-  uint8_t wie = server.arg("wie") == "papa";
   xSemaphoreTake(slot, portMAX_DELAY);
   yukiLaad();
-  yukiDag();
-  uint32_t nu = millis();
-  bool goed = true, bewaren = true, vol = false;
-  bool uit = !yk.stand && doe != "stand" && doe != "post";  // uitgezet (5.66): geen beeld, geen geluid, ook niet via de knoppen
-  if (uit) goed = bewaren = false;
-  else if (doe == "stand") {
+  bool goed = true;
+  if (doe == "stand") {
     yk.stand = argGetal("v", 0, 3, yk.stand);
     yk.doeTot = 0;
-    yk.vorigBezoek = nu;
+    yk.vorigBezoek = millis();
     schermOpnieuw = true;
-  } else if (doe == "post") {
-    yk.post = argGetal("v", 0, 1, yk.post);
-  } else if (doe == "voer") {
-    long h = yukiHonger();
-    vol = h >= 0 && h < YUKI_VOL_MIN;
-    yk.wie = wie;
-    if (vol) { bewaren = false; yukiStart(YD_VOL, nu, 5000); }
-    else {
-      if (tijdGeldig()) yk.gegeten = time(nullptr);
-      uint8_t &n = wie ? yk.papa : yk.ik;
-      if (n < 99) n++;
-      yukiStart(YD_ETEN, nu, 8000);
-    }
-  } else if (doe == "aai" || doe == "speel" || doe == "roep") {
-    yk.wie = wie;
-    bewaren = false;
-    if (doe == "aai") yukiStart(YD_AAI, nu, 5000);
-    else if (doe == "speel") yukiStart(YD_SPEEL, nu, 9000);
-    else yukiStart(YD_ROEP, nu, 9000);
-  } else goed = bewaren = false;
-  if (goed && doe != "stand" && doe != "post" && inst.geluid && !isNacht() && magGeluid() && !heeftHuidig) {
-    speler.volume(inst.volume);
-    speler.speel("Woef:d=32,o=5,b=140:g,c,8p,g,c");
-  }
-  if (bewaren) yukiBewaar();
+  } else if (doe == "post") yk.post = argGetal("v", 0, 1, yk.post);
+  else goed = false;
+  if (goed) yukiBewaar();
   xSemaphoreGive(slot);
-  if (!goed) { stuurFout(uit ? "Yuki staat uit" : "onbekend"); return; }
-  stuurJson(vol ? "{\"ok\":1,\"vol\":1}" : "{\"ok\":1}");
+  if (!goed) { stuurFout("onbekend"); return; }
+  stuurJson("{\"ok\":1}");
 }
 void yukiStatus(String &o) {
   yukiLaad();
-  yukiDag();
   o += ",\"yuki\":{";
   jsGetal(o, "st", yk.stand, false);
   jsGetal(o, "po", yk.post, true);
-  jsGetal(o, "h", yukiHonger(), true);
-  jsGetal(o, "ep", yk.papa, true);
-  jsGetal(o, "ey", yk.ik, true);
   o += '}';
 }
 const Route ROUTES4[] = {
