@@ -302,6 +302,16 @@ void taLavalamp(uint32_t ms, F &zet) {
 }
 
 // ---------- skyline van Den Bosch met de Sint-Jan; de lucht kleurt mee met de echte zon (veld)
+// De lampjes gaan rond zonsondergang een voor een aan en 's nachts weer uit (5.67). n = vast getal per raam.
+inline bool taLampAan(uint32_t n, int m, int op, int onder, bool kerk) {
+  uint32_t h = taHusel(n * 7 + 3);
+  int t = (m + 720) % 1440;  // minuten sinds 12 uur 's middags
+  int aan = onder - 720 - 25 + (int)(h % 100);
+  int uit = kerk ? 720 + (int)((h >> 7) % 30) : 630 + (int)((h >> 7) % 180);  // huizen 22:30 - 01:30, de kerk tot middernacht
+  if (h % 11 == 0) uit = op + 720;                                              // een paar blijven de hele nacht aan
+  if (t >= aan && t < uit) return true;
+  return h % 3 == 0 && t >= 1110 + (int)((h >> 4) % 60) && t < op + 720 + 10 + (int)((h >> 9) % 30);  // vroeg weer op
+}
 inline int taMeng(int a, int b, int f) { return a + (b - a) * f / 256; }  // f 0..256
 template <class F>
 void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
@@ -352,7 +362,11 @@ void taSkyline(uint32_t ms, const TaHemel &h, F &zet) {
         if (toren) raam = x >= 6 && x <= 8 && ((y >= 33 && y <= 37) || (y >= 44 && y <= 49));
         else if (schip) raam = x % 5 == 4 && y >= 48 && y <= 54;
         else raam = (in == 2 || in == 6) && y > dak + 2 && (y - dak) % 4 >= 2 && y < 62;
-        if (raam && licht < 180 && (toren || schip || taHusel(nr * 17 + in + (y - dak) / 4 * 5) % 3 == 0)) { r = 255; g = 200; b = 60; }  // licht aan
+        if (raam) {  // licht aan?
+          bool kerk = toren || schip;
+          uint32_t nr_ = toren ? 900 + y / 8 : schip ? 950 + x : nr * 17 + in + (y - dak) / 4 * 5;
+          if ((kerk || taHusel(nr_ + 91) % 5 < 3) && taLampAan(nr_, m, op, onder, kerk)) { r = 255; g = 200; b = 60; }
+        }
         if (toren && x >= 5 && x <= 9 && y >= 29 && y <= 31 && (x != 7 || y != 30)) { r = 255; g = 255; b = 220; }  // wijzerplaat
       }
       zet(x, y, r, g, b);
