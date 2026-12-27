@@ -1261,6 +1261,8 @@ void controleerNood(uint32_t nu) {
 // HTTPS-GET naar een kleine JSON; leest hooguit cap-1 tekens. Geeft de lengte terug of -1 (code in fout).
 // Met 'woord' komt de tekst in het woordgeheugen in plaats van in buf (zie Geheugen.h): dan is al het gewone geheugen vrij voor TLS.
 int noodHaal(const char *url, char *buf, size_t cap, int &fout, uint32_t *woord = nullptr) {
+  // 5.62: niet beginnen als het geheugen niet genoeg is voor de beveiligde verbinding (30 tot 34 kB plus de verbinding, zie netMag)
+  if (ramVrij() < 38000 || ramBlok() < 17000) { fout = -2; return -1; }
   WiFiClientSecure veilig;
   veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
   veilig.setInsecure();
@@ -2344,18 +2346,23 @@ bool telefoonAntwoordt() {
   if (!a.fromString(inst.telIp)) return false;
   ArpWerk w = {};
   w.ip = (uint32_t)a;
+  if (telMacBekend) arpLuister(w.ip, telMac);
   w.wat = 1;
   arpDoe(w);
   vTaskDelay(pdMS_TO_TICKS(600));
+  if (telMacBekend) return arpGehoord && verstreken(millis(), arpGehoord) < 15000;  // ook wat hij sinds de vorige keer zelf stuurde
   w.wat = 0;
   if (!arpDoe(w) || !w.gevonden) return false;
-  if (!telMacBekend) { memcpy(telMac, w.mac, 6); telMacBekend = true; bewaarMac(); return true; }
-  return !memcmp(w.mac, telMac, 6);  // een ander apparaat op zijn oude adres telt niet
+  memcpy(telMac, w.mac, 6);  // de eerste keer: zijn MAC-adres onthouden
+  telMacBekend = true;
+  bewaarMac();
+  arpLuister(w.ip, telMac);
+  return true;
 }
-// Niet op zijn adres gevonden: kijk in het hele netwerk naar zijn MAC-adres, 8 adressen per keer.
-bool zoekTelefoon() {
+// Al een tijdje niets van hem: kijk in het hele netwerk of zijn MAC-adres nu op een ander adres zit, 8 adressen per keer.
+void zoekTelefoon() {
   static uint8_t blok = 0;
-  if (!telMacBekend) return false;
+  if (!telMacBekend) return;
   IPAddress ik = WiFi.localIP();
   ArpWerk w = {};
   w.wat = 1;
@@ -2369,17 +2376,18 @@ bool zoekTelefoon() {
   vTaskDelay(pdMS_TO_TICKS(500));
   w.wat = 2;
   memcpy(w.mac, telMac, 6);
-  if (!arpDoe(w) || !w.gevonden) return false;
+  IPAddress oud;
+  w.ip = oud.fromString(inst.telIp) ? (uint32_t)oud : 0;
+  if (!arpDoe(w) || !w.gevonden) return;
   IPAddress nieuw(w.ip);
   kopie(inst.telIp, nieuw.toString().c_str(), sizeof(inst.telIp));
-  Serial.printf("Telefoon gevonden op %s\n", inst.telIp);
-  return true;
+  Serial.printf("Telefoon mogelijk op %s\n", inst.telIp);  // de volgende controle vraagt het hem daar zelf
 }
 void controleerAanwezig() {
   if (!(inst.stilAfwezig || inst.welkomAan) || !inst.telIp[0] || WiFi.status() != WL_CONNECTED) return;
   rtcFeed = 14;  // 14 = telefoon controleren
   bool er = telefoonAntwoordt();
-  if (!er && (!thuisLaatst || verstreken(millis(), thuisLaatst) > 120000)) er = zoekTelefoon();
+  if (!er && (!thuisLaatst || verstreken(millis(), thuisLaatst) > 120000)) zoekTelefoon();
   if (er) gezienNu();
   welkomKijk(er);  // 5.61
 }
