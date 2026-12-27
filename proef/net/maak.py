@@ -66,7 +66,7 @@ def ruilIn(bestand, a, b, n=1):
 if 'beeld' in sys.argv:  # /proef/beeld = wat er nu op het scherm staat: 128x64 kleuren van 16 bits (de simulator heeft geen paneel)
     ruilIn('Scherm128.h', 'class Scherm128 : public', 'inline uint32_t *proefBeeld = nullptr;\nclass Scherm128 : public')
     ruilIn('Scherm128.h', '    int16_t kolom = x / 64, rij = y / 32;', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    int16_t kolom = x / 64, rij = y / 32;')
-    ruilIn('Scherm128.h', '    if (!vast_) dma_->fillScreen(kleur);\n', '    if (!vast_) dma_->fillScreen(kleur);\n    if (!vast_ && proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
+    ruilIn('Scherm128.h', '    if (!vast_ && !(uitstel_ && !kleur)) dma_->fillScreen(kleur);\n', '    if (!vast_ && !(uitstel_ && !kleur)) dma_->fillScreen(kleur);\n    if (!vast_ && !(uitstel_ && !kleur) && proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
     ruil('  server.on("/proef", HTTP_GET, []() {', '''  proefBeeld = woordPak(16384, false);
   server.on("/proef/beeld", HTTP_GET, []() {
     server.setContentLength(16384);

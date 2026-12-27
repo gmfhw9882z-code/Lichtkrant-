@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.72 (27 dec)"
+#define VERSIE "5.73 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -187,6 +187,7 @@ struct Instellingen {
                                 // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4, 16-31 (16-23 met versiering)
   uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
   uint8_t achtergrond = 0;      // 0 het weer, 1-10 levende achtergrond (ThemaAnim.h, versie 5.64)
+  bool skylineZwart = false;    // bij de skyline: zwart achter de gebouwen in plaats van de lucht (5.72)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
   bool splitflap = true;        // een nieuwe melding klapt om als een stationsbord (versie 5.67)
   char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
@@ -318,7 +319,6 @@ void controleerTellingDag();
 int16_t tekstBreedte(const char *s, uint8_t sz);
 void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur);
 void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur);
-void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h);
 uint16_t regenboogKleur(int i, uint32_t nu);
 extern bool testBezig;
 bool haalWeer();
@@ -471,7 +471,6 @@ struct TijdNu { bool ok; int jaar, maand, dag, uur, min, sec, wdag, ydag; };
 struct DagTelling { long datum; uint16_t tot, dienst[5], a0, a1; };
 struct JaarTelling { int jaar; uint16_t mmt, a1; uint16_t recA1, recMmt; long recA1Dag, recMmtDag; };
 struct Vonk { float x, y, vx, vy; uint8_t kleur; int16_t leven; };
-struct Vak { int16_t x, y, w, h; };
 struct ThemaDef { uint8_t t1[3], t2[3], dat[3]; uint8_t effect; uint8_t deco; };  // klokthema (versie 5.2), deco = versiering (5.6)
 struct RolItem { char huidig[32]; char oud[32]; uint32_t start; };  // rollende letters (versie 5.4)
 struct WeerSnap { int code, temp, kans; };  // wat de weerregel toont (kans 0 = niet getoond), voor het rollen (5.23)
@@ -520,6 +519,7 @@ void laadInstellingen() {
   inst.klokThema = prefs.getUChar("kt", 0);
   if (inst.klokThema > 31) inst.klokThema = 0;
   inst.klokStijl = prefs.getUChar("ks", 0);
+  inst.skylineZwart = prefs.getBool("az", false);
   inst.achtergrond = prefs.getUChar("ag", 0);
   if (inst.achtergrond > TA_AANTAL) inst.achtergrond = 0;
   inst.weerAnim = prefs.getBool("wn", true);
@@ -660,6 +660,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putUChar("kt", inst.klokThema));
   opslagCheck(prefs.putUChar("ks", inst.klokStijl));
   opslagCheck(prefs.putUChar("ag", inst.achtergrond));
+  opslagCheck(prefs.putBool("az", inst.skylineZwart));
   opslagCheck(prefs.putBool("wn", inst.weerAnim));
   opslagCheck(prefs.putBool("au", inst.autoUpdate));
   opslagCheck(prefs.putBool("na", inst.noodAmber));
@@ -1490,7 +1491,7 @@ bool geenVerbinding() {
 // Klokthema's (zelfde als in de telefoon-app). Versie 5.2: elk thema heeft een kleur voor de tijd, een
 // tweede kleur (voor een verloop of om en om), een kleur voor de datum en de regels eronder, en een effect:
 // 0 effen, 1 verloop van boven naar onder, 2 verloop van links naar rechts, 3 regenboog, 4 cijfers om en om.
-// (struct ThemaDef staat bovenaan, bij struct Vak, voor de Arduino IDE)
+// (struct ThemaDef staat bovenaan, voor de Arduino IDE)
 void klokTint(ThemaDef &th);  // staat in Extras2.h (5.61)
 const ThemaDef THEMA[32] = {
     {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0, 0},    // 0 oranje (zoals eerst)
@@ -2565,7 +2566,7 @@ int16_t weerRegelBreedte(const WeerSnap &w) {
   if (w.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", w.kans);
   return 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
 }
-void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpnemen) {
+void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood) {
   TijdNu t = tijdNu();
   char tmp[8], regen[16] = "";
   int temp = ws.temp;
@@ -2574,7 +2575,6 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
   int16_t x = (128 - w) / 2;
   int soort = weerSoort(ws.code, zonIsOnder(t));
-  if (vakOpnemen) neemVakOp(x, y, 9, 7);
   for (int r = 0; r < 7; r++)
     for (int c = 0; c < 9; c++) {
       char ch = WEER_ICO[soort][r][c];
@@ -2587,7 +2587,6 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   x += 13;
   tekst(tmp, x, y, 1, DATUM);
   x += tekstBreedte(tmp, 1) + 1;
-  if (vakOpnemen) neemVakOp(x, y, 3, 3);  // anders veegt de regen erachter het rondje weg
   gradenTeken(x, y, DATUM);
   x += 4;
   tekst("C", x, y, 1, DATUM);
@@ -2775,7 +2774,7 @@ void tekenHeliVlucht(uint32_t t, uint32_t nu) {
   int16_t x = (int16_t)(-36 + (long)164 * t / HELI_VLUCHT_MS), y = 9 + taGolf(nu / 5) / 32;
   heliVorigeX = x;
   TijdNu td = tijdNu();
-  TaHemel hemel = {td.ok ? td.uur * 60 + td.min : -1, zonOpMin, zonOnderMin, td.ok && td.maand == 2};
+  TaHemel hemel = {td.ok ? td.uur * 60 + td.min : -1, zonOpMin, zonOnderMin, td.ok && td.maand == 2, inst.skylineZwart};
   auto zet = [&](int px, int py, int r, int g, int b) {  // elk punt een keer: geen geflikker
     uint32_t k;
     if (px >= x && px < x + 34 && py >= y && py < y + 17 && efVoertuig(3, px - x, py - y, nu, &k)) {
@@ -2949,21 +2948,7 @@ int16_t tekstBreedte(const char *s, uint8_t sz) {
   return l ? l * 6 * sz - sz : 0;
 }
 
-// Vakken waar op het rustscherm tekst of een plaatje staat (sneeuw valt daar achter langs)
-#define MAX_VAK 40
-Vak rustVak[MAX_VAK];
-int nRustVak = 0;
-bool rustVakOpnemen = false;
-void neemVakOp(int16_t x, int16_t y, int16_t w, int16_t h) {
-  if (rustVakOpnemen && nRustVak < MAX_VAK) rustVak[nRustVak++] = {(int16_t)(x - 1), (int16_t)(y - 1), (int16_t)(w + 2), (int16_t)(h + 2)};
-}
-bool inRustVak(int16_t x, int16_t y) {
-  for (int i = 0; i < nRustVak; i++)
-    if (x >= rustVak[i].x && x < rustVak[i].x + rustVak[i].w && y >= rustVak[i].y && y < rustVak[i].y + rustVak[i].h) return true;
-  return false;
-}
 void tekst(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t kleur) {
-  neemVakOp(x, y, tekstBreedte(s, sz), 7 * sz);
   scherm->setTextSize(sz);
   scherm->setTextColor(kleur);
   scherm->setCursor(x, y);
@@ -3331,7 +3316,13 @@ WeerAnim anim;
 ThemaAnim themaAnim;  // een levende achtergrond komt in plaats van het weer (5.64)
 uint8_t weerTestSoort = 0, weerTestSterkte = 2;  // test vanuit de app: 1 minuut een bepaalde soort
 uint32_t weerTestTot = 0;
-bool rustVrij(int16_t x, int16_t y) { return !inRustVak(x, y); }
+bool rustVrij(int16_t x, int16_t y) { return !scherm->tekstPunt(x, y); }  // achtergrond: overal behalve op de letters zelf
+void weerStap(uint32_t nu, bool opnieuw) {  // het weer of de levende achtergrond een stapje verder
+  scherm->achtergrond(true);
+  anim.stap(scherm, rustVrij, nu, opnieuw);
+  themaAnim.stap(scherm, rustVrij, nu);
+  scherm->achtergrond(false);
+}
 // Welke achtergrond nu? sterkte 1-3 (motregen of plensbui, een paar vlokken of veel).
 uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
   sterkte = 2;
@@ -3416,14 +3407,10 @@ void rolRegel(RolItem &r, const char *nieuw, int16_t y, uint16_t kleur, bool reg
     }
   };
   if (!rolt) { teken(nieuw, y); return; }
-  neemVakOp((128 - tekstBreedte(nieuw, 1)) / 2, y, tekstBreedte(nieuw, 1), 7);
-  bool op = rustVakOpnemen;
-  rustVakOpnemen = false;
   scherm->rolKlem(0, y, 127, y + 6);
   teken(r.oud, y - off);
   teken(nieuw, y + 8 - off);
   scherm->geenRolKlem();
-  rustVakOpnemen = op;
   rolActief = true;
   rolBand(y, y + 7);
 }
@@ -3440,19 +3427,15 @@ void rolWeerRegel(int16_t y, bool rood) {
     weerHuidig = nieuw;
     weerRolStart = nu ? nu : 1;
   }
-  if (!weerRolStart || nu - weerRolStart >= ROL_MS) { weerRolStart = 0; tekenWeerRegelSnap(weerHuidig, y, rood, true); return; }
+  if (!weerRolStart || nu - weerRolStart >= ROL_MS) { weerRolStart = 0; tekenWeerRegelSnap(weerHuidig, y, rood); return; }
   float p = (nu - weerRolStart) / (float)ROL_MS;
   p = p * p * (3 - 2 * p);
   int16_t off = (int16_t)(p * 8 + 0.5f);
   if (off < 1) off = 1;
-  neemVakOp((128 - weerRegelBreedte(weerHuidig)) / 2, y, weerRegelBreedte(weerHuidig), 7);
-  bool op = rustVakOpnemen;
-  rustVakOpnemen = false;
   scherm->rolKlem(0, y, 127, y + 6);
-  tekenWeerRegelSnap(weerOud, y - off, rood, false);
-  tekenWeerRegelSnap(weerHuidig, y + 8 - off, rood, false);
+  tekenWeerRegelSnap(weerOud, y - off, rood);
+  tekenWeerRegelSnap(weerHuidig, y + 8 - off, rood);
   scherm->geenRolKlem();
-  rustVakOpnemen = op;
   rolActief = true;
   rolBand(y, y + 7);
 }
@@ -3492,9 +3475,6 @@ void tijdTekens(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t k, int
 }
 void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
   int16_t w = tekstBreedte(s, sz), x = (128 - w) / 2;
-  neemVakOp(x, y, w, 7 * sz);
-  bool op = rustVakOpnemen;
-  rustVakOpnemen = false;
   if (t.effect == 1) {  // verloop van boven naar onder: per rij van het lettertype een eigen kleur
     for (int r = 0; r < 7; r++) {
       scherm->klem(0, y + r * sz, 127, y + r * sz + sz - 1);
@@ -3515,7 +3495,6 @@ void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
     }
   } else tijdTekens(s, x, y, sz, rgb(t.t1[0], t.t1[1], t.t1[2]), -1);
   scherm->geenKlem();
-  rustVakOpnemen = op;
 }
 
 // ---------- versiering bij een thema (versie 5.6): plaatjes links en rechts van de klok of een gekleurde rand
@@ -3530,7 +3509,7 @@ uint16_t decoKleur(char c, uint16_t hoofd) {
     case 'Y': return rgb(255, 210, 0);
     case 'B': return rgb(130, 75, 30);
     case 'O': return rgb(255, 120, 0);
-    case 'K': return ZWART;
+    case 'K': return rgb(8, 8, 8);  // net niet zwart, anders schijnt de achtergrond erdoor
     case 'W': return rgb(255, 255, 255);
     case 'S': return rgb(160, 160, 170);
     case 'H': return rgb(255, 40, 110);
@@ -3538,7 +3517,6 @@ uint16_t decoKleur(char c, uint16_t hoofd) {
   }
 }
 void decoPlaatje(const char *const *rij, int h, int w, int16_t x, int16_t y, uint16_t hoofd) {
-  neemVakOp(x, y, w, h);
   for (int r = 0; r < h; r++)
     for (int c = 0; c < w; c++)
       if (rij[r][c] != '.') scherm->drawPixel(x + c, y + r, decoKleur(rij[r][c], hoofd));
@@ -3557,10 +3535,6 @@ const char *const DECO_TULP[12] = {"R.RRR.R", "RRRRRRR", "RRRRRRR", ".RRRRR.", "
                                    "...G...", "...G..."};
 // rand van 2 pixels rondom het scherm in herhalende kleuren, stukjes van 4 pixels
 void decoRand(const uint16_t *kleuren, int n, int16_t dik) {
-  neemVakOp(0, 0, 128, dik);
-  neemVakOp(0, 64 - dik, 128, dik);
-  neemVakOp(0, 0, dik, 64);
-  neemVakOp(128 - dik, 0, dik, 64);
   for (int16_t x = 0; x < 128; x++)
     for (int16_t d = 0; d < dik; d++) {
       scherm->drawPixel(x, d, kleuren[(x / 4) % n]);
@@ -3631,9 +3605,8 @@ void tekenRust() {
     scherm->geenRolKlem();
     strook = scherm->startBuf(bandY0 > 0 ? bandY0 - 1 : 0, bandY1 < 63 ? bandY1 + 1 : 63);
   }
+  scherm->voorgrond(true, themaAnim.soort);
   if (!strook) scherm->fillScreen(ZWART);
-  nRustVak = 0;
-  rustVakOpnemen = true;
   char buf[24];
   bool rood = nachtRoodNu();
   ThemaDef th = themaNu;  // 's nachts rood, anders het gekozen thema
@@ -3686,7 +3659,6 @@ void tekenRust() {
   if (metWeer && !blok) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
-    neemVakOp(123, 1, 3, 3);
     scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
   }
   uint16_t kDring = 0;
@@ -3716,10 +3688,10 @@ void tekenRust() {
   uint8_t st;
   bool nacht;
   if ((!inst.achtergrond || weerTestTot) && animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();  // niet over een levende achtergrond (5.64)
-  rustVakOpnemen = false;
   (void)kKlok;
   DATUM = oudDatum;
   scherm->eindBuf();  // strook in één keer op het scherm
+  scherm->voorgrond(false);
 }
 
 // ===================================================================== eigen bericht tekenen
@@ -4234,6 +4206,7 @@ String bouwStatus() {
   jsGetal(o, "kt", inst.klokThema, true);
   jsGetal(o, "ks", inst.klokStijl, true);
   jsGetal(o, "ag", inst.achtergrond, true);
+  jsGetal(o, "az", inst.skylineZwart, true);
   jsGetal(o, "wn", inst.weerAnim, true);
   jsGetal(o, "au", inst.autoUpdate, true);
   jsGetal(o, "na", inst.noodAmber, true);
@@ -4378,6 +4351,7 @@ void apiInstellingen() {
   inst.klokThema = argGetal("kt", 0, 31, inst.klokThema);
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
   inst.achtergrond = argGetal("ag", 0, TA_AANTAL, inst.achtergrond);
+  inst.skylineZwart = argGetal("az", 0, 1, inst.skylineZwart);
   inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
   inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
   inst.noodAmber = argGetal("na", 0, 1, inst.noodAmber);
@@ -5787,6 +5761,7 @@ void setup() {
   dma = new MatrixPanel_I2S_DMA(cfg);
   if (!dma->begin()) Serial.println("FOUT: paneel start niet (geheugen?)");
   scherm = new Scherm128(dma, KETTING_OMGEKEERD, ONDER_GEDRAAID);
+  scherm->maakMasker();  // welke punten tekst zijn (5.72): in het woordgeheugen, zo vroeg mogelijk
   scherm->setTextWrap(false);
   zetDienstKleuren();
   WIT = scherm->color565(255, 255, 255);
@@ -6239,7 +6214,7 @@ void loop() {
       static uint8_t vorigeThema = 0;
       uint8_t thema = !fase && !rood && !weerTestTot && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
       if (thema) soort = WA_GEEN;
-      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin, tijdNu().maand == 2};  // voor de lucht boven de skyline
+      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin, tijdNu().maand == 2, inst.skylineZwart};  // voor de lucht boven de skyline
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)
       bool nieuwsWissel = nieuwsBeurt(nu, wissel != vorigeWissel) || nieuwsKlaar;
@@ -6256,8 +6231,8 @@ void loop() {
         themaAnim.kies(thema);
         vorigeThema = thema;
         tekenRust();
-        anim.stap(scherm, rustVrij, nu, true);
-        themaAnim.stap(scherm, rustVrij, nu, true);
+        themaAnim.herstel(scherm, nu, true);
+        weerStap(nu, true);
         vorigeMinuut = minuut;
         vorigeGeenVerbinding = gv;
         vorigeGeenWifi = geenWifiScherm();
@@ -6271,11 +6246,15 @@ void loop() {
         rolBandAan = true;
         tekenRust();
         rolBandAan = false;
-        anim.stap(scherm, rustVrij, nu, false);
-        themaAnim.stap(scherm, rustVrij, nu, false, true);  // de strook is net gewist: meteen weer tekenen
-      } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); themaAnim.stap(scherm, rustVrij, nu, false); }
+        themaAnim.herstel(scherm, nu, false);  // de strook is net opnieuw getekend: de achtergrond er meteen weer achter
+        weerStap(nu, false);
+      } else { scherm->geefBuf(); weerStap(nu, false); }
+      // de lopende regels schrijven ook zwart: daar komt meteen de achtergrond terug
+      scherm->voorgrond(true, themaAnim.soort);
       if (mzStaat) muziekRustStap(nu);
       if (nieuwsStap(nu)) nieuwsKlaar = true;
+      scherm->voorgrond(false);
+      themaAnim.herstel(scherm, nu, false);
       break;
     }
   }

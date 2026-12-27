@@ -161,6 +161,7 @@ input[type=date],input[type=time]{width:100%;font:inherit;color:var(--tekst);bac
 .status{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:16px;font-variant-numeric:tabular-nums}.status>span:nth-child(odd){color:var(--mut)}
 .dagtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.dagtab td,.dagtab th{padding:4px 2px;text-align:right;border-top:1px solid var(--lijn)}.dagtab td:first-child,.dagtab th:first-child{text-align:left}.dagtab th{font-weight:500;font-size:12px;border-top:0}
 .testen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.testen button{font-size:14px;min-height:44px;padding:8px 8px 8px 12px;background:linear-gradient(var(--k,var(--lijn)),var(--k,var(--lijn))) 0 0/4px 100% no-repeat var(--kaart2)}
+.testen button.acc{background:var(--acc)}
 .plaatsen{display:flex;flex-wrap:wrap;gap:8px}.pchip{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 0 0 12px;border-radius:calc(18px*var(--sq));background:var(--kaart2);border:1px solid var(--lijn);font-size:16px}.pchip button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:calc(14px*var(--sq));background:transparent;padding:0;color:var(--mut)}
 .dag{font-size:14px;color:var(--mut);margin:16px 0 4px}.dag:first-child{margin-top:0}
 .kaartlink{float:right;display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--acc);text-decoration:none;min-height:44px;padding:0 0 0 12px;margin-top:-10px}.kaartlink svg.i{width:14px;height:14px}
@@ -491,6 +492,7 @@ html.papa nav button{font-size:16px}
     <div id="klokKiezerPlek"></div>
     <label class="veld">Levende achtergrond (past bij elk thema)</label>
     <div class="testen" id="achtergronden"></div>
+    <div class="instel"><div class="t">Zwarte lucht bij de skyline<small>Achter de gebouwen van Den Bosch zwart in plaats van de lucht met horizon</small></div><label class="knop"><input type="checkbox" id="az" aria-label="Zwarte lucht bij de skyline"><span></span></label></div>
     <label class="veld">Eigen thema&rsquo;s</label>
     <div class="kleuren" id="eigenThemas"></div>
     <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
@@ -913,7 +915,7 @@ let DEMO=false;
 /*DEMO*/
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
-  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
+  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,az:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
         ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
@@ -1735,10 +1737,11 @@ const WEER_ICO=[["....Z....",".Z.....Z.","...ZZZ...","Z.ZZZZZ.Z","...ZZZ...",".Z
 function zonIsOnder(){const n=new Date(),m=n.getHours()*60+n.getMinutes();return S&&S.zonOp>0&&S.zonOnder>0?m<S.zonOp||m>=S.zonOnder:m<420||m>=1140}
 function weerSoort(c){const n=zonIsOnder();if(c<=1)return n?1:0;if(c===2)return n?3:2;if(c===3)return 3;if(c===45||c===48)return 7;if((c>=71&&c<=77)||c===85||c===86)return 5;if(c>=95)return 6;if(c>=51)return 4;return 3}
 function regenboogKleur(i,nu){const h=(i*25+Math.floor(nu/10))%360;return hsv(h)}
-let vakken=[];const vrij=(x,y)=>!vakken.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h);
-const neemVak=(x,y,w,h)=>vakken.push([x-1,y-1,w+2,h+2]);
+// De achtergrond loopt door tot tegen de letters (per punt, zoals op de lichtkrant) en is er vlak naast veel zwakker.
+let tekstMasker=[];const tekstPunt=(x,y)=>x>=0&&x<128&&y>=0&&y<64&&!!tekstMasker[y*128+x],vrij=(x,y)=>!tekstMasker[y*128+x];
+function bijTekst(x,y){for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)if(tekstPunt(x+a,y+b))return true;return false}
 // versiering bij een thema (versie 5.6), zelfde plaatjes als op de ESP32
-const DECO_KLEUR={R:"#e11e28",G:"#1eaa3c",Y:"#ffd200",B:"#824b1e",O:"#ff7800",K:"#000000",W:"#ffffff",S:"#a0a0aa",H:"#ff286e"};
+const DECO_KLEUR={R:"#e11e28",G:"#1eaa3c",Y:"#ffd200",B:"#824b1e",O:"#ff7800",K:"#080808",W:"#ffffff",S:"#a0a0aa",H:"#ff286e"};
 const DECO={
   boom:[".......Y.......","......YYY......",".......G.......","......GGG......",".....GGRGG.....","....GGGGGGG....","......GGG......",".....GGGGG.....","....GGYGGGG....","...GGGGGGGGG...",".....GGGGG.....","....GGGGGRG....","...GGGGGGGGG...","..GGGGYGGGGGG..",".GGGGGGGGGGGGG.","......BBB......","......BBB......"],
   pompoen:["......G......",".....GG......","...OOOOOOO...",".OOOOOOOOOOO.","OOOKOOOOOKOOO","OOKKKOOOKKKOO","OOOOOOKOOOOOO","OOKOKOKOKOKOO","OOOKKKKKKKOOO",".OOOOOOOOOOO.","...OOOOOOO..."],
@@ -1746,9 +1749,9 @@ const DECO={
   glinster:["...W...","...Y...","WYYYYYW","...Y...","...W..."],
   ballon:["..PPPPP..",".PPWPPPP.","PPWPPPPPP","PPPPPPPPP","PPPPPPPPP","PPPPPPPPP",".PPPPPPP.","..PPPPP..","...PPP...","....P....","....S....","...S.....","....S....","...S....."],
   tulp:["R.RRR.R","RRRRRRR","RRRRRRR",".RRRRR.","...G...","...G...",".G.G...",".GGG.G.","...GGG.","...G...","...G...","...G..."]};
-function decoPlaatje(l,pl,x,y,hoofd){const h=pl.length,w=pl[0].length;neemVak(x,y,w,h);
+function decoPlaatje(l,pl,x,y,hoofd){const h=pl.length,w=pl[0].length;
   for(let r=0;r<h;r++)for(let c=0;c<w;c++){const ch=pl[r][c];if(ch!==".")l.zet(x+c,y+r,ch==="P"?hoofd:DECO_KLEUR[ch])}}
-function decoRand(l,kl,dik){neemVak(0,0,128,dik);neemVak(0,64-dik,128,dik);neemVak(0,0,dik,64);neemVak(128-dik,0,dik,64);
+function decoRand(l,kl,dik){
   const n=kl.length;
   for(let x=0;x<128;x++)for(let d=0;d<dik;d++){l.zet(x,d,kl[Math.floor(x/4)%n]);l.zet(127-x,63-d,kl[Math.floor(x/4)%n])}
   for(let y=0;y<64;y++)for(let d=0;d<dik;d++){l.zet(127-d,y,kl[(Math.floor(y/4)+32)%n]);l.zet(d,63-y,kl[(Math.floor(y/4)+32)%n])}}
@@ -1767,18 +1770,16 @@ function tekenDeco(l,deco,groot,yM,dik){
 function tekenKlok(nu){
   if(!S)return;nu=nu||performance.now();let o=themaNu(),[k,dk]=[o.t1,o.dat];const i=S.inst,g=!!i.kg,n=new Date(),rood=!!i.nr&&!!S.nacht;
   if(rood){k="#c80000";dk="#6e0000";o={e:0,t1:k,t2:k,dat:dk}}
-  vakken=[];
-  const mid=(t,y,sz,c)=>{const x=Math.floor((128-(t.length*6*sz-sz))/2);neemVak(x,y,t.length*6*sz-sz,7*sz);klokLed.teken(t,x,y,sz,c)};
+  const mid=(t,y,sz,c)=>{const x=Math.floor((128-(t.length*6*sz-sz))/2);klokLed.teken(t,x,y,sz,c)};
   const metWeer=!!i.wa&&!!S.weerOk;
   const yT=metWeer?(g?1:3):(g?4:8),yD=metWeer?(g?31:27):(g?38:36),yO=metWeer?(g?54:52):50;
   klokLed.wis();
   if(!rood)tekenDeco(klokLed,o.deco|0,g,yT+(g?14:10),(g&&metWeer)?1:2);
-  neemVak(...tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,g?4:3,o,i.ks|0));
+  tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,g?4:3,o,i.ks|0);
   if(+i.df!==2)mid(["ZO","MA","DI","WO","DO","VR","ZA"][n.getDay()]+" "+n.getDate()+" "+["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][n.getMonth()]+(+i.df===1?"":" "+n.getFullYear()),yD,1,dk);
   if(metWeer){
     const y=g?42:39,tmp=String(S.temp),regen=S.regen>=20?"REGEN "+S.regen+"%":"";
     const ww=9+4+tw(tmp,1)+1+3+1+tw("C",1)+(regen?6+tw(regen,1):0);let x=Math.floor((128-ww)/2);
-    neemVak(x,y,9,7);neemVak(x+13,y,tw(tmp,1),7);neemVak(x+13+tw(tmp,1)+5,y,tw("C",1),7);if(regen)neemVak(x+13+tw(tmp,1)+5+tw("C",1)+6,y,tw(regen,1),7);
     const ico=WEER_ICO[weerSoort(S.weerCode)];
     for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch===".")continue;
       klokLed.zet(x+c,y+r,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}
@@ -1795,7 +1796,7 @@ function tekenKlok(nu){
     if(jaarInfo.recA1||jaarInfo.recMmt)regels.push(["RECORD: "+jaarInfo.recA1+" A1 "+jaarInfo.recMmt+" MMT",0])}
   for(const x of [i.r1,i.r2,i.r3])if(x){const t=regelTekst(x).toUpperCase().slice(0,21);regels.push([t,0])}
   const [t,rb]=regels[Math.floor(Date.now()/6000)%regels.length];
-  if(rb&&!rood){neemVak(Math.floor((128-tw(t,1))/2),yO,tw(t,1),7);klokLed.teken(t,Math.floor((128-tw(t,1))/2),yO,1,c=>regenboogKleur(c,0))}else mid(t,yO,1,dk);
+  if(rb&&!rood){klokLed.teken(t,Math.floor((128-tw(t,1))/2),yO,1,c=>regenboogKleur(c,0))}else mid(t,yO,1,dk);
   tekenAnim(rood,nu);
   klokLed.toon();
 }
@@ -1878,30 +1879,52 @@ function thAnim(soort,ms,zet,hemel){
   }else if(soort===18){
     const meng=(a,b,f)=>a+d((b-a)*f,256),op=hemel.op>=0?hemel.op:420,onder=hemel.onder>=0?hemel.onder:1140,m=hemel.min<0?720:hemel.min;
     const dag=m-op<onder-m?m-op:onder-m,licht=Math.max(0,Math.min(256,d((dag+40)*256,90))),schemer=Math.max(0,256-d(Math.abs(dag)*256,55));
-    const br=0,bg=meng(0,24,licht),bb=meng(14,80,licht),hr=meng(meng(6,45,licht),170,schemer),hg=meng(meng(4,85,licht),60,schemer),hb=meng(meng(28,120,licht),30,schemer);
+    let br=0,bg=meng(0,24,licht),bb=meng(14,80,licht),hr=meng(meng(6,45,licht),170,schemer),hg=meng(meng(4,85,licht),60,schemer),hb=meng(meng(28,120,licht),30,schemer);
+    if(hemel.zwart)br=bg=bb=hr=hg=hb=0;
     const zonAan=m>=op&&m<onder;let zx=110,zy=8;
     if(zonAan){const f=d((m-op)*256,onder-op>0?onder-op:1);zx=4+d(f*119,256);zy=34-d(30*4*f*(256-f),65536)}
-    const KOP=[[0,2,4,4],[0,1,2,3],[0,3,3,3]];
+    const STOF={B:[52,16,18,135,52,32],Z:[120,84,34,190,165,120],D:[22,20,46,70,70,88],G:[170,115,0,255,200,30],K:[18,80,62,70,170,135],H:[58,46,58,195,185,165]};
+    const boot=d(ms,600)%180-26;
     for(let y=0;y<64;y++){let f=d(y*256,56);if(f>256)f=256;f=d(f*f,256);
       for(let x=0;x<128;x++){let r=meng(br,hr,f),g=meng(bg,hg,f),b=meng(bb,hb,f);
-        if(licht<200&&y<46&&taHusel(x*71+y*131)%97===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
+        if(licht<200&&y<40&&taHusel(x*71+y*131)%(hemel.zwart?131:97)===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
         const dx=x-zx,dy=y-zy,d2=dx*dx+dy*dy;
         if(zonAan&&d2<=18){r=255;g=meng(200,110,schemer);b=0}else if(zonAan&&d2<=34){r=meng(r,255,70);g=meng(g,180,70)}
         else if(!zonAan&&d2<=20&&(dx+3)*(dx+3)+(dy+1)*(dy+1)>17){r=210;g=210;b=170}
-        const nr=d(x,9),inn=x%9,rand=inn<4?inn:8-inn,dak=55-taHusel(nr+11)%5-KOP[taHusel(nr+40)%3][rand>3?3:rand],huis=y>=dak;
-        const toren=x>=3&&x<=11&&y>=30||x>=4&&x<=10&&y>=27||y>=14&&y<27&&x>=7-d(y-14,4)&&x<=7+d(y-14,4)||x===7&&y>=11&&y<14;
-        const schip=x>=12&&x<=38&&y>=44-(x%5===2?3:0)||x>=14&&x<=36&&y>=40&&(x+y)%2===0&&y<44&&x%5<3||x>=22&&x<=30&&y>=36+(x<26?26-x:x-26)&&y<44||x===26&&y>=32&&y<36;
-        if(huis||toren||schip){r=meng(34,75,licht);g=meng(10,28,licht);b=meng(16,20,licht);
-          if(toren||schip){r=meng(105,165,licht);g=meng(72,135,licht);b=meng(30,95,licht)}
-          let raam;if(toren)raam=x>=6&&x<=8&&(y>=33&&y<=37||y>=44&&y<=49);else if(schip)raam=x%5===4&&y>=48&&y<=54;else raam=(inn===2||inn===6)&&y>dak+2&&(y-dak)%4>=2&&y<62;
-          if(raam){const kerk=toren||schip,n=toren?900+d(y,8):schip?950+x:nr*17+inn+d(y-dak,4)*5;if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){r=255;g=200;b=60}}
-          if(toren&&x>=5&&x<=9&&y>=29&&y<=31&&(x!==7||y!==30)){r=255;g=255;b=220}}
+        const yy=y>60?121-y:y;let xx=x;
+        if(y>60){xx=x+d(taGolf(d(ms,8)+y*67),48);xx=xx<0?0:xx>127?127:xx}
+        const nr=taStuk(xx,yy);let sr=-1,sg=0,sb=0;
+        if(nr>=0){const c=TA_STAD[nr][5];
+          if(c==="W"||c==="V"){const kerk=c==="V",n=900+nr*7+(kerk?0:d(yy,4));
+            if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){sr=255;sg=196;sb=kerk?90:50}else{sr=meng(8,45,licht);sg=meng(8,60,licht);sb=meng(20,90,licht)}}
+          else if(c==="C"){sr=255;sg=255;sb=215}
+          else if(c==="O"){sr=meng(6,30,licht);sg=meng(2,16,licht);sb=meng(8,12,licht)}
+          else{const k=STOF[c]||STOF.H;sr=meng(k[0],k[3],licht);sg=meng(k[1],k[4],licht);sb=meng(k[2],k[5],licht);
+            if((c==="B"||c==="Z")&&yy%4===0){sr=d(sr*4,5);sg=d(sg*4,5);sb=d(sb*4,5)}}}
+        if(xx>=91&&xx<100&&yy>=38&&yy<46&&TA_DRAAK[yy-38][xx-91]==="G"){sr=meng(215,255,licht);sg=meng(150,200,licht);sb=meng(0,30,licht)}
+        if(y>60){let wr=0,wg=meng(8,55,licht),wb=meng(30,105,licht);
+          if(sr>=0&&taGolf(d(ms,5)+y*90+x*3)>-30){wr=d(sr,3);wg=d(wg+sg,3);wb=d(wb+sb,3)}
+          r=wr;g=wg;b=wb;const bx=x-boot;
+          if(bx>=0&&bx<14&&(y===62?true:y===61?bx>1&&bx<12:bx>0&&bx<13)){r=y===61?150:95;g=y===61?95:55;b=30;if(y===61&&(bx===4||bx===9)){r=255;g=220;b=110}}}
+        else{if(sr>=0){r=sr;g=sg;b=sb}
+          if(y>=50&&y<=57&&(x===90||x===100||x===91||x===99)&&((y-50-d(ms,500))&3)<2&&(x===90||x===100?y>=53:y>=50&&y<=52)){r=120;g=190;b=255}}
         if(hemel.carnaval){const vi=x%43,koord=1+d(vi*(42-vi),80),nr=d(x,5),vx=x%5;let k=-1;
           if(y===koord)r=g=b=90;else if(y>koord&&y<=koord+4&&vx>=d(y-koord-1,2)&&vx<=3-d(y-koord-1,2))k=nr%3;
           const val=(y+640-d(ms,90+taHusel(x)%90)%640+taHusel(x*7))%40;if(!val&&taHusel(x*13)%3===0)k=taHusel(x*29)%3;
           if(k>=0)[r,g,b]=[[230,20,20],[235,235,235],[255,205,0]][k]}
         zet(x,y,r,g,b)}}
   }
+}
+// de gebouwen: zelfde lijst als TA_STAD in ThemaAnim.h (x0, y0, x1, y1, vorm, stof)
+const TA_STAD=[[3,26,11,60,"R","B"],[2,25,12,25,"R","Z"],[5,21,9,24,"R","B"],[4,16,10,20,"P","D"],[6,13,8,15,"R","D"],[7,8,7,12,"R","G"],[5,29,5,33,"R","O"],[9,29,9,33,"R","O"],[6,28,8,30,"R","C"],[6,38,8,45,"R","V"],[6,50,8,55,"R","V"],[12,46,35,60,"R","Z"],[14,40,35,45,"R","Z"],[14,37,35,39,"R","D"],[13,33,13,39,"R","Z"],[16,34,16,39,"R","Z"],[19,33,19,39,"R","Z"],[34,36,34,45,"R","Z"],[38,37,38,44,"R","Z"],[15,41,15,44,"R","V"],[19,41,19,44,"R","V"],[33,41,33,44,"R","V"],[14,50,15,56,"R","V"],[19,50,20,56,"R","V"],[33,50,33,56,"R","V"],[29,26,33,36,"R","Z"],[29,21,33,25,"K","D"],[31,17,31,20,"R","G"],[30,28,30,31,"R","V"],[32,28,32,31,"R","V"],[22,38,31,60,"R","Z"],[21,30,32,38,"P","Z"],[22,31,22,37,"R","Z"],[31,31,31,37,"R","Z"],[25,38,28,41,"R","V"],[24,39,29,40,"R","V"],[25,52,28,60,"R","O"],[25,50,28,51,"P","O"],[36,48,40,60,"R","Z"],[35,42,41,47,"P","D"],[38,51,38,56,"R","V"],[43,48,53,60,"R","B"],[43,46,44,47,"R","B"],[46,46,47,47,"R","B"],[49,46,50,47,"R","B"],[51,41,54,60,"R","B"],[50,34,55,40,"P","D"],[45,51,46,54,"R","W"],[49,51,49,54,"R","W"],[47,57,48,60,"R","O"],[52,44,53,45,"R","W"],[52,51,53,53,"R","W"],[56,50,60,60,"R","H"],[57,48,59,49,"R","H"],[58,46,58,47,"R","H"],[58,52,58,53,"R","W"],[57,56,57,57,"R","W"],[59,56,59,57,"R","W"],[62,47,82,60,"R","Z"],[62,46,82,46,"R","D"],[67,40,77,46,"P","Z"],[70,34,74,40,"R","Z"],[70,29,74,33,"K","K"],[72,25,72,28,"R","G"],[72,36,72,37,"R","C"],[64,49,64,51,"R","W"],[67,49,67,51,"R","W"],[70,49,70,51,"R","W"],[74,49,74,51,"R","W"],[77,49,77,51,"R","W"],[80,49,80,51,"R","W"],[64,54,64,56,"R","W"],[67,54,67,56,"R","W"],[77,54,77,56,"R","W"],[80,54,80,56,"R","W"],[71,54,73,60,"R","O"],[69,59,75,60,"R","H"],[83,49,87,60,"R","B"],[82,43,88,48,"P","D"],[85,46,85,47,"R","W"],[84,52,84,54,"R","W"],[86,52,86,54,"R","W"],[85,57,85,60,"R","O"],[90,58,100,60,"R","Z"],[94,47,96,57,"R","Z"],[93,46,97,46,"R","Z"],[93,56,97,57,"R","Z"],[102,49,113,60,"R","B"],[104,44,111,48,"R","Z"],[103,35,112,43,"K","K"],[106,31,108,34,"R","Z"],[107,28,107,30,"R","G"],[105,45,105,47,"R","V"],[110,45,110,47,"R","V"],[105,52,106,56,"R","V"],[109,52,110,56,"R","V"],[115,50,120,60,"R","B"],[116,48,119,49,"R","B"],[117,46,118,47,"R","B"],[117,52,118,53,"R","W"],[116,56,116,57,"R","W"],[119,56,119,57,"R","W"],[121,47,127,60,"R","H"],[121,40,127,46,"P","D"],[124,44,124,45,"R","W"],[123,50,123,52,"R","W"],[125,50,125,52,"R","W"],[123,55,123,57,"R","W"],[125,55,125,57,"R","W"]];
+const TA_DRAAK=[".G.......","GG....G..",".GG..GG..","..GGGGG..","...GGGG.G","..GGGGGG.","..G..G...",".GG.GG..."];
+function taStuk(x,y){
+  for(let i=TA_STAD.length-1;i>=0;i--){const [x0,y0,x1,y1,vorm]=TA_STAD[i];if(x<x0||x>x1||y<y0||y>y1)continue;
+    let dx=Math.abs(2*x-x0-x1);const w=x1-x0;
+    if(vorm==="P"&&dx>(w*(y-y0)/(y1-y0)|0))continue;
+    if(vorm==="K"){const dy=y1-y,hh=y1-y0+1,ww=w+1;if(dx*dx*hh*hh+dy*dy*ww*ww>ww*ww*hh*hh)continue}
+    return i}
+  return -1;
 }
 // ------------------------------------------------------------ weer op de achtergrond (zelfde als WeerAnim.h)
 const WA_AANTAL={sneeuw:[10,18,28],regen:[12,20,30],onweer:[16,24,32],zon:[6,8,10],sterren:[10,14,16],wolken:[2,3,4],mist:[4,5,6]};
@@ -1954,8 +1977,9 @@ const anim={s:"",st:0,n:false,
   }
 };
 function tekenAnim(rood,nu){
+  tekstMasker=klokLed.px.map(p=>p!==null);
   const ag=!rood&&weerBekijk==="echt"?S.inst.ag|0:0;
-  if(ag){const n=new Date();anim.kies("geen",2,false);thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(vrij(x,y))klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:n.getHours()*60+n.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:n.getMonth()===1});return}
+  if(ag){const n=new Date();anim.kies("geen",2,false);thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(!vrij(x,y))return;if(bijTekst(x,y)){r>>=2;g>>=2;b>>=2}klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:n.getHours()*60+n.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:n.getMonth()===1,zwart:!!S.inst.az});return}
   const [s,st,n]=rood?["geen",2,false]:animKeuze();anim.kies(s,st,n);anim.teken(klokLed,nu);
   if(s==="sneeuw")for(let x=0;x<128;x++){klokLed.zet(x,63,"#aaaabe");if(x%9<4||x%13<2)klokLed.zet(x,62,"#aaaabe")}
 }
@@ -2094,7 +2118,7 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","ho","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk","sf"];
+const EXTRA_AAN=["az","na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","ho","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk","sf"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("wd",x=>x+" min");
 bindSchuif("bm",x=>x+" min");
@@ -2500,7 +2524,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","az","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
