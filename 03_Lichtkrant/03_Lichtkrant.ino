@@ -90,6 +90,7 @@
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
+#include "ThemaAnim.h"  // versie 5.64: bewegende klokthema's
 #include "Buien.h"     // versie 5.52: buienalarm (Buienradar)
 #include "WeerCode.h"  // versie 5.52: code geel, oranje en rood van het KNMI
 #include "Muziek.h"    // versie 5.52: het nummer dat op Spotify speelt
@@ -108,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.63 (27 dec)"
+#define VERSIE "5.65 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -183,8 +184,9 @@ struct Instellingen {
   uint16_t duurLang = 60;       // seconden, niets in de wachtrij
   uint16_t duurKort = 30;       // seconden, wel iets in de wachtrij
   uint8_t klokThema = 0;        // 0 oranje, 1 wit, 2 blauw, 3 groen, 4 rood, 5 paars, 6 eigen kleur,
-                                // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4, 16-23 thema's met versiering
+                                // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4, 16-31 (16-23 met versiering)
   uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
+  uint8_t achtergrond = 0;      // 0 het weer, 1-10 levende achtergrond (ThemaAnim.h, versie 5.64)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
   char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
   bool klokGroot = false;       // grote cijfers in rust
@@ -291,7 +293,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -323,6 +325,8 @@ bool reaRegel(char *b, size_t n);
 bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &dringend);
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
+void yukiStatus(String &o);
+void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
 void welkomKijk(bool er);
@@ -501,8 +505,10 @@ void laadInstellingen() {
   inst.duurLang = prefs.getUShort("dl", 60);
   inst.duurKort = prefs.getUShort("dk", 30);
   inst.klokThema = prefs.getUChar("kt", 0);
-  if (inst.klokThema > 23) inst.klokThema = 0;
+  if (inst.klokThema > 31) inst.klokThema = 0;
   inst.klokStijl = prefs.getUChar("ks", 0);
+  inst.achtergrond = prefs.getUChar("ag", 0);
+  if (inst.achtergrond > TA_AANTAL) inst.achtergrond = 0;
   inst.weerAnim = prefs.getBool("wn", true);
   inst.autoUpdate = prefs.getBool("au", true);
   inst.noodAmber = prefs.getBool("na", true);
@@ -638,6 +644,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putUShort("dk", inst.duurKort));
   opslagCheck(prefs.putUChar("kt", inst.klokThema));
   opslagCheck(prefs.putUChar("ks", inst.klokStijl));
+  opslagCheck(prefs.putUChar("ag", inst.achtergrond));
   opslagCheck(prefs.putBool("wn", inst.weerAnim));
   opslagCheck(prefs.putBool("au", inst.autoUpdate));
   opslagCheck(prefs.putBool("na", inst.noodAmber));
@@ -1467,7 +1474,7 @@ bool geenVerbinding() {
 // 0 effen, 1 verloop van boven naar onder, 2 verloop van links naar rechts, 3 regenboog, 4 cijfers om en om.
 // (struct ThemaDef staat bovenaan, bij struct Vak, voor de Arduino IDE)
 void klokTint(ThemaDef &th);  // staat in Extras2.h (5.61)
-const ThemaDef THEMA[24] = {
+const ThemaDef THEMA[32] = {
     {{255, 170, 60}, {255, 170, 60}, {200, 130, 50}, 0, 0},    // 0 oranje (zoals eerst)
     {{255, 255, 255}, {255, 255, 255}, {150, 150, 150}, 0, 0}, // 1 wit
     {{70, 150, 255}, {70, 150, 255}, {40, 100, 200}, 0, 0},    // 2 blauw
@@ -1490,7 +1497,16 @@ const ThemaDef THEMA[24] = {
     {{255, 200, 60}, {255, 255, 255}, {200, 170, 90}, 1, 5},   // 20 oud en nieuw: glinsters
     {{230, 30, 40}, {60, 110, 255}, {255, 255, 255}, 4, 6},    // 21 hollandse vlag: rood, wit en blauw
     {{255, 60, 160}, {255, 210, 0}, {60, 200, 255}, 3, 7},     // 22 verjaardag: ballonnen
-    {{255, 230, 0}, {60, 220, 90}, {255, 150, 200}, 1, 8}};    // 23 lente: tulpen
+    {{255, 230, 0}, {60, 220, 90}, {255, 150, 200}, 1, 8},    // 23 lente: tulpen
+    // 24-31 nieuwe kleurthema's (versie 5.64), passend bij de levende achtergronden
+    {{150, 240, 255}, {30, 120, 255}, {90, 200, 220}, 1, 0},      // 24 oceaan
+    {{255, 255, 255}, {170, 120, 255}, {150, 150, 230}, 1, 0},      // 25 ruimte
+    {{200, 255, 200}, {0, 200, 60}, {0, 180, 60}, 1, 0},            // 26 matrix
+    {{255, 230, 80}, {255, 60, 0}, {255, 150, 60}, 1, 0},         // 27 vuur
+    {{255, 180, 30}, {210, 50, 10}, {210, 140, 60}, 1, 0},          // 28 herfst
+    {{80, 255, 170}, {190, 90, 255}, {120, 200, 220}, 2, 0},  // 29 noorderlicht
+    {{255, 255, 255}, {60, 130, 255}, {110, 170, 255}, 4, 0},   // 30 politie
+    {{230, 255, 120}, {230, 255, 120}, {140, 190, 80}, 0, 0}};   // 31 vuurvliegje
 ThemaDef themaNu = THEMA[0];
 // "#rrggbb" geldig? (precies 7 tekens, alleen hex-cijfers)
 bool isHex(const char *h) {
@@ -1518,7 +1534,7 @@ bool leesEigenThema(const char *s, ThemaDef &t) {
 }
 void zetKlokKleuren() {
   uint8_t k = inst.klokThema;
-  themaNu = THEMA[(k < 12 || (k >= 16 && k < 24)) ? k : 0];
+  themaNu = THEMA[(k < 12 || (k >= 16 && k < 32)) ? k : 0];
   if (k == 6 && isHex(inst.klokEigen)) {  // eigen kleur; datum op 70 procent
     hexNaarRgb(inst.klokEigen, themaNu.t1);
     memcpy(themaNu.t2, themaNu.t1, 3);
@@ -3259,6 +3275,7 @@ int rustRegels(char regels[][24], bool *regenboog) {
 // ---------- achtergrond van het rustscherm (versie 5.2): volgt het weer, anders leeg
 // Alles valt achter de tekst langs (niet over de cijfers heen). Zie WeerAnim.h.
 WeerAnim anim;
+ThemaAnim themaAnim;  // een levende achtergrond komt in plaats van het weer (5.64)
 uint8_t weerTestSoort = 0, weerTestSterkte = 2;  // test vanuit de app: 1 minuut een bepaalde soort
 uint32_t weerTestTot = 0;
 bool rustVrij(int16_t x, int16_t y) { return !inRustVak(x, y); }
@@ -3616,6 +3633,7 @@ void tekenRust() {
   if (metWeer && !blok) rolWeerRegel(g ? 42 : 39, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
+    neemVakOp(123, 1, 3, 3);
     scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
   }
   uint16_t kDring = 0;
@@ -3644,7 +3662,7 @@ void tekenRust() {
   rolReset = false;
   uint8_t st;
   bool nacht;
-  if (animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();
+  if ((!inst.achtergrond || weerTestTot) && animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();  // niet over een levende achtergrond (5.64)
   rustVakOpnemen = false;
   (void)kKlok;
   DATUM = oudDatum;
@@ -4172,6 +4190,7 @@ String bouwStatus() {
   jsGetal(o, "dk", inst.duurKort, true);
   jsGetal(o, "kt", inst.klokThema, true);
   jsGetal(o, "ks", inst.klokStijl, true);
+  jsGetal(o, "ag", inst.achtergrond, true);
   jsGetal(o, "wn", inst.weerAnim, true);
   jsGetal(o, "au", inst.autoUpdate, true);
   jsGetal(o, "na", inst.noodAmber, true);
@@ -4263,6 +4282,7 @@ String bouwStatus() {
   jsGetal(o, "sn", noodLaatsteNl ? (long)(verstreken(millis(), noodLaatsteNl) / 1000) : -1, true);
   o += '}';
   extrasStatus(o);  // buien, weercodes, dagen zonder reanimatie, muziek, spel, plaatje (5.52)
+  yukiStatus(o);
   o += '}';
   return o;
 }
@@ -4310,8 +4330,9 @@ void apiInstellingen() {
   inst.volume = argGetal("vol", 1, 10, inst.volume);
   inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
   inst.duurKort = argGetal("dk", 5, 120, inst.duurKort);
-  inst.klokThema = argGetal("kt", 0, 23, inst.klokThema);
+  inst.klokThema = argGetal("kt", 0, 31, inst.klokThema);
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
+  inst.achtergrond = argGetal("ag", 0, TA_AANTAL, inst.achtergrond);
   inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
   inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
   inst.noodAmber = argGetal("na", 0, 1, inst.noodAmber);
@@ -5592,6 +5613,7 @@ void wifiStap() {
 // ===================================================================== buienalarm, weercodes, reanimatieteller, spellen, plaatjes en Spotify (5.52)
 #include "Extras.h"
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
+#include "Yuki.h"     // huisdier Yuki (5.65)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -5748,6 +5770,7 @@ void setup() {
   server.collectHeaders(kopjes, 1);
   zetRoutes(server, ROUTES);
   extrasRoutes();  // versie 5.52
+  yukiRoutes();    // versie 5.65
   server.onNotFound(nietGevonden);
   server.begin();
 
@@ -6025,7 +6048,7 @@ void loop() {
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
                 : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT
-                : muziekVol() ? S_MUZIEK : S_RUST;
+                : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
@@ -6040,7 +6063,7 @@ void loop() {
     bool nieuwBeeld = anderDeel || inhoud != vorigeInhoud || (inhoud == S_MELDING && huidigStart != vorigeMelding) || (inhoud == S_BERICHT && bericht.start != vorigBericht);
     vorigeMelding = huidigStart;
     vorigBericht = bericht.start;
-    bool rustig = inhoud == S_RUST || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
+    bool rustig = inhoud == S_RUST || inhoud == S_YUKI || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
     if (nieuwBeeld) {
       if (inhoud == S_NOOD || (inhoud == S_MELDING && huidig.crit)) stopEffect();
@@ -6061,9 +6084,9 @@ void loop() {
     eerste = false;
   }
   vorigeInhoud = inhoud;
-  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
+  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK && inhoud != S_YUKI;
   muziekGroot = inhoud == S_MUZIEK;
-  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
   if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
   if (!overgangStart || alles) switch (inhoud) {
     case S_INFO:
@@ -6089,6 +6112,9 @@ void loop() {
       break;
     case S_TEKENING:
       tekenTekening(alles);
+      break;
+    case S_YUKI:
+      tekenYuki(nu, alles);
       break;
     case S_FEEST:
       if (showAan) tekenShow(nu, alles);
@@ -6119,6 +6145,10 @@ void loop() {
       uint8_t sterkte;
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
+      static uint8_t vorigeThema = 0;
+      uint8_t thema = !fase && !rood && !weerTestTot && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
+      if (thema) soort = WA_GEEN;
+      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin};  // voor de lucht boven de skyline
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)
       bool nieuwsWissel = nieuwsBeurt(nu, wissel != vorigeWissel) || nieuwsKlaar;
@@ -6127,13 +6157,16 @@ void loop() {
       if (klokKleurStap(nu)) nieuwsWissel = true;
       // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
       if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || geenWifiScherm() != vorigeGeenWifi || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
-          rood != vorigeRood || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel || nieuwsWissel) {
+          rood != vorigeRood || thema != vorigeThema || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel || nieuwsWissel) {
         controleerTellerDag();
         if (fase != vorigeFase) rolReset = true;  // klok en overzicht wisselen: de letters rollen dan niet
         anim.kies(fase ? WA_GEEN : soort, fase ? 0 : sterkte, nacht);
         vorigeFase = fase;
+        themaAnim.kies(thema);
+        vorigeThema = thema;
         tekenRust();
         anim.stap(scherm, rustVrij, nu, true);
+        themaAnim.stap(scherm, rustVrij, nu, true);
         vorigeMinuut = minuut;
         vorigeGeenVerbinding = gv;
         vorigeGeenWifi = geenWifiScherm();
@@ -6148,7 +6181,8 @@ void loop() {
         tekenRust();
         rolBandAan = false;
         anim.stap(scherm, rustVrij, nu, false);
-      } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); }
+        themaAnim.stap(scherm, rustVrij, nu, false, true);  // de strook is net gewist: meteen weer tekenen
+      } else { scherm->geefBuf(); anim.stap(scherm, rustVrij, nu, false); themaAnim.stap(scherm, rustVrij, nu, false); }
       if (mzStaat) muziekRustStap(nu);
       if (nieuwsStap(nu)) nieuwsKlaar = true;
       break;

@@ -248,7 +248,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
 /* De versie voor papa (/papa): dezelfde app en dezelfde knoppen, zonder de instellingen, met grotere tekst. */
 html.papa :is(#s-plaatsen,#s-duur,#s-strip,#s-nood,#s-helder,#s-klok,#s-klokx,#s-regels,#s-kleuren,#s-momenten,#s-overgang,#s-weer,#s-bui,#s-welkom,#s-aanzet,#s-soort,#s-stilte),
 html.papa :is(nav button[data-tab=meer],#t-meer,#zoekRij,#zoekUit,#nieuwKaart,#herPlek,#chips),
-html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
+html.papa #ykStandVak,html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
 html.papa body,html.papa .item,html.papa input,html.papa textarea,html.papa select{font-size:19px}
 html.papa button,html.papa .doorlink,html.papa summary b{font-size:19px}
 html.papa button.hoofd{font-size:21px;height:64px}
@@ -321,7 +321,7 @@ html.papa nav button{font-size:16px}
 <h2 class="groep">Meer op het scherm</h2>
 <div class="groepvak">
 <details class="kaart sec" id="s-effect">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg></span><span class="st"><b>Effecten</b><small>Vuurwerk, hartjes, helikopter en meer</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg></span><span class="st"><b>Effecten</b><small>Vuurwerk, raket, ufo, hartjes en meer</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <p class="mut">Speelt over wat er op het scherm staat en stopt vanzelf.</p>
     <div class="testen" id="fxLijst"></div>
@@ -331,6 +331,19 @@ html.papa nav button{font-size:16px}
     <div class="emojis" id="fxEmoji" style="display:flex;flex-wrap:wrap;gap:6px"></div>
     <button class="klein" id="fxStop" type="button" style="width:100%;margin-top:12px">Stop het effect</button>
     <button class="klein" id="feestKnop" type="button" style="width:100%;margin-top:8px">Feestshow van 30 seconden</button>
+  </div>
+</details>
+<details class="kaart sec" id="s-yuki">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="19" cy="10" r="2"/><path d="M8 17c0-3 2-5 4.5-5s4.5 2 4.5 5c0 2-2 2.500-4.500 2.500S8 19 8 17z"/></svg></span><span class="st"><b>Yuki</b><small>Voeren, aaien en spelen met de hond</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut" id="ykInfo">Yuki woont op de lichtkrant.</p>
+    <div class="rij"><button class="klein" type="button" style="flex:1" data-yuki="voer">Voeren</button><button class="klein" type="button" style="flex:1" data-yuki="aai">Aaien</button></div>
+    <div class="rij" style="margin-top:8px"><button class="klein" type="button" style="flex:1" data-yuki="speel">Spelen</button><button class="klein" type="button" style="flex:1" data-yuki="roep">Roepen</button></div>
+    <div id="ykStandVak">
+      <label class="veld">Hoe vaak komt Yuki in beeld</label>
+      <div class="seg" id="ykStand"><button type="button" data-v="0">Niet</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
+      <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts komt ze niet langs.</p>
+    </div>
   </div>
 </details>
 <details class="kaart sec" id="s-spel">
@@ -445,6 +458,8 @@ html.papa nav button{font-size:16px}
     <label class="veld">Thema</label>
     <div class="kleuren" id="klokKleuren"></div>
     <div id="klokKiezerPlek"></div>
+    <label class="veld">Levende achtergrond (past bij elk thema)</label>
+    <div class="testen" id="achtergronden"></div>
     <label class="veld">Eigen thema&rsquo;s</label>
     <div class="kleuren" id="eigenThemas"></div>
     <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
@@ -866,12 +881,12 @@ let DEMO=false;
 /*DEMO*/
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
-  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
+  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
         ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,h:130,ep:1,ey:1}
 };
 let demoJarigen=[{d:"14-03",j:2008,n:"SAM"},{d:"02-01",j:0,n:"PAPA"}];
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
@@ -880,8 +895,8 @@ const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify
 const VOORAF={};
 // Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
 const PAPA=location.pathname==="/papa";
-const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe"].map(x=>"/api/"+x);
-const papaMag=(pad,data)=>PAPA_MAG.includes(pad)||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
+const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","yuki"].map(x=>"/api/"+x);
+const papaMag=(pad,data)=>PAPA_MAG.includes(pad)&&data.doe!=="stand"||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
   if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
   if(DEMO)return demoApi(pad,data);
@@ -1304,6 +1319,22 @@ function thuisTekst(s){
   const g=s.telz>=0?duurTekst(s.telz):"";
   return s.thuis?"Je telefoon is thuis"+(g?", "+(s.telz<90?"net":g)+" gezien":""):"Je telefoon is weg"+(g?", "+g.replace(" geleden","")+" niet gezien":"");
 }
+// ------------------------------------------------------------ huisdier Yuki (5.65)
+function toonYuki(s){
+  const y=s.yuki;$("s-yuki").hidden=!y;if(!y)return;
+  const hoe=y.h<0?"Yuki heeft nog niet gegeten.":y.h>=840?"Yuki is zielig van de honger!":y.h>=480?"Yuki heeft honger!":y.h<90?"Yuki zit vol.":"Yuki voelt zich prima.";
+  const toen=y.h<0?"":" Laatst gegeten: "+(y.h<60?y.h+" min":Math.floor(y.h/60)+" uur")+" geleden.";
+  $("ykInfo").textContent=hoe+toen+" Vandaag gevoerd: "+(PAPA?"jij ":"papa ")+y.ep+" keer, "+(PAPA?"de ander ":"jij ")+y.ey+" keer.";
+  [...$("ykStand").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.st));
+}
+const YUKI_DOE={voer:"Yuki krijgt eten",aai:"Yuki wordt geaaid",speel:"Yuki gaat spelen",roep:"Yuki komt eraan"};
+async function yukiDoe(data,tekst){
+  try{const j=await api("/api/yuki",data);toast(j.vol?"Yuki zit nog vol":tekst);ververs().catch(e=>console.error(e))}
+  catch(e){toast("Niet gelukt: "+e.message)}
+}
+document.querySelectorAll("[data-yuki]").forEach(b=>b.onclick=()=>yukiDoe({doe:b.dataset.yuki,wie:PAPA?"papa":"ik"},YUKI_DOE[b.dataset.yuki]));
+[...$("ykStand").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"stand",v:b.dataset.v},"Bewaard"));
+
 function toonStatus(s){
   const r=[];
   r.push(["Wifi",s.modus==="ap"?"instelmodus ("+esc(s.ssid)+")":esc(s.ssid)+" "+balk(s.rssi)+' <span class="mut">'+s.rssi+" dBm</span>"]);
@@ -1600,7 +1631,9 @@ const THEMA=[["oranje","#ffaa3c","#ffaa3c","#c88232",0],["wit","#ffffff","#fffff
   ["regenboog","#ff0000","#ff0000","#aaaaaa",3],["zonsondergang","#ffd200","#ff1e78","#ff6e3c",1],["ijs","#ffffff","#2896ff","#6eb4ff",1],["kerst","#e6141e","#1ec83c","#ffbe3c",4],["neon","#ff32c8","#28dcff","#28dcff",2],
   null,null,null,null, // 12-15: eigen thema's
   ["kerstboom","#e6141e","#1ec83c","#ffbe3c",4,1],["carnaval","#ff1e1e","#ffdc00","#ffffff",4,2],["halloween","#ff7800","#aa3cff","#aa3cff",4,3],["valentijn","#ff286e","#ffffff","#ff78aa",2,4],
-  ["oud en nieuw","#ffc83c","#ffffff","#c8aa5a",1,5],["hollandse vlag","#e61e28","#3c6eff","#ffffff",4,6],["verjaardag","#ff3ca0","#ffd200","#3cc8ff",3,7],["lente","#ffe600","#3cdc5a","#ff96c8",1,8]];
+  ["oud en nieuw","#ffc83c","#ffffff","#c8aa5a",1,5],["hollandse vlag","#e61e28","#3c6eff","#ffffff",4,6],["verjaardag","#ff3ca0","#ffd200","#3cc8ff",3,7],["lente","#ffe600","#3cdc5a","#ff96c8",1,8],
+  ["oceaan","#96f0ff","#1e78ff","#5ac8dc",1],["ruimte","#ffffff","#aa78ff","#9696e6",1],["matrix","#c8ffc8","#00c83c","#00b43c",1],["vuur","#ffe650","#ff3c00","#ff963c",1],
+  ["herfst","#ffb41e","#d2320a","#d28c3c",1],["noorderlicht","#50ffaa","#be5aff","#78c8dc",2],["politie","#ffffff","#3c82ff","#6eaaff",4],["vuurvliegje","#e6ff78","#e6ff78","#8cbe50",0]];
 const EFFECTEN=["Effen","Verloop omlaag","Verloop opzij","Regenboog","Om en om"];
 const klokLed=new Led($("klokVoorbeeld"));
 // eigen thema: "effect,#tijd,#tijd2,#datum,naam"
@@ -1612,7 +1645,7 @@ function themaNu(){
   const kt=S.inst.kt|0;
   if(kt===6&&leesHex(S.inst.kk)){const k=leesHex(S.inst.kk);return{e:0,t1:k,t2:k,dat:rgbNaarHex(...hexNaarRgb(k).map(x=>Math.floor(x*7/10)))}}
   if(kt>=12&&kt<=15){const o=leesEigenThema(S.inst["e"+(kt-12)]);if(o)return o}
-  const t=THEMA[(kt<12||(kt>=16&&kt<24))?kt:0];return{e:t[4],t1:t[1],t2:t[2],dat:t[3],deco:t[5]|0};
+  const t=THEMA[(kt<12||(kt>=16&&kt<32))?kt:0];return{e:t[4],t1:t[1],t2:t[2],dat:t[3],deco:t[5]|0};
 }
 function themaAchtergrond(o){
   return o.e===1?`linear-gradient(180deg,${o.t1},${o.t2})`:o.e===2?`linear-gradient(90deg,${o.t1},${o.t2})`:o.e===3?"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)":o.e===4?`linear-gradient(90deg,${o.t1} 50%,${o.t2} 50%)`:o.t1;
@@ -1711,6 +1744,100 @@ function tekenKlok(nu){
   tekenAnim(rood,nu);
   klokLed.toon();
 }
+// ------------------------------------------------------------ bewegende klokthema's (zelfde rekensom als ThemaAnim.h)
+const taHusel=n=>Math.imul(n,2654435761)>>>16;
+const taGolf=p=>{const q=p&255,x=q&127,v=x*(128-x)/64|0;return q<128?v:-v};
+const taRuis=(x,t)=>{const n=t>>>8,f=t&255,a=taHusel(x*131+n)&255,b=taHusel(x*131+n+1)&255;return a+((b-a)*f/256|0)};
+const TA_KL=[[255,140,0],[220,50,20],[255,200,0],[160,90,30],[230,90,10]];
+function thAnim(soort,ms,zet,hemel){
+  const d=(a,b)=>a/b|0,punt=(x,y,r,g,b)=>{if(x>=0&&x<128&&y>=0&&y<64)zet(x,y,r,g,b)};
+  const sprite=(rij,x,y,spiegel,r,g,b)=>{const w=rij[0].length;for(let j=0;j<rij.length;j++)for(let i=0;i<w;i++){const c=rij[j][spiegel?w-1-i:i];if(c===".")continue;
+    if(c==="W")punt(x+i,y+j,255,255,255);else if(c==="K")punt(x+i,y+j,20,20,30);else if(c==="D")punt(x+i,y+j,r>>1,g>>1,b>>1);else if(c==="Y")punt(x+i,y+j,255,220,40);else punt(x+i,y+j,r,g,b)}};
+  if(soort===9){
+    const VIS=["...XXX...X","..XXXXX.XX",".KXXXXXXXX","..XXXXX.XX","...XXX...X"],VISJE=[".XX..X","KXXXXX",".XX..X"],KL=[[255,120,0],[255,210,0],[255,60,140],[60,220,255],[150,255,60]];
+    for(let x=0;x<128;x++){const h=taHusel(x+7)%5;zet(x,63,120+h*8,95+h*6,40)}
+    [[2,20],[7,13],[13,9],[114,10],[120,17],[125,24]].forEach(([wx,l],w)=>{for(let j=0;j<l;j++)punt(wx+d(taGolf(d(ms,14)+j*11+w*50)*j,600),62-j,20,110+j*5,50)});
+    for(let i=0;i<5;i++){const klein=i&1,breed=klein?6:10,rechts=i===1||i===4,p=(d(ms,70+i*23)+i*67)%(128+breed+30),k=KL[i];
+      sprite(klein?VISJE:VIS,rechts?p-breed:128-p,[4,24,36,47,15][i]+d(taGolf(d(ms,17)+i*90),24),rechts,k[0],k[1],k[2])}
+    for(let i=0;i<9;i++){const p=(d(ms,60+taHusel(i)%50)+taHusel(i+20))%80,x=(i<5?3+i*4:108+(i-5)*5)+d(taGolf(d(ms,6)+i*40),40),y=66-p;
+      punt(x,y,150,210,255);if(i%3===0){punt(x+1,y,70,110,160);punt(x,y-1,70,110,160)}}
+  }else if(soort===10){
+    for(let i=0;i<40;i++){const f=40+d((taGolf(d(ms,6+i%7)+i*37)+64)*200,128);zet(taHusel(i*3+1)%128,taHusel(i*3+2)%64,f,f,i%4===0?f>>1:d(255*f,240))}
+    sprite([".....XXXX......","...XXXXXXXX....","..XXXXXXXXXX...","..XXXXXXXXXXYY.",".DDXXXXXXYYYYY.","YYDDDXYYYYDXX..","YYYYYYYXDDDXX..",".YYDDXXXXXXXX..","..XXXXXXXXXX...","...XXXXXXXX....",".....XXXX......"],2,8,false,230,110,60);
+    const y=12+d(taGolf(d(ms,16)),8),x=112+d(taGolf(d(ms,31)),32);
+    sprite([".....WWW.....","....WXXXW....","...XXXXXXX...",".DDDDDDDDDDD.","DDYDDYDDYDDYD",".DDDDDDDDDDD.","...D.....D..."],x,y,false,90,220,120);
+    if(d(ms,250)&1)punt(x+6,y+7,255,220,40);
+    const p=ms%9000;if(p<1200){const n=d(ms,9000)%3,sx=20+n*30+d(p,14),sy=n*4+d(p,40);for(let i=0;i<6;i++)punt(sx-i*2,sy-d(i*2,3),255-i*40,255-i*40,255-i*30)}
+  }else if(soort===11){
+    for(let k=0;k<32;k++){const lang=8+taHusel(k+40)%14,rond=64+lang+taHusel(k+80)%40,kop=(d(ms,35+taHusel(k)%60)+taHusel(k+9))%rond;
+      for(let y=0;y<64;y++){const a=kop-y;let r=0,g=0,b=0;
+        if(a===0){r=180;g=255;b=180}else if(a>0&&a<lang){g=200-d(a*190,lang);if(taHusel(k*67+y+d(ms,300)*13)%4===0)g=d(g,3);b=d(g,6)}
+        for(let i=0;i<3;i++){const aan=a>=0&&a<lang&&!!(taHusel(k*193+y*7+i)&1||i===1);zet(k*4+i,y,aan?r:0,aan?g:0,aan?b:0)}}}
+  }else if(soort===12){
+    for(let x=0;x<128;x++){const rand=x<64?x:127-x,hoog=rand<22?26-rand:3,h=d(hoog*(100+d(taRuis(x,ms*2>>>0)*2,3)+taRuis(d(x,3)+200,ms)),340);
+      for(let y=34;y<64;y++){const a=63-y;let r=0,g=0,b=0;if(a<=h){const f=d(a*255,h+1);r=f<170?255:255-(f-170)*2;g=f<60?190:f<200?190-(f-60):30;b=f<40?50:0}zet(x,y,r,g,b)}}
+    for(let i=0;i<14;i++){const p=(d(ms,40+taHusel(i)%40)+taHusel(i+5))%60,x=(i&1?2:108)+taHusel(i+11)%18+d(taGolf(d(ms,5)+i*70),30),y=52-p;
+      if(y>=34&&p<26)zet(x<0?0:x>127?127:x,y,255,200-p*6,0)}
+  }else if(soort===13){
+    for(let i=0;i<13;i++){const p=(d(ms,90+taHusel(i)%110)+taHusel(i+30))%80,x=(i*39+5)%124+d(taGolf(d(ms,11)+i*61),9),y=p-6,draai=(d(ms,320)+i)%4,k=TA_KL[i%5];
+      if(draai===0||draai===2)sprite([".XXX.","XXXXD","..D.."],x,y,draai===2,k[0],k[1],k[2]);
+      else if(draai===1)sprite(["..XX",".XXX","XXX.","D..."],x,y,false,k[0],k[1],k[2]);
+      else sprite([".X.","XXX","XXX",".D."],x,y,false,k[0],k[1],k[2])}
+    for(let x=0;x<128;x++){const k=TA_KL[taHusel(d(x,2)+3)%5];zet(x,63,k[0]>>1,k[1]>>1,k[2]>>1);if(taHusel(x+90)%3===0)zet(x,62,k[0]>>1,k[1]>>1,k[2]>>1)}
+  }else if(soort===14){
+    for(let x=0;x<128;x++){const rand=x<64?x:127-x,top=1+d(taGolf(x*3+d(ms,40))+64,24)+d(taGolf(x*7-d(ms,23)+4000000)+64,48),
+        lang=7+d(taGolf(x*5+d(ms,31)+90)+64,16)+(rand<22?22-rand:0),sterk=85+d(taRuis(d(x,2),d(ms,3))*2,3),paars=(taGolf(x*2-d(ms,60)+4000000)+64)*2;
+      for(let y=0;y<44;y++){const a=y-top;let r=0,g=0,b=0;
+        if(a>=0&&a<lang){const f=d((lang-a)*sterk,lang);let m=d(a*256,lang)+d(paars,3);if(m>256)m=256;r=d(f*(20+d(m*140,256)),255);g=d(f*(255-d(m*215,256)),255);b=d(f*(110+d(m*145,256)),255)}
+        zet(x,y,r,g,b)}}
+    for(let i=0;i<18;i++){const f=30+d((taGolf(d(ms,7+i%5)+i*51)+64)*180,128);zet(taHusel(i*5+3)%128,44+taHusel(i*5+4)%20,f,f,f)}
+  }else if(soort===15){
+    const LAMP=["...XXXXX...","..XXWXXXX..",".XXWXXXXXX.",".XXWXXXXXX.",".XXXXXXXXX.",".XXXXXXXXX.","SSSSSSSSSSS","SSSSSSSSSSS",".SS.....SS."];
+    for(let kant=0;kant<2;kant++){const p=(ms+kant*450)%900,flits=p<110||(p>=190&&p<300),na=p>=300&&p<520?d((520-p)*100,220):0,cx=kant?117:10;
+      for(let y=0;y<44;y++)for(let i=0;i<21;i++){const x=kant?107+i:i,dx=x-cx,dy=y-12,c=dx+5,rij=dy+4;let r=0,g=0,b=0;
+        if(c>=0&&c<11&&rij>=0&&rij<9&&LAMP[rij][c]!=="."){const t=LAMP[rij][c];
+          if(t==="S"){r=g=90;b=100}else if(flits){r=t==="W"?255:90;g=t==="W"?255:170;b=255}else{g=20+d(na,3);b=90+na;if(t==="W"){r=60;g=90;b=160}}}
+        else if(flits&&dy<3){const ax=Math.abs(dx),ay=Math.abs(dy),m=ax>ay?ax:ay;if(m>7&&m<17&&(ay<=0||ax<=0||(ax-ay<=1&&ay-ax<=1))){b=255-(m-8)*24;g=d(b,3)}}
+        zet(x,y,r,g,b)}}
+    for(let x=0;x<128;x++){const s=(x+d(ms,45))%14<7;zet(x,63,s?170:25,s?170:25,s?170:30)}
+  }else if(soort===16){
+    for(let x=0;x<128;x++){const rand=x<64?x:127-x,h=1+taHusel(x+300)%3+(rand<18?taHusel(x+500)%6:0),wuif=d(taGolf(d(ms,18)+x*9),48);
+      for(let j=0;j<h;j++)punt(x+(j>1?wuif:0),63-j,10,60+j*14,20)}
+    for(let i=0;i<18;i++){const bx=i<14?(i&1?2+d(i,2)*3:107+d(i,2)*3):24+(i-14)*26,by=i<14?6+taHusel(i+60)%46:48+taHusel(i+61)%10,
+        x=bx+d(taGolf(d(ms,19+i%6)+taHusel(i)),9),y=by+d(taGolf(d(ms,27+i%5)+taHusel(i+1)),8),f=taGolf(d(ms,8+i%4)+i*77);
+      if(f<-20)continue;const s=60+d((f+20)*195,84);punt(x,y,d(s*9,10),s,d(s,6));
+      if(f>25){const h=d(s,3);punt(x-1,y,h,h,0);punt(x+1,y,h,h,0);punt(x,y-1,h,h,0);punt(x,y+1,h,h,0)}}
+  }else if(soort===17){
+    const bx=[],by=[],rr=[];
+    for(let i=0;i<5;i++){bx.push([8,34,66,96,119][i]+d(taGolf(d(ms,190+i*23)+i*90),8));by.push(32+d(taGolf(d(ms,140+i*31)+i*57)*34,64));const s=[11,9,8,10,12][i];rr.push(s*s*256)}
+    for(let y=0;y<64;y++)for(let x=0;x<128;x++){let som=0;for(let i=0;i<5;i++){const dx=x-bx[i],dy=y-by[i];som+=d(rr[i],dx*dx+dy*dy+1)}
+      let r=14,g=0,b=26;
+      if(som>=300){const k=som>700?400:som-300;r=150;g=20+d(k,6);b=0}else if(som>=230){const f=som-230;r=14+d(f*136,70);g=d(f*20,70);b=26-d(f*26,70)}
+      zet(x,y,r,g,b)}
+  }else if(soort===18){
+    const meng=(a,b,f)=>a+d((b-a)*f,256),op=hemel.op>=0?hemel.op:420,onder=hemel.onder>=0?hemel.onder:1140,m=hemel.min<0?720:hemel.min;
+    const dag=m-op<onder-m?m-op:onder-m,licht=Math.max(0,Math.min(256,d((dag+40)*256,90))),schemer=Math.max(0,256-d(Math.abs(dag)*256,55));
+    const br=0,bg=meng(0,24,licht),bb=meng(14,80,licht),hr=meng(meng(6,45,licht),170,schemer),hg=meng(meng(4,85,licht),60,schemer),hb=meng(meng(28,120,licht),30,schemer);
+    const zonAan=m>=op&&m<onder;let zx=110,zy=8;
+    if(zonAan){const f=d((m-op)*256,onder-op>0?onder-op:1);zx=4+d(f*119,256);zy=34-d(30*4*f*(256-f),65536)}
+    const KOP=[[0,2,4,4],[0,1,2,3],[0,3,3,3]];
+    for(let y=0;y<64;y++){let f=d(y*256,56);if(f>256)f=256;f=d(f*f,256);
+      for(let x=0;x<128;x++){let r=meng(br,hr,f),g=meng(bg,hg,f),b=meng(bb,hb,f);
+        if(licht<200&&y<46&&taHusel(x*71+y*131)%97===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
+        const dx=x-zx,dy=y-zy,d2=dx*dx+dy*dy;
+        if(zonAan&&d2<=18){r=255;g=meng(200,110,schemer);b=0}else if(zonAan&&d2<=34){r=meng(r,255,70);g=meng(g,180,70)}
+        else if(!zonAan&&d2<=20&&(dx+3)*(dx+3)+(dy+1)*(dy+1)>17){r=210;g=210;b=170}
+        const nr=d(x,9),inn=x%9,rand=inn<4?inn:8-inn,dak=55-taHusel(nr+11)%5-KOP[taHusel(nr+40)%3][rand>3?3:rand],huis=y>=dak;
+        const toren=x>=3&&x<=11&&y>=30||x>=4&&x<=10&&y>=27||y>=14&&y<27&&x>=7-d(y-14,4)&&x<=7+d(y-14,4)||x===7&&y>=11&&y<14;
+        const schip=x>=12&&x<=38&&y>=44-(x%5===2?3:0)||x>=14&&x<=36&&y>=40&&(x+y)%2===0&&y<44&&x%5<3||x>=22&&x<=30&&y>=36+(x<26?26-x:x-26)&&y<44||x===26&&y>=32&&y<36;
+        if(huis||toren||schip){r=meng(34,75,licht);g=meng(10,28,licht);b=meng(16,20,licht);
+          if(toren||schip){r=meng(105,165,licht);g=meng(72,135,licht);b=meng(30,95,licht)}
+          let raam;if(toren)raam=x>=6&&x<=8&&(y>=33&&y<=37||y>=44&&y<=49);else if(schip)raam=x%5===4&&y>=48&&y<=54;else raam=(inn===2||inn===6)&&y>dak+2&&(y-dak)%4>=2&&y<62;
+          if(raam&&licht<180&&(toren||schip||taHusel(nr*17+inn+d(y-dak,4)*5)%3===0)){r=255;g=200;b=60}
+          if(toren&&x>=5&&x<=9&&y>=29&&y<=31&&(x!==7||y!==30)){r=255;g=255;b=220}}
+        zet(x,y,r,g,b)}}
+  }
+}
 // ------------------------------------------------------------ weer op de achtergrond (zelfde als WeerAnim.h)
 const WA_AANTAL={sneeuw:[10,18,28],regen:[12,20,30],onweer:[16,24,32],zon:[6,8,10],sterren:[10,14,16],wolken:[2,3,4],mist:[4,5,6]};
 const WA_WOLK=[["....WWW......","..WWWWWWW.WW.",".WWWWWWWWWWWW","WWWWWWWWWWWWW",".WWWWWWWWWWW."],["...WWW...",".WWWWWWW.","WWWWWWWWW",".WWWWWWW.","........."]];
@@ -1762,16 +1889,25 @@ const anim={s:"",st:0,n:false,
   }
 };
 function tekenAnim(rood,nu){
+  const ag=!rood&&weerBekijk==="echt"?S.inst.ag|0:0;
+  if(ag){const n=new Date();anim.kies("geen",2,false);thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(vrij(x,y))klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:n.getHours()*60+n.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1});return}
   const [s,st,n]=rood?["geen",2,false]:animKeuze();anim.kies(s,st,n);anim.teken(klokLed,nu);
   if(s==="sneeuw")for(let x=0;x<128;x++){klokLed.zet(x,63,"#aaaabe");if(x%9<4||x%13<2)klokLed.zet(x,62,"#aaaabe")}
 }
 function klokBeweegt(){return S&&!document.hidden&&$("s-klok").open&&$("t-scherm").classList.contains("aan")&&(()=>{const r=$("klokVoorbeeld").getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})()}
 
 let jaarInfo=null;
+const ACHTERGROND=["Weer","Aquarium","Ruimte","Matrixregen","Kampvuur","Herfst","Noorderlicht","Zwaailicht","Vuurvliegjes","Lavalamp","Skyline Den Bosch"];
+function bouwAchtergronden(){
+  const v=$("achtergronden"),ag=S.inst.ag|0;v.innerHTML="";
+  ACHTERGROND.forEach((n,i)=>{const b=el("button",{type:"button",className:"klein"+(ag===i?" acc":""),textContent:n});b.setAttribute("aria-pressed",ag===i?"true":"false");
+    b.onclick=()=>{zet("ag",i);bouwAchtergronden();tekenKlok()};v.append(b)});
+}
 function bouwKlok(){
   const d=$("klokKleuren");d.innerHTML="";
   const p=$("klokKiezerPlek"),kt=S.inst.kt|0;
   const kies=(i,b)=>{themaBewerk=null;$("themaBewerk").innerHTML="";zet("kt",i);p.innerHTML="";bouwKlok()};
+  bouwAchtergronden();
   THEMA.forEach((th,i)=>{if(i===6||!th)return;const [n,t1,t2,dat,e]=th;const b=el("button",{className:"kleur"+(kt===i?" aan":""),title:n,ariaLabel:"Thema "+n});b.style.background=themaAchtergrond({e,t1,t2});b.onclick=()=>kies(i,b);d.append(b)});
   const e=eigenRondje(leesHex(S.inst.kk),kt===6,"Eigen klokkleur kiezen");
   e.onclick=()=>{if(p.firstChild){p.innerHTML="";return}
@@ -1922,7 +2058,7 @@ function werkBij(i,oud){
   if(a("pl"))bouwPlaatsen();
   if(EIGEN_SLEUTELS.some(a)&&!(nu&&nu.closest&&nu.closest("#s-regels,#s-kleuren,#s-momenten,#s-overgang")))vulEigen(i);
   if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
-  if(["kt","kk","ks","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
+  if(["kt","kk","ks","ag","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
   if(["st","am","vt","hk"].some(a))tekenStrip();
 }
 $("wm").onchange=()=>{const v=schoon($("wm").value).toUpperCase().replace(/[^ -~]/g,"").trim().slice(0,20);$("wm").value=v;zet("wm",v)};
@@ -1978,7 +2114,7 @@ $("jarigErbij").onclick=()=>{
 knopApi("vuurwerkTest","/api/vuurwerk/test","Vuurwerk staat 20 seconden op het scherm");
 knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en vuurwerk");
 // Effecten (5.46): 5.62 spelen ze een paar keer over het beeld heen en stoppen zelf
-const FX_NAAM=["Vuurwerk","Confetti","Ballonnen","Emoji-regen","Sterrenhemel","Disco","Bubbels","Sneeuw","Vliegende piemel","Hartjes","Regenboog","Optocht","Helikopter","Glitter"];
+const FX_NAAM=["Vuurwerk","Confetti","Ballonnen","Emoji-regen","Sterrenhemel","Disco","Bubbels","Sneeuw","Vliegende piemel","Hartjes","Regenboog","Optocht","Helikopter","Glitter","Raket","UFO","Vissen","Vlinders","Waterkringen","Matrix","Vuur"];
 {
   let fxKeer=1,fxEmoji=-1;
   FX_NAAM.forEach((n,s)=>$("fxLijst").append(el("button",{type:"button",className:"klein",textContent:n,onclick:async()=>{
@@ -2234,7 +2370,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","ao","as","kd","od","rw","df","dp","nh","nx","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","ao","as","kd","od","rw","df","dp","nh","nx","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
@@ -2462,7 +2598,7 @@ async function toonStand(s,echt){
   if(eerste){if(s.modus==="ap"){$("apUitleg").hidden=false;kiesTab("wifi")}else laadOpen()}
 }
 function toonRest(s){
-  toonStatus(s);toonExtra(s);if(klokBeweegt())tekenKlok();
+  toonStatus(s);toonExtra(s);toonYuki(s);if(klokBeweegt())tekenKlok();
   $("otaWaarschuwing").hidden=!s.otaStd;
   toonUpdate(s);
   const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -2545,7 +2681,7 @@ const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit",
   "s-muziek":"liedje nummer plaat hoes wachtrij pauze playlist","s-welkom":"thuiskomst groet naam telefoon","s-verj":"jarig jarigen verjaardag kerst oud nieuw feest vuurwerk","s-aanzet":"opstarten starten","s-geluid":"zoemer hard zacht stil mute nacht volume piep","s-soort":"sirene toon alarm piep zoemer",
   "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
   "s-strip":"auto wagen strepen","s-nood":"burgernet amber vermist kind sirene","s-onderweg":"seinpost ntfy afstand buiten onderweg","s-status":"info geheugen crash storing fout verbinding ip adres opnieuw starten reset","s-wifi":"internet netwerk wachtwoord router","s-upd":"update versie firmware bin nieuwe software",
-  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest","s-spel":"game pong snake plaatje teken foto"};
+  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest","s-spel":"game pong snake plaatje teken foto","s-yuki":"hond huisdier voeren eten aaien spelen"};
 const nrm=t=>" "+t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 let zoekLijst=null;
 function maakZoek(){  // één keer, bij het eerste gebruik
@@ -2619,7 +2755,10 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.62",NIEUW=[
+const NIEUW_VAN="5.65",NIEUW=[
+  ["Yuki woont op de lichtkrant","Voeren, aaien, spelen en roepen","s-yuki"],
+  ["Levende achtergronden","Skyline van Den Bosch, lavalamp, aquarium en meer","s-klok"],
+  ["Nieuwe effecten en kleurthema\u2019s","Raket, ufo, vissen, vlinders, matrix en vuur","s-effect"],
   ["Snel sturen","Eén tik op een knop en het staat op het scherm",()=>kiesTab("bericht")],
   ["Meer verjaardagen","Tot 20 jarigen, met naam en leeftijd","s-verj"],
   ["Zelf muziek maken","Tik noten, kies een MIDI-bestand of neurie iets","s-melodie"],
@@ -2648,7 +2787,7 @@ function frame(t){
       if(verstuurd&&p<1){const x=Math.floor(p*128);for(let i=0;i<128*64;i++){const c=i%128;if(c>x)led.px[i]=null;else if(c>x-2)led.px[i]="#ffb020"}vbBeweegt=true}
       led.toon()}
   }else if($("t-meldingen").classList.contains("aan")&&$("s-strip").open&&!document.hidden&&voertuigZichtbaar())tekenStrip(t);
-  if(klokBeweegt()&&(anim.s&&anim.s!=="geen"||Math.floor(Date.now()/6000)!==klokTik)){klokTik=Math.floor(Date.now()/6000);tekenKlok(t)}
+  if(klokBeweegt()&&((S.inst.ag|0)>0||anim.s&&anim.s!=="geen"||Math.floor(Date.now()/6000)!==klokTik)){klokTik=Math.floor(Date.now()/6000);tekenKlok(t)}
   setTimeout(()=>requestAnimationFrame(frame),40);
 }
 setInterval(()=>{const d=new Date();$("klok").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")},1000);

@@ -18,9 +18,11 @@
 
 // Volgorde niet veranderen: de nummers staan in de app, op papa's pagina en in bewaarde instellingen.
 enum { EF_VUURWERK, EF_CONFETTI, EF_BALLONNEN, EF_EMOJI, EF_STERREN, EF_DISCO, EF_BUBBELS, EF_SNEEUW, EF_PIEMEL,
-       EF_HARTJES, EF_REGENBOOG, EF_OPTOCHT, EF_HELI, EF_GLITTER, EF_AANTAL };
+       EF_HARTJES, EF_REGENBOOG, EF_OPTOCHT, EF_HELI, EF_GLITTER, EF_RAKET, EF_UFO, EF_VISSEN, EF_VLINDERS, EF_KRINGEN, EF_MATRIX,
+       EF_VUUR, EF_AANTAL };
 static const char *const EF_NAAM[EF_AANTAL] = {"vuurwerk", "confetti", "ballonnen", "emoji-regen", "sterrenhemel", "disco", "bubbels",
-                                               "sneeuw", "piemel", "hartjes", "regenboog", "optocht", "helikopter", "glitter"};
+                                               "sneeuw", "piemel", "hartjes", "regenboog", "optocht", "helikopter", "glitter",
+                                               "raket", "ufo", "vissen", "vlinders", "kringen", "matrix", "vuur"};
 
 // Voertuigen voor de optocht en de helikopter (de tekeningen staan in het hoofdbestand).
 // wat: 0 ambulance, 1 brandweer, 2 politie, 3 Lifeliner. Geeft false voor een doorzichtig punt.
@@ -237,6 +239,22 @@ class Effect {
       case EF_GLITTER:
         for (int i = 0; i < 90; i++) nieuw(rnd(1, 126), rnd(1, 62), rnd(0.5f, 0.9f), 0, 1, i % 4 == 0 ? 1 : (i % 4 == 1 ? 3 : 5), (uint8_t)(i % 5 == 0), 0, i * 0.045f);
         break;
+      case EF_VISSEN:  // een school vissen van rechts naar links
+        for (int i = 0; i < 16; i++)
+          nieuw(130 + (i * 29 % 80) + rnd(0, 6), 3 + (i * 23 % 56), -rnd(38, 52), rnd(0, 6.28f), 1, (i * 3) % 8, (uint8_t)(i % 5 == 0));
+        break;
+      case EF_VLINDERS:
+        for (int i = 0; i < 10; i++)
+          nieuw(6 + (i * 37 % 112), 68, rnd(0, 6.28f), -rnd(17, 27), 1, (i * 3 + 1) % 8, (uint8_t)(EF_RND() % 100), 0, i * 0.25f);
+        break;
+      case EF_KRINGEN:  // druppels in het water: b = de rij waar de druppel neerkomt
+        for (int i = 0; i < 18; i++)
+          nieuw(rnd(8, 120), -3, 0, rnd(70, 95), 1, i % 3 == 0 ? 5 : 3, 0, (uint8_t)rnd(10, 56), i * 0.2f);
+        break;
+      case EF_MATRIX:  // a = lengte van de staart
+        for (int i = 0; i < 56; i++)
+          nieuw((i * 37 % 43) * 3, rnd(-12, 0), 0, rnd(42, 80), 1, 0, (uint8_t)rnd(7, 18), 0, rnd(0, 2.6f));
+        break;
       default: break;
     }
   }
@@ -306,8 +324,66 @@ class Effect {
       case EF_OPTOCHT: return t_ < 128 / 34.0f + 3.6f;
       case EF_HELI: return t_ < 5.6f;
       case EF_PIEMEL: return piemel(dt);
+      case EF_RAKET: return raket(dt);
+      case EF_UFO: return t_ < 7.2f;
+      case EF_VISSEN:
+        for (int i = 0; i < MAXP; i++) {
+          P &v = p_[i];
+          if (!v.soort) continue;
+          v.x += v.vx * dt;
+          v.vy += 4.0f * dt;
+          if (v.x < -14) v.soort = 0;
+        }
+        return leeft();
+      case EF_VLINDERS:
+        for (int i = 0; i < MAXP; i++) {
+          P &v = p_[i];
+          if (!v.soort || t_ < v.t0) continue;
+          v.y += (v.vy + sinf(v.vx * 2.3f) * 14) * dt;
+          v.vx += 2.6f * dt;
+          v.x += sinf(v.vx) * 16 * dt;
+          if (v.y < -10) v.soort = 0;
+        }
+        return leeft() && t_ < 10;
+      case EF_KRINGEN:
+        for (int i = 0; i < MAXP; i++) {
+          P &d = p_[i];
+          if (!d.soort || t_ < d.t0) continue;
+          if (d.soort == 1) {
+            d.y += d.vy * dt;
+            if (d.y >= d.b) { d.y = d.b; d.soort = 2; d.t0 = t_; }  // raakt het water
+          } else if (t_ - d.t0 > 0.9f) d.soort = 0;
+        }
+        return leeft();
+      case EF_MATRIX:
+        for (int i = 0; i < MAXP; i++) {
+          P &m = p_[i];
+          if (!m.soort || t_ < m.t0) continue;
+          m.y += m.vy * dt;
+          if (m.y - m.a * 1.6f > 64) m.soort = 0;
+        }
+        return leeft();
+      case EF_VUUR: return t_ < 6.0f;
     }
     return false;
+  }
+  // ---------- raket: staat te trillen, gaat dan omhoog. soort 1 vuur, 2 rook
+  float raketY() const { float u = t_ - 1.3f; return u <= 0 ? 40 : 40 - u * u * 22; }
+  bool raket(float dt) {
+    float y = raketY();
+    if (t_ >= volgende_ && y > -30) {
+      volgende_ = t_ + 0.035f;
+      nieuw(64 + rnd(-2, 2), y + 21, rnd(-7, 7), rnd(30, 55), 1, 0);
+      if (y > 18) nieuw(64 + rnd(-3, 3), 62, (EF_RND() & 1 ? 1 : -1) * rnd(14, 48), rnd(-7, 2), 2, 0);
+    }
+    for (int i = 0; i < MAXP; i++) {
+      P &d = p_[i];
+      if (!d.soort) continue;
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.soort == 2) d.vx *= 1 - 1.6f * dt;
+      if (t_ - d.t0 > (d.soort == 1 ? 0.3f : 1.5f)) d.soort = 0;
+    }
+    return y > -30 || leeft();
   }
   bool omhoog(float dt, float boven) {
     for (int i = 0; i < MAXP; i++) {
@@ -526,6 +602,150 @@ class Effect {
         break;
       case EF_HELI: heli(); break;
       case EF_PIEMEL: tekenPiemel(); break;
+      case EF_RAKET: tekenRaket(); break;
+      case EF_UFO: ufo(); break;
+      case EF_VISSEN:
+        for (int i = 0; i < MAXP; i++) {
+          P &v = p_[i];
+          if (!v.soort) continue;
+          static const char *const VIS[5] = {"..###...#", ".#####.##", "#o#######", ".#####.##", "..###...#"};
+          uint32_t k = EF_KLEUR[v.kleur];
+          float y = v.y + sinf(v.vy) * 2.5f;
+          plaatje(9, 5, v.x, y, [k](int c, int r) -> uint32_t { return VIS[r][c] == '#' ? k : VIS[r][c] == 'o' ? 0x101020u : 0xFF000000u; });
+          if (v.a) stip(v.x - 2, y - fmodf(t_ * 14 + i, 9), 0x96D2FF, 220);  // belletje
+        }
+        break;
+      case EF_VLINDERS:
+        for (int i = 0; i < MAXP; i++) {
+          P &v = p_[i];
+          if (!v.soort || t_ < v.t0) continue;
+          static const char *const OPEN[6] = {"##...##", "#o#.#o#", "###k###", ".##k##.", "#o#k#o#", ".#.k.#."};
+          static const char *const DICHT[6] = {"..#.#..", "..#.#..", "..#k#..", "..#k#..", "..#k#..", "...k..."};
+          const char *const *spr = ((int)(t_ * 9 + v.a) & 1) ? OPEN : DICHT;
+          uint32_t k = EF_KLEUR[v.kleur];
+          plaatje(7, 6, v.x + sinf(v.vx) * 3, v.y,
+                  [spr, k](int c, int r) -> uint32_t { return spr[r][c] == '#' ? k : spr[r][c] == 'o' ? 0xFFFFFFu : spr[r][c] == 'k' ? 0x5A463Cu : 0xFF000000u; });
+        }
+        break;
+      case EF_KRINGEN:
+        for (int i = 0; i < MAXP; i++) {
+          P &d = p_[i];
+          if (!d.soort || t_ < d.t0) continue;
+          uint32_t k = EF_KLEUR[d.kleur];
+          if (d.soort == 1) {
+            for (int n = 0; n < 5; n++) stip(d.x, d.y - n, k, 255 - n * 48, true);
+            continue;
+          }
+          float f = (t_ - d.t0) / 0.9f;
+          for (int ring = 0; ring < 2; ring++) {
+            float r = f * 15 - ring * 5;
+            if (r <= 0) continue;
+            int stappen = 8 + (int)(r * 6), a = (int)((ring ? 150 : 240) * (1 - f));
+            for (int n = 0; n < stappen; n++) stip(d.x + cosf(n * 6.2832f / stappen) * r, d.y + sinf(n * 6.2832f / stappen) * r * 0.55f, k, a, true);
+          }
+        }
+        break;
+      case EF_MATRIX:
+        for (int i = 0; i < MAXP; i++) {
+          P &m = p_[i];
+          if (!m.soort || t_ < m.t0) continue;
+          for (int n = 0; n < m.a; n++) {
+            float y = m.y - n * 1.6f;
+            int a = n == 0 ? 255 : 230 - n * 220 / m.a;
+            uint32_t k = n == 0 ? 0xC8FFC8 : (((int)(y) * 7 + i + (int)(t_ * 12)) % 5 == 0 ? 0x006E28 : 0x00DC46);
+            stip(m.x, y, k, a);
+            stip(m.x + 1, y, k, a * 2 / 3);
+          }
+        }
+        break;
+      case EF_VUUR: vuurzee(); break;
+    }
+  }
+
+  void tekenRaket() {
+    for (int i = 0; i < MAXP; i++) {
+      P &d = p_[i];
+      if (!d.soort) continue;
+      float oud = t_ - d.t0;
+      if (d.soort == 2) schijf(d.x, d.y, 1.5f + oud * 3.0f, 0x9696A0, (int)(150 * (1 - oud / 1.5f)));
+      else schijf(d.x, d.y, 2.2f - oud * 4, oud < 0.08f ? 0xFFFFC8 : oud < 0.17f ? 0xFFBE00 : 0xFF4600, 255, true);
+    }
+    static const char *const RAKET[20] = {
+        "......r......", ".....rrr.....", "....rrrrr....", "....rrrrr....", "...wwwwwww...", "...wwwwwwg...", "...wwbbbwg...", "...wbbhbbg...",
+        "...wbbbbbg...", "...wwbbbwg...", "...wwwwwwg...", "...wwwwwwg...", "...wwwwwwg...", "..rwwwwwwgr..", ".rrwwwwwwgrr.", "rrrwwwwwwgrrr",
+        "rrr.wwwwg.rrr", "rr...ggg...rr", "r....ddd....r", "............."};
+    float x = 58 + (t_ < 1.3f ? sinf(t_ * 55) * 0.6f * (t_ / 1.3f) : 0);
+    plaatje(13, 20, x, raketY(), [](int c, int r) -> uint32_t {
+      switch (RAKET[r][c]) {
+        case 'r': return 0xE62828u;
+        case 'w': return 0xF0F0F0u;
+        case 'g': return 0xA0A0AAu;
+        case 'b': return 0x3278DCu;
+        case 'h': return 0xC8E6FFu;
+        case 'd': return 0x50505Au;
+        default: return 0xFF000000u;
+      }
+    });
+  }
+
+  // ---------- ufo: komt aanvliegen, straalt een koe omhoog en schiet weg
+  void ufo() {
+    float x = -24 + 88 * zacht(t_ / 1.6f), y = 4 + sinf(t_ * 3) * 1.5f;
+    if (t_ > 5.6f) {
+      float u = t_ - 5.6f;
+      x = 64 + u * u * 70;
+      y -= u * 12;
+    }
+    float straal = zacht((t_ - 1.6f) / 0.4f) - zacht((t_ - 5.0f) / 0.4f);
+    if (straal > 0)
+      for (int r = by_; r < by_ + BAND; r++) {
+        float dy = r - (y + 9);
+        if (dy < 0) continue;
+        float half = 5 + dy * 0.22f;
+        int golf = (int)(r - t_ * 26) % 7;
+        for (int c = (int)(x - half); c <= (int)(x + half); c++) {
+          float rand_ = 1 - fabsf(c - x) / (half + 0.5f);
+          if (rand_ > 0) licht(c, r, 0x8CFFB4, (int)(straal * (golf == 0 || golf == -6 ? 140 : 70) * (0.4f + rand_)));
+        }
+      }
+    if (t_ > 1.9f && t_ < 5.0f) {  // de koe zweeft omhoog en draait een beetje
+      static const char *const KOE[8] = {"ww.........", "rwwwwwwwww.", "wwwkkwwwkwk", "wwwkkkwwwww", ".wwwkwwkkw.", ".wwwwwwkww.", ".k.k...k.k.", ".k.k...k.k."};
+      float f = zacht((t_ - 1.9f) / 2.9f), ky = 56 - f * 46, kx = x - 5.5f + sinf(t_ * 4) * 1.5f;
+      plaatje(11, 8, kx, ky, [](int c, int r) -> uint32_t {
+        return KOE[r][c] == 'w' ? 0xF0F0F0u : KOE[r][c] == 'k' ? 0x3C3C46u : KOE[r][c] == 'r' ? 0xFF8CA0u : 0xFF000000u;
+      }, t_ > 4.6f ? (int)(255 * (5.0f - t_) / 0.4f) : 255);
+    }
+    static const char *const UFO[9] = {"........ccccc........", ".......chhcccc.......", "......chcccccccc.....", "...ggggggggggggggg...", ".gggggggggggggggggggg",
+                                       "dd1dddd2dddd1dddd2ddd", ".ddddddddddddddddddd.", "....ddddddddddddd....", "........ddddd........"};
+    int knip = (int)(t_ * 6) & 1;
+    plaatje(21, 9, x - 10, y, [knip](int c, int r) -> uint32_t {
+      switch (UFO[r][c]) {
+        case 'c': return 0x50C8F0u;
+        case 'h': return 0xE6FAFFu;
+        case 'g': return 0xBEBEC8u;
+        case 'd': return 0x6E6E82u;
+        case '1': return knip ? 0xFFDC00u : 0xFF3C3Cu;
+        case '2': return knip ? 0xFF3C3Cu : 0xFFDC00u;
+        default: return 0xFF000000u;
+      }
+    });
+  }
+
+  // ---------- vuur: vlammen laaien op over de onderste helft en zakken weer weg
+  void vuurzee() {
+    float sterk = zacht(t_ / 1.3f) - zacht((t_ - 4.4f) / 1.6f);
+    if (sterk <= 0 || by_ + BAND < 16) return;
+    for (int x = 0; x < 128; x++) {
+      float h = 20 + 9 * sinf(x * 0.21f + t_ * 5.1f) + 7 * sinf(x * 0.47f - t_ * 7.3f) + 5 * sinf(x * 0.11f + t_ * 2.2f) + 3 * sinf(x * 1.3f + t_ * 13);
+      h *= sterk;
+      if (h < 1) continue;
+      for (int y = by_; y < by_ + BAND; y++) {
+        float d = 63 - y;
+        if (d > h) continue;
+        float f = d / h;  // 0 onderin, 1 in de punt
+        int g = f < 0.25f ? 200 : f < 0.8f ? (int)(200 - (f - 0.25f) * 300) : 30;
+        punt(x, y, 0xFF0000u | (uint32_t)g << 8 | (f < 0.12f ? 80 : 0), (int)(235 * (1 - f * f * 0.75f)));
+      }
     }
   }
 
