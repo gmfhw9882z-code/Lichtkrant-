@@ -1210,6 +1210,7 @@ void spelLus() {  // elke ronde van loop(): berichten van de telefoons meteen ve
   if (!spel) return;
   uint32_t nu = millis();
   spelWs->stap(nu);
+  nu = millis();  // de berichten hierboven zetten spelInvoerMs: die mag niet later zijn dan nu, anders stopte het spel meteen (5.63)
   if (spelWs->aantal()) spelLeegSinds = nu;
   bool weg = nu - spelLeegSinds > 60000;                                                     // al een minuut geen telefoon meer
   bool lang = nu - spelInvoerMs > (spel->fase == SF_KLAAR || spel->fase == SF_WACHT ? 120000UL : 180000UL);  // niemand doet iets
@@ -1464,6 +1465,8 @@ void extrasStatus(String &o) {
 const Route ROUTES2[] = {
   {"/spel", HTTP_GET, paginaExtra, nullptr},
   {"/teken", HTTP_GET, paginaExtra, nullptr},
+  {"/papa/spel", HTTP_GET, paginaExtra, nullptr},
+  {"/papa/teken", HTTP_GET, paginaExtra, nullptr},
   {"/api/spel", HTTP_GET, apiSpelStatus, nullptr},
   {"/api/spel/start", HTTP_POST, apiSpelStart, nullptr},
   {"/api/spel/stop", HTTP_POST, apiSpelStop, nullptr},

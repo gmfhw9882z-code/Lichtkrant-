@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0f14">
+<meta name="theme-color" content="#000000">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data: blob:;connect-src 'self' ws:;form-action 'self';base-uri 'none'">
 <meta name="description" content="Speel Pong of Snake op de lichtkrant, teken een plaatje of zet er een foto op.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 :root{--sq:1}
 /* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
 @supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
-:root{--sk:#2a2f3b;--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff6b6b;--rand:#5f6678;--links:#3caaff;--rechts:#ff7828;--r:calc(16px*var(--sq));--ease:cubic-bezier(.2,.7,.2,1)}
+:root{--sk:#2a2f3b;--bg:#000;--kaart:#101013;--kaart2:#1a1a1f;--lijn:#27272e;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff6b6b;--rand:#5f6678;--links:#3caaff;--rechts:#ff7828;--r:calc(16px*var(--sq));--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
@@ -67,7 +67,7 @@ input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaa
 .kruis{position:absolute;inset:0;display:grid;grid-template:1fr 1fr 1fr/1fr 1fr 1fr;gap:10px;padding:16px;max-width:420px;max-height:420px;margin:auto}
 .kruis button{border-radius:calc(18px*var(--sq));display:grid;place-items:center;touch-action:none;padding:0}.kruis button svg{width:36px;height:36px}
 .kruis button.in{background:var(--acc);color:var(--op-acc)}
-.over{position:absolute;inset:0;background:rgba(13,15,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px;z-index:2}
+.over{position:absolute;inset:0;background:rgba(0,0,0,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px;z-index:2}
 .over b{font-size:22px;font-weight:600}.over p{color:var(--mut);max-width:32ch}
 .over button.hoofd{max-width:280px}
 #melding{margin:0 0 10px;padding:10px 14px;border-radius:calc(12px*var(--sq));background:#3a1518;border:1px solid #7a2a30;font-size:16px}
@@ -99,6 +99,11 @@ button.rood{color:var(--fout)}
 .skelet *{visibility:hidden}
 @keyframes skelet{to{opacity:.5}}
 .laadfout{padding:12px 16px}.laadfout p{color:var(--fout)}
+.papa button,.papa .bestand,.papa .terug,.papa .instel,.papa input[type=text]{font-size:20px}
+.papa .seg button,.papa .werk .knoppen button{font-size:18px;min-height:56px}
+.papa h1{font-size:28px}.papa p,.papa .mut,.papa .veld,.papa .instel small,.papa .schuif{font-size:18px}
+.papa button.hoofd{height:64px;font-size:22px}
+.papa #fwis{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -210,6 +215,10 @@ button.rood{color:var(--fout)}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
+// Geopend vanaf de pagina voor papa (/papa/spel, /papa/teken, /papa/foto): grotere tekst, Terug gaat naar /papa,
+// en wissen of overschrijven kan alleen bij tekeningen die op deze telefoon zelf zijn bewaard.
+const PAPA=location.pathname.startsWith("/papa/");
+if(PAPA){document.documentElement.classList.add("papa");document.querySelector(".terug").href="/papa"}
 const bewaard={lees(k,d){try{const v=localStorage.getItem("lkx."+k);return v===null?d:JSON.parse(v)}catch(e){return d}},zet(k,v){try{localStorage.setItem("lkx."+k,JSON.stringify(v))}catch(e){}}};
 let toastT;
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("zie");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("zie"),2800)}
@@ -239,13 +248,15 @@ function tab(t,schrijf){
   for(const b of $("tabs").children){b.classList.toggle("aan",b.dataset.t===t);b.setAttribute("aria-pressed",b.dataset.t===t)}
   for(const x of["spel","teken","foto"])$("t-"+x).hidden=t!==x;
   document.title={spel:"Spelen op de lichtkrant",teken:"Tekenen voor de lichtkrant",foto:"Foto op de lichtkrant"}[t];
-  if(schrijf)history.replaceState(null,"","/"+t);
+  if(schrijf)history.replaceState(null,"",(PAPA?"/papa/":"/")+t);
   if(t==="spel")kijkSpel();else if(t==="teken"){maat();lijst()}else openFoto()
 }
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t,true)});
 
 // ---------------------------------------------------------------- spel kiezen
 const keus=Object.assign({soort:0,spelers:1,niveau:1,muur:0,geluid:1},bewaard.lees("spel",{}));
+const vraagSoort=new URLSearchParams(location.search).get("soort");  // de knop Pong of Snake op de papa-pagina
+if(vraagSoort==="0"||vraagSoort==="1")keus.soort=+vraagSoort;
 function toonKeus(){
   $("pongKeus").hidden=keus.soort!==0;$("muurKeus").hidden=keus.soort!==1;
   $("tweeUitleg").hidden=keus.spelers!==2;$("niveauKeus").hidden=keus.soort===0&&keus.spelers===2;
@@ -499,17 +510,19 @@ async function zend(vak,toon){const f=new FormData();f.append("f",new Blob([best
 $("toon").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await zend(0,true);$("weg").hidden=false;toast("Je tekening staat op de lichtkrant.")}catch(x){fout(x)}b.disabled=false};
 $("weg").onclick=async()=>{try{await api("/api/teken/stop",true);$("weg").hidden=true;toast("De klok staat er weer.")}catch(e){fout(e)}};
 let vakken=[];
+const eigen=new Set(bewaard.lees("eigen",[]));  // vakken die deze telefoon zelf heeft gevuld
+const magWeg=i=>!PAPA||eigen.has(i);
 function bewaarTekst(){
-  const v=vakken.find(x=>x.i===vakNu);
+  const v=vakken.find(x=>x.i===vakNu&&magWeg(x.i));
   $("bewaar").textContent=v?"Werk bij":"Bewaar";
   $("bewaarT").textContent=v?`Je werkt aan “${v.n||"zonder naam"}”.`:vakken.length?`${vakken.length} van de 8 plekken gebruikt.`:"Je kunt 8 tekeningen bewaren op de lichtkrant zelf.";
 }
 $("bewaar").onclick=async e=>{
   const b=e.currentTarget;
-  let v=vakken.some(x=>x.i===vakNu)?vakNu:[1,2,3,4,5,6,7,8].find(i=>!vakken.some(x=>x.i===i));
+  let v=vakken.some(x=>x.i===vakNu&&magWeg(x.i))?vakNu:[1,2,3,4,5,6,7,8].find(i=>!vakken.some(x=>x.i===i));
   if(!v){toast("Alle 8 plekken zijn vol. Wis eerst een tekening.");return}
   b.disabled=true;
-  try{await zend(v,false);vakNu=v;klaar();await lijst();toast("Bewaard op de lichtkrant.")}catch(x){fout(x)}
+  try{await zend(v,false);vakNu=v;eigen.add(v);bewaard.zet("eigen",[...eigen]);klaar();await lijst();toast("Bewaard op de lichtkrant.")}catch(x){fout(x)}
   b.disabled=false;
 };
 const cache=bewaard.lees("mini2",{});try{localStorage.removeItem("lkx.mini")}catch(e){}  // "mini": daar konden oude kleuren in blijven staan
@@ -537,9 +550,9 @@ async function lijst(){
       const knop=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>f(b);k.append(b);return b};
       knop("Toon",async b=>{b.disabled=true;try{await api(`/api/teken/toon?i=${v.i}&duur=${duur}`,true);$("weg").hidden=false;toast(`“${v.n||"Zonder naam"}” staat op de lichtkrant.`)}catch(e){fout(e)}b.disabled=false});
       knop("Open",async()=>{try{const t=lees(await haal(v.i,v.s));onthoud(true);pal=t.pal;uitpak(t.pix);$("naam").value=t.naam;vakNu=v.i;toonPalet();teken();klaar();bewaarTekst();scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}catch(e){fout(e)}});
-      knop("Wis",async b=>{
+      if(magWeg(v.i))knop("Wis",async b=>{
         if(!b.dataset.zeker){b.dataset.zeker=1;b.textContent="Echt wissen?";setTimeout(()=>{delete b.dataset.zeker;b.textContent="Wis"},3500);return}
-        try{await api("/api/teken/wis?i="+v.i,true);delete cache[v.i];bewaard.zet("mini2",cache);if(vakNu===v.i)vakNu=-1;lijst()}catch(e){fout(e)}
+        try{await api("/api/teken/wis?i="+v.i,true);delete cache[v.i];bewaard.zet("mini2",cache);if(vakNu===v.i)vakNu=-1;eigen.delete(v.i);bewaard.zet("eigen",[...eigen]);lijst()}catch(e){fout(e)}
       }).className="rood";
       d.append(c,n,k);d.mini=c;return d;
     });

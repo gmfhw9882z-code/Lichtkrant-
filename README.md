@@ -26,6 +26,9 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Nieuwskoppen**: om de 5 minuten loopt er een kop van de [NOS](https://nos.nl/feeds) onder de klok langs, niet 's nachts en niet als daar iets anders staat.
 - **Klok in de kleur van de muziek** en **Jouw muziekweek**: de klok krijgt de kleur van de albumhoes, en op zondag om 12, 17 en 20 uur
   staan je meest gespeelde artiest en nummer van de week op het scherm (alleen op de lichtkrant zelf geteld).
+- **Pagina voor een huisgenoot**: `http://lichtkrant.local/papa` is dezelfde app zonder de instellingen (indeling, kleuren, plaatsen, wifi,
+  updates): wel berichten, effecten, spelen, tekenen, foto, meldingen bekijken, muziek bedienen en geluid. Het is geen slot: wie het gewone
+  adres opent, ziet alles.
 - **Herstartmelding**: start de lichtkrant vanzelf opnieuw op, dan staat in de app waarom en wanneer, met een knop om de gegevens te kopiëren.
 - **Spotify**: welk nummer er speelt: een draaiende plaat, de albumhoes met een voortgangsbalk, om en om, of onder de klok. Het volgende
   nummer staat erbij, de wachtrij kan op het scherm, en in de app zitten vorige, pauze en volgende.
