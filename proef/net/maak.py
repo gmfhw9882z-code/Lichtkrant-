@@ -69,6 +69,7 @@ for a in sys.argv:
         i = t.index('bool spVernieuw() {'); j = t.index('// ---------- albumhoes ophalen')
         assert t[i:j].count('veilig.useBuiltinCACertBundle();') == 2
         t = t[:i] + t[i:j].replace('veilig.useBuiltinCACertBundle();', 'veilig.setCACert(PROEF_CA);') + t[j:]
+        t = t.replace('veilig.useBuiltinCACertBundle();', 'veilig.setCACert(PROEF_CA);')  # ook de hoezen
         t = t.replace('#pragma once\n', '#pragma once\nstatic const char PROEF_CA[] = R"(' + ca + ')";\n', 1)
         open(f'{doel}/Extras.h', 'w').write(t)
 if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het schermbeeld opvragen (proef/tijd/proef.py)
@@ -92,4 +93,11 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
         assert h.count(a) == 1, a
         h = h.replace(a, b)
     open(f'{doel}/Scherm128.h', 'w').write(h)
+if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
+    ruilIn('Thuis.h', '1200000UL', '60000UL')
+    ruilIn('Thuis.h', '180000UL', '15000UL')
+    ruilIn('Extras2.h', 'NIEUWS_OM = 5UL * 60 * 1000', 'NIEUWS_OM = 25000')
+    ruilIn('Extras2.h', 'nieuwsBeurtOm = 180000', 'nieuwsBeurtOm = 20000')
+    ruilIn('Extras2.h', 'static uint32_t volgende = 90000;', 'static uint32_t volgende = 15000;')
+    ruilIn('Extras2.h', '(haalNieuws() ? 30UL * 60 * 1000 : 5UL * 60 * 1000)', '(haalNieuws() ? 20000 : 5000)')
 open(f'{doel}/{naam}.ino', 'w').write(s)
