@@ -4,24 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data:;connect-src 'self';base-uri 'none'">
+<meta name="description" content="Grote knoppen om een bericht op de lichtkrant te zetten.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Old Man Panel">
 <link rel="apple-touch-icon" href="data:image/png;base64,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">
 <title>Ultimate Old Man Control Panel</title>
 <style>
-:root{--bg:#000;--kaart:#161618;--tekst:#fff;--amber:#ffd000;--groen:#30e060;--rood:#ff5a50;--rand:#fff}
+:root{--sq:1}
+/* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
+@supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
+:root{--sk:#4a4a4e;--bg:#000;--kaart:#161618;--tekst:#fff;--amber:#ffd000;--groen:#30e060;--rood:#ff5a50;--rand:#fff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:none}
-body{margin:0;background:var(--bg);color:var(--tekst);font:700 30px/1.35 -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 14px max(40px,env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--tekst);font:700 28px/1.35 -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 14px max(40px,env(safe-area-inset-bottom))}
 main{max-width:640px;margin:0 auto}
-h1{font-size:46px;line-height:1.1;margin:10px 0 26px;color:var(--amber)}
-section{background:var(--kaart);border:3px solid #444;border-radius:26px;padding:20px 16px;margin-bottom:26px}
-h2{font-size:40px;line-height:1.15;margin:0 0 18px}
+h1{font-size:42px;line-height:1.1;margin:10px 0 26px;color:var(--amber)}
+section{background:var(--kaart);border:3px solid #444;border-radius:calc(26px*var(--sq));padding:20px 16px;margin-bottom:26px}
+h2{font-size:42px;line-height:1.15;margin:0 0 18px}
 p{margin:0 0 16px}
-textarea{width:100%;min-height:190px;font:inherit;font-size:36px;color:var(--tekst);background:#000;border:4px solid var(--rand);border-radius:20px;padding:16px;resize:none}
+textarea{width:100%;min-height:190px;font:inherit;font-size:34px;color:var(--tekst);background:#000;border:4px solid var(--rand);border-radius:calc(20px*var(--sq));padding:16px;resize:none}
 textarea:focus{outline:6px solid var(--amber);border-color:var(--amber)}
 .tel{color:var(--tekst);font-size:28px;text-align:left;margin:8px 0 16px}
-button{max-width:100%;font:inherit;font-weight:800;font-size:36px;line-height:1.15;border:0;border-radius:24px;padding:24px 14px;width:100%;min-height:120px;color:#000;background:var(--amber);cursor:pointer}
+button{max-width:100%;font:inherit;font-weight:800;font-size:34px;line-height:1.15;border:0;border-radius:calc(24px*var(--sq));padding:24px 14px;width:100%;min-height:120px;color:#000;background:var(--amber);cursor:pointer}
 button:active{opacity:.6}
 button:focus-visible{outline:6px solid #fff;outline-offset:4px}
 button.stil{background:#4a4a4e;color:var(--tekst);margin-top:16px;border:3px solid #fff}
@@ -31,23 +36,27 @@ button.stil{background:#4a4a4e;color:var(--tekst);margin-top:16px;border:3px sol
 #geluid{display:flex;align-items:center;justify-content:center;text-align:center;min-height:170px;font-size:42px}
 #geluid.aan{background:var(--groen);color:#000}
 #geluid.uit{background:#ff5a50;color:#000}
-#nu{margin:0 0 18px;word-break:break-word;font-size:32px}
+#nu{margin:0 0 18px;word-break:break-word;font-size:34px}
 #nu b{color:var(--amber)}
 .kleuren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 22px}
-.kleuren button{min-height:110px;height:110px;padding:0;border-radius:24px;border:5px solid #000;background:var(--c);font-size:28px;color:#000;display:flex;align-items:center;justify-content:center}
+.kleuren button{min-height:110px;height:110px;padding:0;border-radius:calc(24px*var(--sq));border:5px solid #000;background:var(--c);font-size:28px;color:#000;display:flex;align-items:center;justify-content:center}
 .kleuren button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 6px #000 inset,0 0 0 4px #fff}
 .kleuren .rb{grid-column:1/-1;background:conic-gradient(#f33,#fd0,#3e6,#49f,#c5f,#f33)}
 details{margin:0 0 20px}
-summary{font-size:34px;font-weight:800;padding:20px 8px;cursor:pointer;min-height:90px;background:#4a4a4e;border-radius:20px;border:3px solid #888}
+summary{font-size:34px;font-weight:800;padding:20px 8px;cursor:pointer;min-height:90px;background:#4a4a4e;border-radius:calc(20px*var(--sq));border:3px solid #888}
 details[open] summary{margin-bottom:16px}
 .emo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.emo button{font-size:60px;min-height:110px;padding:0;background:#4a4a4e;border-radius:20px}
+.emo button{font-size:60px;min-height:110px;padding:0;background:#4a4a4e;border-radius:calc(20px*var(--sq))}
 .emo button[aria-pressed=true]{background:#fff;outline:6px solid var(--amber)}
 .fx{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:20px}
 .fx button{font-size:min(34px,7.4vw);min-width:0;min-height:130px;padding:12px;background:#4a4a4e;color:#fff;border:3px solid #fff;display:flex;align-items:center;gap:12px;text-align:left;overflow-wrap:anywhere}
-.fx button b{font-size:64px;display:block;line-height:1;font-weight:400}
-#melding{min-height:60px;font-size:34px;margin-top:6px;text-align:center;position:sticky;bottom:10px;background:#000;border-radius:16px;padding:6px}
+.fx button b{font-size:60px;display:block;line-height:1;font-weight:400}
+#melding{min-height:60px;font-size:34px;margin-top:6px;text-align:center;position:sticky;bottom:10px;background:#000;border-radius:calc(16px*var(--sq));padding:6px}
 .goed{color:var(--groen)}#melding:empty{min-height:0;padding:0;background:none}.fout{color:var(--rood)}
+.skelet{color:transparent!important;background:var(--sk);border-color:transparent;border-radius:calc(6px*var(--sq));-webkit-user-select:none;user-select:none;animation:skelet 1.4s ease-in-out infinite alternate}
+.skelet *{visibility:hidden}
+@keyframes skelet{to{opacity:.5}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
@@ -56,7 +65,7 @@ details[open] summary{margin-bottom:16px}
 
 <section aria-labelledby="k1">
 <h2 id="k1">Bericht op de lichtkrant</h2>
-<p id="nu">Even kijken...</p>
+<div id="nu" role="status"><span class="skelet" aria-hidden="true">Er staat nu geen bericht van jou op de lichtkrant.</span></div>
 <label for="tekst" class="tel" style="display:block">Typ hier je bericht:</label>
 <textarea id="tekst" autocomplete="off"></textarea>
 <div class="tel"><span id="tel">0</span> van 100 tekens</div>
@@ -84,7 +93,7 @@ details[open] summary{margin-bottom:16px}
 
 <section aria-labelledby="k2">
 <h2 id="k2">Geluid</h2>
-<button id="geluid" type="button" class="uit" aria-pressed="false">Even kijken...</button>
+<button id="geluid" type="button" class="skelet" aria-label="Geluid, even geduld">Geluid staat UIT — tik om aan te zetten</button>
 </section>
 
 <div id="melding" role="status" aria-live="polite"></div>
@@ -131,7 +140,8 @@ function vraag(pad,body){
 }
 function toonGeluid(){
   var b=$('geluid');
-  if(gl===null){b.textContent='Geluid: onbekend';return}
+  b.removeAttribute('aria-label');
+  if(gl===null){b.className='uit';b.textContent='Geluid: onbekend. Tik om het nog eens te proberen';return}
   b.className=gl?'aan':'uit';b.setAttribute('aria-pressed',gl?'true':'false');
   b.textContent=gl?'Geluid staat AAN \u2014 tik om uit te zetten':'Geluid staat UIT \u2014 tik om aan te zetten';
 }
@@ -143,7 +153,12 @@ function status(){
     var fe=s.effect?' Animatie: '+s.effect+'.':'';
     if(s.actief){n.appendChild(document.createTextNode('Nu te zien: '));var b=document.createElement('b');b.textContent=s.tekst.trim();n.appendChild(b);n.appendChild(document.createTextNode((/[.!?…]$/.test(b.textContent)?'':'.')+fe))}
     else n.textContent='Er staat nu geen bericht van jou op de lichtkrant.'+fe;
-  }).catch(function(){$('nu').textContent='Geen verbinding met de lichtkrant. Zit je telefoon op de wifi thuis?'});
+  }).catch(function(){
+    var n=$('nu');if(n.querySelector('button'))return;
+    n.textContent='Geen verbinding met de lichtkrant. Zit je telefoon op de wifi thuis?';
+    var b=document.createElement('button');b.type='button';b.className='stil';b.textContent='Opnieuw proberen';b.addEventListener('click',function(){mld('Even kijken...',true);status()});n.appendChild(b);
+    if(gl===null)toonGeluid();
+  });
 }
 $('tekst').addEventListener('input',function(){var v=Array.from(this.value);if(v.length>100)this.value=v.slice(0,100).join('');$('tel').textContent=tel(this.value)});kleurKnoppen();emojiKnoppen();effecten();
 Array.prototype.forEach.call(document.querySelectorAll('.duur button'),function(b){

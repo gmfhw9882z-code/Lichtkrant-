@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0f14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data:;connect-src 'self' ws:;form-action 'self';base-uri 'none'">
+<meta name="description" content="Speel Pong of Snake op de lichtkrant, of teken er zelf een plaatje voor.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Lichtkrant: spelen en tekenen</title>
 <style>
-:root{--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff6b6b;--rand:#5f6678;--links:#3caaff;--rechts:#ff7828;--r:16px;--ease:cubic-bezier(.2,.7,.2,1)}
+:root{--sq:1}
+/* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
+@supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
+:root{--sk:#2a2f3b;--bg:#0d0f14;--kaart:#171a22;--kaart2:#1f232d;--lijn:#2a2f3b;--tekst:#eef1f6;--mut:#9aa3b2;--acc:#ffb020;--acc-druk:#e89a10;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff6b6b;--rand:#5f6678;--links:#3caaff;--rechts:#ff7828;--r:calc(16px*var(--sq));--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
@@ -23,63 +28,68 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stro
 .kaart{background:var(--kaart);border:1px solid var(--lijn);border-radius:var(--r);padding:16px;margin:12px 0}
 .veld{margin:16px 0 8px;font-size:14px;color:var(--mut)}.kaart>.veld:first-child{margin-top:0}
 .rij{display:flex;gap:8px;align-items:center}
-button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:8px 12px;min-height:44px;cursor:pointer;touch-action:manipulation;transition:transform .08s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
+button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:8px 12px;min-height:44px;cursor:pointer;touch-action:manipulation;transition:transform .08s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:active{transform:scale(.97)}
 button:disabled{opacity:.45}
-button.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border:0;font-weight:600;font-size:17px;height:52px;margin-top:16px}
+button.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border:0;font-weight:600;font-size:16px;height:52px;margin-top:16px}
 button.hoofd:active{background:var(--acc-druk)}
-.seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:4px;gap:4px}
-.seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:8px;color:var(--mut);min-height:40px}
+.seg{display:flex;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:calc(8px*var(--sq));color:var(--mut);min-height:44px}
 .seg button.aan{background:var(--acc);color:var(--op-acc);font-weight:500}
 .top .seg{min-width:190px}
-.instel{display:flex;align-items:center;gap:12px;margin-top:16px}.instel .t{flex:1}.instel small{display:block;color:var(--mut);font-size:13px}
-.knop{position:relative;width:52px;height:32px;flex:none}.knop input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:1}
-.knop span{position:absolute;inset:0;background:#3a3f4b;border-radius:16px;transition:background-color .2s var(--ease)}
-.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .2s var(--ease)}
+.instel{display:flex;align-items:center;gap:12px;margin-top:16px}.instel .t{flex:1}.instel small{display:block;color:var(--mut);font-size:14px}
+.knop{position:relative;width:52px;height:44px;flex:none}.knop input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:1}
+.knop span{position:absolute;inset:6px 0;background:#3a3f4b;border-radius:calc(9px*var(--sq));transition:background-color .2s var(--ease)}
+.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:calc(8px*var(--sq));transition:transform .2s var(--ease)}
 .knop input:checked+span{background:var(--acc)}.knop input:checked+span:before{transform:translateX(20px)}
 .knop input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
-input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:12px;padding:11px 12px;min-height:44px;appearance:none;-webkit-appearance:none}
-#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;padding:12px 16px;border-radius:22px;font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:30;max-width:calc(100vw - 32px);text-align:center}
+input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:11px 12px;min-height:44px;appearance:none;-webkit-appearance:none}
+#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;padding:12px 16px;border-radius:calc(22px*var(--sq));font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:30;max-width:calc(100vw - 32px);text-align:center}
 #toast.zie{opacity:1;transform:translateX(-50%)}
+.alleenlezer{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* spel */
 .keus{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.keus button{padding:12px;text-align:left;display:flex;flex-direction:column;gap:8px;border-radius:14px}
+.keus button{padding:12px;text-align:left;display:flex;flex-direction:column;gap:8px;border-radius:calc(14px*var(--sq))}
 .keus button.aan{border-color:var(--acc);background:#2a2214}
-.keus canvas{width:100%;aspect-ratio:2/1;background:#050507;border-radius:8px;display:block}
+.keus canvas{width:100%;aspect-ratio:2/1;background:#050507;border-radius:calc(8px*var(--sq));display:block}
 .keus b{font-weight:500}
 .nu{border-color:#5a4415;background:#211c12}
 #veld{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #veld .top{padding:8px 0}
 #stand{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1;text-align:center}
-#wie{text-align:center;min-height:22px;margin:2px 0 10px;color:var(--mut);font-size:15px}
-#pad{flex:1;min-height:0;position:relative;border-radius:20px;background:var(--kaart);border:1px solid var(--lijn);touch-action:none;overflow:hidden}
+#wie{text-align:center;min-height:22px;margin:2px 0 10px;color:var(--mut);font-size:16px}
+#pad{flex:1;min-height:0;position:relative;border-radius:calc(20px*var(--sq));background:var(--kaart);border:1px solid var(--lijn);touch-action:none;overflow:hidden}
 #pad:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#bat{position:absolute;left:50%;width:min(56%,220px);height:22%;margin-left:calc(min(56%,220px)/-2);top:39%;border-radius:18px;background:var(--links);opacity:.9;pointer-events:none}
+#bat{position:absolute;left:50%;width:min(56%,220px);height:22%;margin-left:calc(min(56%,220px)/-2);top:39%;border-radius:calc(18px*var(--sq));background:var(--links);opacity:.9;pointer-events:none}
 #pad .hint{position:absolute;left:16px;right:16px;bottom:16px;text-align:center;color:var(--mut);font-size:14px;pointer-events:none}
 .kruis{position:absolute;inset:0;display:grid;grid-template:1fr 1fr 1fr/1fr 1fr 1fr;gap:10px;padding:16px;max-width:420px;max-height:420px;margin:auto}
-.kruis button{border-radius:18px;display:grid;place-items:center;touch-action:none;padding:0}.kruis button svg{width:36px;height:36px}
+.kruis button{border-radius:calc(18px*var(--sq));display:grid;place-items:center;touch-action:none;padding:0}.kruis button svg{width:36px;height:36px}
 .kruis button.in{background:var(--acc);color:var(--op-acc)}
 .over{position:absolute;inset:0;background:rgba(13,15,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px;z-index:2}
 .over b{font-size:22px;font-weight:600}.over p{color:var(--mut);max-width:32ch}
 .over button.hoofd{max-width:280px}
-#melding{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#3a1518;border:1px solid #7a2a30;font-size:15px}
+#melding{margin:0 0 10px;padding:10px 14px;border-radius:calc(12px*var(--sq));background:#3a1518;border:1px solid #7a2a30;font-size:16px}
 /* tekenen */
 #doek{width:100%;aspect-ratio:2/1;display:block;touch-action:none;border-radius:4px;cursor:crosshair}
-.paneel{background:#050507;border-radius:12px;padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222;margin:8px 0}
-.gereed{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.paneel{background:#050507;border-radius:calc(12px*var(--sq));padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222;margin:8px 0}
+.gereed{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
 .gereed button{padding:0;display:grid;place-items:center;min-height:44px}
 .gereed button.aan{border-color:var(--acc);background:#2a2214;color:var(--acc)}
-.palet{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:12px}
-.palet button{padding:0;min-height:0;aspect-ratio:1;border-radius:10px;border:2px solid var(--lijn)}
+.palet{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin-top:12px}
+.palet button{padding:0;min-height:44px;border-radius:calc(10px*var(--sq));border:2px solid var(--lijn)}
 .palet button.aan{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .lijst{display:flex;flex-direction:column;gap:8px}
-.werk{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center;background:var(--kaart2);border:1px solid var(--lijn);border-radius:12px;padding:8px}
-.werk canvas{width:96px;height:48px;border-radius:6px;background:#050507;display:block}
+.werk{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center;background:var(--kaart2);border:1px solid var(--lijn);border-radius:calc(12px*var(--sq));padding:8px}
+.werk canvas{width:96px;height:48px;border-radius:calc(6px*var(--sq));background:#050507;display:block}
 .werk .naam{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .werk .knoppen{grid-column:1/-1;display:flex;gap:8px}.werk .knoppen button{flex:1;font-size:14px;padding:0 8px;background:var(--kaart)}
 button.rood{color:var(--fout)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.skelet{color:transparent!important;background:var(--sk);border-color:transparent;border-radius:calc(6px*var(--sq));-webkit-user-select:none;user-select:none;animation:skelet 1.4s ease-in-out infinite alternate}
+.skelet *{visibility:hidden}
+@keyframes skelet{to{opacity:.5}}
+.laadfout{padding:12px 16px}.laadfout p{color:var(--fout)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -92,6 +102,7 @@ button.rood{color:var(--fout)}
   <section id="t-spel" hidden>
     <h1>Spelen op de lichtkrant</h1>
     <p class="mut">Je telefoon is de controller. Kijk naar de lichtkrant, niet naar je telefoon.</p>
+    <div class="kaart laadfout" id="spelFout" role="alert" hidden><p id="spelFoutT"></p><button type="button" id="spelWeer">Opnieuw proberen</button></div>
     <div class="kaart nu" id="bezig" hidden>
       <h2 id="bezigT"></h2>
       <div class="rij"><button id="mee" style="flex:1">Meedoen</button><button id="stopAnder" class="rood">Stop het spel</button></div>
@@ -229,11 +240,12 @@ toonKeus();
 let stand0=null;
 async function kijkSpel(stil){
   try{
-    const j=stand0=await api("/api/spel");
+    const j=stand0=await api("/api/spel");$("spelFout").hidden=true;
     $("bezig").hidden=!j.aan;
     if(j.aan)$("bezigT").textContent="Er staat al een spel aan: "+(j.soort?"Snake":j.spelers>1?"Pong voor twee":"Pong");
-  }catch(e){if(stil!==true)fout(e)}
+  }catch(e){if(stil!==true){$("spelFoutT").textContent=e.message;$("spelFout").hidden=false}}
 }
+$("spelWeer").onclick=()=>kijkSpel();
 // Wie de keuzepagina al open heeft, ziet vanzelf dat iemand anders een spel start (speler 2), ook na een gemiste vraag.
 setInterval(()=>{if(!open&&document.visibilityState==="visible"&&!$("t-spel").hidden)kijkSpel(true)},3000);
 $("start").onclick=async e=>{
@@ -482,7 +494,8 @@ async function haal(i,s){  // tekening ophalen; wat we al kennen komt uit het ge
 }
 let beurt=0;
 async function lijst(){
-  const mijn=++beurt;
+  const mijn=++beurt,w=$("werken");w.setAttribute("aria-busy","true");
+  if(!w.querySelector(".werk:not(.skelet)"))w.innerHTML='<span class="alleenlezer" role="status">Tekeningen laden</span>'+'<div class="werk skelet" style="height:118px" aria-hidden="true"></div>'.repeat(2);
   try{
     const j=await api("/api/teken/lijst");if(mijn!==beurt)return;
     vakken=j.vakken.filter(x=>x.i>0);$("weg").hidden=j.nu<0;
@@ -509,7 +522,11 @@ async function lijst(){
       for(let p=0;p<B*H;p++){const b=t.pix[p>>1],k=r[p&1?b&15:b>>4];im.data.set([k[0],k[1],k[2],255],p*4)}
       g.putImageData(im,0,0);
     }
-  }catch(e){if(mijn===beurt)fout(e)}
+  }catch(e){
+    if(mijn!==beurt)return;
+    if(w.querySelector(".werk:not(.skelet)")){fout(e);return}  // wat er al stond blijft staan
+    const p=document.createElement("p"),k=document.createElement("button");p.textContent=e.message;p.style.color="var(--fout)";p.setAttribute("role","alert");k.textContent="Opnieuw proberen";k.onclick=()=>lijst();w.replaceChildren(p,k);
+  }finally{if(mijn===beurt)w.removeAttribute("aria-busy")}
 }
 (function vorig(){  // verder waar je was
   const v=bewaard.lees("vel",null);
