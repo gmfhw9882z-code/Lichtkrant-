@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Maakt 03_Lichtkrant/Pagina.h uit index.html (ingepakt met gzip, zodat hij snel laadt).
 Alleen nodig als je index.html zelf aanpast:  python3 maak_pagina.py"""
-import gzip, hashlib, os
+import hashlib, os, sys
 
 hier = os.path.dirname(os.path.abspath(__file__))
-html = open(os.path.join(hier, "index.html"), "rb").read()
-gz = gzip.compress(html, compresslevel=9, mtime=0)
+sys.path.insert(0, os.path.join(hier, "..", "tools"))
+from pakin import pak
+
+html, gz = pak(os.path.join(hier, "index.html"))
 etag = '"' + hashlib.sha1(html).hexdigest()[:12] + '"'
 regels = []
 for i in range(0, len(gz), 20):

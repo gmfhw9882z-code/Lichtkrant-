@@ -3,7 +3,7 @@
 ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laat zien, met een telefoon-app.
 
 - `03_Lichtkrant/` de schets voor de Arduino IDE (board "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS").
-- `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h`.
+- `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h` (eerst eenmalig: `npm ci --prefix tools` en `pip install zopfli==0.4.3`).
 - `extra-app/` de pagina voor de spellen, het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify, spellen) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
