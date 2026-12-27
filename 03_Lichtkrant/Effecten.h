@@ -19,10 +19,11 @@
 // Volgorde niet veranderen: de nummers staan in de app, op papa's pagina en in bewaarde instellingen.
 enum { EF_VUURWERK, EF_CONFETTI, EF_BALLONNEN, EF_EMOJI, EF_STERREN, EF_DISCO, EF_BUBBELS, EF_SNEEUW, EF_PIEMEL,
        EF_HARTJES, EF_REGENBOOG, EF_OPTOCHT, EF_HELI, EF_GLITTER, EF_RAKET, EF_UFO, EF_VISSEN, EF_VLINDERS, EF_KRINGEN, EF_MATRIX,
-       EF_VUUR, EF_AANTAL };
+       EF_VUUR, EF_EIGEN, EF_SPRING,
+       EF_AANTAL };  // 5.66: eigen = een emoji met zelf gekozen richting en snelheid, spring = een grote emoji die over het scherm stuitert
 static const char *const EF_NAAM[EF_AANTAL] = {"vuurwerk", "confetti", "ballonnen", "emoji-regen", "sterrenhemel", "disco", "bubbels",
                                                "sneeuw", "piemel", "hartjes", "regenboog", "optocht", "helikopter", "glitter",
-                                               "raket", "ufo", "vissen", "vlinders", "kringen", "matrix", "vuur"};
+                                               "raket", "ufo", "vissen", "vlinders", "kringen", "matrix", "vuur", "eigen", "spring"};
 
 // Voertuigen voor de optocht en de helikopter (de tekeningen staan in het hoofdbestand).
 // wat: 0 ambulance, 1 brandweer, 2 politie, 3 Lifeliner. Geeft false voor een doorzichtig punt.
@@ -37,6 +38,8 @@ class Effect {
   static const int BAND = 8;
   struct P { float x, y, vx, vy, t0; uint8_t soort, kleur, a, b; };
   uint8_t soort = 0, emoji = 255;
+  // Alleen voor EF_EIGEN: richting 0 = naar rechts, dan steeds een achtste slag met de klok mee; snelheid 1 rustig, 2 gewoon, 3 snel
+  uint8_t richting = 0, snelheid = 2;
 
   bool actief() const { return p_ != nullptr; }
   // keer: zo vaak achter elkaar (0 = doorlopend, voor de jaarwisseling). hoogte: het vuurwerk spat boven deze rij uiteen.
@@ -110,6 +113,13 @@ class Effect {
   int H = 64, by_ = 0, teller_ = 0;
   bool gestart_ = false;
 
+  // Kleur van een letter uit een emoji-tekening als 0xRRGGBB, 0xFF000000 = doorzichtig
+  static uint32_t emojiRgb(char l) {
+    const char *pos = strchr(EMOJI_LETTERS, l);
+    if (l == '.' || !pos) return 0xFF000000u;
+    int n = pos - EMOJI_LETTERS;
+    return (uint32_t)EMOJI_RGB[n][0] << 16 | (uint32_t)EMOJI_RGB[n][1] << 8 | EMOJI_RGB[n][2];
+  }
   static float rnd(float a, float b) { return a + (EF_RND() % 1000) / 1000.0f * (b - a); }
   static float zacht(float x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); }
 
@@ -255,6 +265,10 @@ class Effect {
         for (int i = 0; i < 56; i++)
           nieuw((i * 37 % 43) * 3, rnd(-12, 0), 0, rnd(42, 80), 1, 0, (uint8_t)rnd(7, 18), 0, rnd(0, 2.6f));
         break;
+      case EF_EIGEN: eigenBegin(); break;
+      case EF_SPRING:  // drie dezelfde achter elkaar; de eerste meteen
+        for (int i = 0; i < 3; i++) nieuw(-10, 0, 0, 0, 1, 0, 0, emoji < EMOJI_AANTAL ? emoji : 0, i * 0.35f);
+        break;
       default: break;
     }
   }
@@ -277,6 +291,8 @@ class Effect {
         return leeft() && t_ < 9;
       case EF_BALLONNEN: return omhoog(dt, -26);
       case EF_HARTJES: return omhoog(dt, -16);
+      case EF_EIGEN: return eigen(dt);
+      case EF_SPRING: return t_ < 151 / 48.0f + 0.7f;
       case EF_EMOJI:
       case EF_SNEEUW:
         for (int i = 0; i < MAXP; i++) {
@@ -367,6 +383,59 @@ class Effect {
     }
     return false;
   }
+  // ---------- eigen effect: een zwerm van een emoji die in een richting over het scherm vliegt, om de vier een grote.
+  // x en y zijn het midden van het plaatje, vx en vy de richting met de snelheid erin.
+  void eigenBegin() {
+    static const int8_t RX[8] = {10, 7, 0, -7, -10, -7, 0, 7}, RY[8] = {0, 7, 10, 7, 0, -7, -10, -7};
+    static const uint8_t V[3] = {20, 34, 56};
+    float dx = RX[richting & 7] / 10.0f, dy = RY[richting & 7] / 10.0f;
+    float v = V[(snelheid < 1 ? 1 : snelheid > 3 ? 3 : snelheid) - 1];
+    float ver = fabsf(dx) * 64 + fabsf(dy) * 32 + 8;    // van het midden tot net buiten beeld
+    float zij = fabsf(dy) * 64 + fabsf(dx) * 32 - 5;    // halve breedte van de baan, dwars op de richting
+    uint8_t e = emoji < EMOJI_AANTAL ? emoji : (uint8_t)(EF_RND() % 32);
+    for (int i = 0; i < 16; i++) {
+      float d = ((i * 37 + 11) % 101 / 50.0f - 1) * zij;
+      nieuw(64 - dx * ver - dy * d, 32 - dy * ver + dx * d, dx * v, dy * v, 1, 0, (uint8_t)(i % 4 == 0), e, i * 6.0f / v);
+    }
+  }
+  bool eigen(float dt) {
+    for (int i = 0; i < MAXP; i++) {
+      P &e = p_[i];
+      if (!e.soort || t_ < e.t0) continue;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      float lx = fabsf(e.vx), ly = fabsf(e.vy), len = sqrtf(lx * lx + ly * ly);
+      if (((e.x - 64) * e.vx + (e.y - 32) * e.vy) / len > (lx * 64 + ly * 32) / len + 9) e.soort = 0;
+    }
+    return leeft();
+  }
+  void tekenEigen() {
+    for (int i = 0; i < MAXP; i++) {
+      P &e = p_[i];
+      if (!e.soort || t_ < e.t0) continue;
+      const char *const *spr = EMOJI_SPR[e.b];
+      int m = e.a ? 2 : 1;
+      float deining = sinf(t_ * 5 + i) * 1.5f, len = sqrtf(e.vx * e.vx + e.vy * e.vy);
+      plaatje(7 * m, 7 * m, e.x - 3.5f * m - e.vy / len * deining, e.y - 3.5f * m + e.vx / len * deining,
+              [spr, m](int c, int r) -> uint32_t { return emojiRgb(spr[r / m][c / m]); });
+    }
+  }
+
+  // ---------- spring: een emoji van 21 bij 21 die in drie steeds lagere sprongen van links naar rechts stuitert
+  void tekenSpring() {
+    for (int i = 0; i < 3; i++) {
+      P &e = p_[i];
+      if (!e.soort || t_ < e.t0) continue;
+      float t = t_ - e.t0, x = -21 + t * 48, deel = t / 1.03f;
+      if (x > 128) continue;
+      int sprong = (int)deel;
+      float f = deel - sprong, hoog = sprong == 0 ? 40 : sprong == 1 ? 28 : 18;
+      float y = 43 - hoog * 4 * f * (1 - f);
+      const char *const *spr = EMOJI_SPR[e.b];
+      plaatje(21, 21, x, y, [spr](int c, int r) -> uint32_t { return emojiRgb(spr[r / 3][c / 3]); });
+    }
+  }
+
   // ---------- raket: staat te trillen, gaat dan omhoog. soort 1 vuur, 2 rook
   float raketY() const { float u = t_ - 1.3f; return u <= 0 ? 40 : 40 - u * u * 22; }
   bool raket(float dt) {
@@ -527,14 +596,11 @@ class Effect {
           P &e = p_[i];
           if (!e.soort || t_ < e.t0) continue;
           const char *const *spr = EMOJI_SPR[e.b];
-          plaatje(7, 7, e.x, e.y, [spr](int c, int r) -> uint32_t {
-            const char *pos = strchr(EMOJI_LETTERS, spr[r][c]);
-            if (spr[r][c] == '.' || !pos) return 0xFF000000u;
-            int n = pos - EMOJI_LETTERS;
-            return (uint32_t)EMOJI_RGB[n][0] << 16 | (uint32_t)EMOJI_RGB[n][1] << 8 | EMOJI_RGB[n][2];
-          });
+          plaatje(7, 7, e.x, e.y, [spr](int c, int r) -> uint32_t { return emojiRgb(spr[r][c]); });
         }
         break;
+      case EF_EIGEN: tekenEigen(); break;
+      case EF_SPRING: tekenSpring(); break;
       case EF_STERREN:
       case EF_GLITTER:
         for (int i = 0; i < MAXP; i++) {

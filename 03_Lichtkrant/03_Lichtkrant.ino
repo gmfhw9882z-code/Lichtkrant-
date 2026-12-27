@@ -108,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.66 (27 dec)"
+#define VERSIE "5.67 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -2834,10 +2834,12 @@ void stopEffect() {
   laagOpruimen();
 }
 // Speelt over wat er staat heen, "keer" maal achter elkaar, en is daarna vanzelf weg.
-bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1) {
+bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1, uint8_t richting = 0, uint8_t snelheid = 2) {
   if (soort >= EF_AANTAL) return false;
   effNu->eind();
   effNu = &effEff;
+  effEff.richting = richting;
+  effEff.snelheid = snelheid;
   effectAan = ramVrij() >= 22000 && effEff.begin(soort, emo, keer ? keer : 1) && laagKlaarzetten();
   effectSoort = effectAan ? soort : -1;
   if (!effectAan) { effEff.eind(); laagOpruimen(); }
@@ -4476,14 +4478,14 @@ void apiBericht() {
 }
 
 // Effecten (versie 5.46): soort 0 vuurwerk, 1 confetti, 2 ballonnen, 3 emoji-regen, 4 sterrenhemel, 5 disco, 6 bubbels, 7 sneeuw.
-// duur in seconden (0 = tot je stopt), emoji 0-34 (alleen bij emoji-regen; leeg = allerlei).
+// keer 1-10, emoji 0-34 (bij emoji-regen en eigen; leeg = allerlei), richting 0-7 en snelheid 1-3 (alleen eigen).
 void apiEffect() {
   int soort = server.arg("soort").toInt();
   if (!server.hasArg("soort") || soort < 0 || soort >= EF_AANTAL) { stuurFout("onbekend effect"); return; }
   int keer = argGetal("keer", 1, 10, 1);
   int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
   if (emo < 0 || emo >= EMOJI_AANTAL) emo = 255;
-  if (!startEffect(soort, emo, keer)) { stuurFout("geen geheugen vrij"); return; }
+  if (!startEffect(soort, emo, keer, argGetal("richting", 0, 7, 0), argGetal("snelheid", 1, 3, 2))) { stuurFout("geen geheugen vrij"); return; }
   stuurOk();
 }
 void apiEffectStop() { stopEffect(); stuurOk(); }
@@ -4682,6 +4684,8 @@ String bouwPlan() {
     jsVeld(o, "rtttl", prefs.getString(k, "").c_str(), true);
     snprintf(k, sizeof(k), "d%d", i);
     jsGetal(o, "duur", prefs.getInt(k, 60), true);
+    snprintf(k, sizeof(k), "x%d", i);
+    jsVeld(o, "fx", prefs.getString(k, "").c_str(), true);
     o += '}';
   }
   prefs.end();
@@ -4710,6 +4714,7 @@ void apiStart() {
 
 // Nieuw ingepland bericht: modus (1 eenmalig, 2 elke dag, 3 elk jaar), datum JJJJ-MM-DD, tijd UU:MM,
 // tekst, kleur, rtttl, duur (seconden). i = -1: eerste vrije plek.
+// fx (5.66, mag leeg): "soort,emoji,richting,snelheid,keer,geheim". soort -1 = geen effect; geheim 1 = de app verbergt de tekst.
 void apiPlan() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   int i = server.hasArg("i") ? server.arg("i").toInt() : -1;
@@ -4732,6 +4737,8 @@ void apiPlan() {
   ok = ok && bewaarTekst(prefs, k, server.arg("kleur").substring(0, 11));
   snprintf(k, sizeof(k), "r%d", i);
   ok = ok && bewaarTekst(prefs, k, server.arg("rtttl").substring(0, MAX_MELODIE));
+  snprintf(k, sizeof(k), "x%d", i);
+  ok = ok && bewaarTekst(prefs, k, server.arg("fx").substring(0, 23));
   snprintf(k, sizeof(k), "d%d", i);
   if (ok && !prefs.putInt(k, server.arg("duur").toInt())) { ok = false; opslagFoutTotaal++; }
   prefs.end();
@@ -4756,7 +4763,8 @@ void apiPlanWis() {
   stuurOk();
 }
 
-// Elke minuut: is er een ingepland bericht voor nu? (Staat de lichtkrant op dat moment uit, dan wordt hij overgeslagen.)
+// Elke minuut: is er een ingepland bericht voor nu? Staat de lichtkrant op dat moment uit, dan wordt hij overgeslagen.
+// Behalve een eenmalig bericht met een effect of geheim (een verrassing): dat komt tot 12 uur later alsnog.
 void controleerPlanning() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   if (!tijdGeldig()) return;
@@ -4768,7 +4776,21 @@ void controleerPlanning() {
   laatstePlanMinuut = sleutel;
   for (int i = 0; i < MAX_PLAN; i++) {
     const Plan &p = plan[i];
-    if (p.modus == P_UIT || p.uur != t.tm_hour || p.minuut != t.tm_min) continue;
+    if (p.modus == P_UIT) continue;
+    char k[5];
+    bool inhalen = false;
+    if (p.modus == P_EENMALIG) {
+      struct tm g = {};
+      g.tm_year = p.jaar - 1900; g.tm_mon = p.maand - 1; g.tm_mday = p.dag; g.tm_hour = p.uur; g.tm_min = p.minuut; g.tm_isdst = -1;
+      long teLaat = (long)(nu - mktime(&g));
+      if (teLaat >= 60 && teLaat < 12 * 3600) {
+        snprintf(k, sizeof(k), "x%d", i);
+        prefs.begin("plan", true);
+        inhalen = prefs.getString(k, "").length() > 0;
+        prefs.end();
+      }
+    }
+    if (!inhalen && (p.uur != t.tm_hour || p.minuut != t.tm_min)) continue;
     bool weekdag = false;
     if (p.modus == P_ELKE_WEEK) {
       struct tm g = {};
@@ -4776,11 +4798,10 @@ void controleerPlanning() {
       mktime(&g);  // vult de weekdag in
       weekdag = g.tm_wday == t.tm_wday;
     }
-    bool nuDoen = p.modus == P_ELKE_DAG || weekdag ||
+    bool nuDoen = inhalen || p.modus == P_ELKE_DAG || weekdag ||
                   (p.modus == P_ELK_JAAR && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday) ||
                   (p.modus == P_EENMALIG && p.jaar == t.tm_year + 1900 && p.maand == t.tm_mon + 1 && p.dag == t.tm_mday);
     if (!nuDoen) continue;
-    char k[5];
     prefs.begin("plan", true);
     snprintf(k, sizeof(k), "t%d", i);
     String tekst = prefs.getString(k, "");
@@ -4790,10 +4811,16 @@ void controleerPlanning() {
     String rtttl = prefs.getString(k, "");
     snprintf(k, sizeof(k), "d%d", i);
     long duur = prefs.getInt(k, 60);
+    snprintf(k, sizeof(k), "x%d", i);
+    String fx = prefs.getString(k, "");
     prefs.end();
     Serial.printf("Ingepland bericht %d: %s\n", i, tekst.c_str());
+    if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }  // eerst wissen: nooit twee keer
     startBericht(tekst, kleur.c_str(), rtttl.c_str(), duur);
-    if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }
+    int soort = -1, emo = 255, richting = 0, snelheid = 2, keer = 1;
+    sscanf(fx.c_str(), "%d,%d,%d,%d,%d", &soort, &emo, &richting, &snelheid, &keer);
+    if (soort >= 0 && soort < EF_AANTAL)
+      startEffect(soort, emo >= 0 && emo < EMOJI_AANTAL ? emo : 255, constrain(keer, 1, 10), richting & 7, constrain(snelheid, 1, 3));
   }
 }
 
