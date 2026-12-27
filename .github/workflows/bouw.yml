@@ -8,9 +8,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', 'p2000-app/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,11 +30,6 @@ jobs:
         run: |
           pip install zopfli==0.4.3
           npm ci --prefix tools --no-audit --no-fund
-
-      - name: Seinpost.h is up to date met p2000-app/index.html
-        run: |
-          python3 p2000-app/maak_seinpost.py
-          git diff --exit-code -- 03_Lichtkrant/Seinpost.h || { echo "Seinpost.h is niet bijgewerkt: draai python3 p2000-app/maak_seinpost.py en commit het resultaat"; exit 1; }
 
 
       - name: Extra.h is up to date met extra-app/index.html

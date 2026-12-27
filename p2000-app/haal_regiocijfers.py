@@ -3,7 +3,7 @@
 Bronnen (open data, stopgezet, dus één keer ophalen is genoeg):
  - brandweer per veiligheidsregio 2019: CBS 83123NED (starttijd, alarmering, uitruktijd, rijtijd, responstijd)
  - ambulance per RAV-regio 2016: RIVM 50001NED (A1 en A2: meldtijd, uitruktijd, aanrijtijd, responstijd)
-Draai daarna python3 p2000-app/maak_seinpost.py."""
+"""
 import json, re, os, urllib.request
 def get(u):
     return json.load(urllib.request.urlopen(u, timeout=60))
