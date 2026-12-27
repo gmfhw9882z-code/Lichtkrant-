@@ -2554,6 +2554,7 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood, bool vakOpneme
   x += 13;
   tekst(tmp, x, y, 1, DATUM);
   x += tekstBreedte(tmp, 1) + 1;
+  if (vakOpnemen) neemVakOp(x, y, 3, 3);  // anders veegt de regen erachter het rondje weg
   gradenTeken(x, y, DATUM);
   x += 4;
   tekst("C", x, y, 1, DATUM);

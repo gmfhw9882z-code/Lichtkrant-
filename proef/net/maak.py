@@ -54,7 +54,10 @@ if 'snel' in sys.argv:  # speurversie: vaker ophalen, en Speur.cpp erbij
 if 'vaak' in sys.argv:  # zelfde programma, alleen veel vaker beveiligd verbinden (elke 3 s) en de feed elke 4 s
     ruil('  volgende = millis() + 60000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber', '  volgende = millis() + 3000UL;\n  if (WiFi.status() != WL_CONNECTED) return;\n  if (!inst.noodAmber')
     s = re.sub(r'(OPHAAL_MS\s*=\s*)[^;]+;', r'\g<1>4000;', s, count=1)
-    ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
+    if 'aanwezigVolgende = millis() + 60000;' in s:  # zachter bij tv (tot 5.61)
+        ruil('aanwezigVolgende = millis() + 60000;', 'aanwezigVolgende = millis() + 3000;')
+    if 'volgende = millis() + 10000;\n  uint8_t was = rtcFeed;' in s:  # 5.62: telefoon controleren
+        ruil('volgende = millis() + 10000;\n  uint8_t was = rtcFeed;', 'volgende = millis() + 3000;\n  uint8_t was = rtcFeed;')
     ruil('(wOk ? 15UL * 60 * 1000 : 30UL * 1000)', '3000UL')  # weer elke paar seconden in plaats van elk kwartier
 def ruilIn(bestand, a, b, n=1):
     t = open(f'{doel}/{bestand}').read()
