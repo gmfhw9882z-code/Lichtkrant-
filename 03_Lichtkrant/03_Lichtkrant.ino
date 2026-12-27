@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.65 (27 dec)"
+#define VERSIE "5.66 (27 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -327,6 +327,7 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
 void yukiStatus(String &o);
+void yukiStap(uint32_t nu);
 void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
@@ -6055,6 +6056,7 @@ void loop() {
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot && !spel);
   spelMeld();
+  yukiStap(nu);  // Yuki reageert op meldingen en muziek (5.66)
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
