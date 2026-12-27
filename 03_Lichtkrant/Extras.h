@@ -199,6 +199,9 @@ int spFout = 0;                // -2 = te weinig geheugen, -1 en lager = geen ve
 uint16_t muziekVersie = 0;
 uint32_t muziekWanneer = 0;    // wanneer we muziek.plekMs hoorden
 uint32_t spVolgende = 0, spLaatstGespeeld = 0;
+uint32_t spRustig = 0;         // sinds wanneer we rustiger vragen omdat Spotify het te vaak vond (429), 0 = gewoon
+uint8_t spMis = 0;             // zoveel keer achter elkaar geen antwoord
+uint32_t spKeren = 0, spDuur = 0;  // aantal keren gevraagd, en hoe lang de laatste keer duurde (ms)
 String spToken;                // toegangssleutel, een uur geldig; alleen in het werkgeheugen
 uint32_t spTokenTot = 0;
 volatile bool spNieuw = false; // in de app net gekoppeld of ontkoppeld
@@ -267,24 +270,33 @@ bool spVernieuw() {
   spTokenTot = millis() + (uint32_t)(geldig > 120 ? geldig - 60 : 60) * 1000UL;
   return true;
 }
+uint32_t spWacht(const Muziek &m) {  // zie muziekWacht() in Muziek.h
+  if (spRustig && millis() - spRustig > 86400000UL) spRustig = 0;
+  return muziekWacht(m, spLaatstGespeeld ? millis() - spLaatstGespeeld : 0xFFFFFFFF, isNacht(), spRustig != 0);
+}
+uint32_t spWachtFout() {  // geen antwoord: eerst snel nog eens, daarna rustig aan
+  if (spMis < 255) spMis++;
+  return spMis == 1 ? 5000 : spMis == 2 ? 15000 : 60000;
+}
 bool muziekMoet() { return inst.muziekLijn && muziekAan && spStand != 2 && isTijd(millis(), spVolgende); }
 void haalMuziek() {  // in de feed-taak
   if (spNieuw) { spNieuw = false; spToken = ""; spStand = muziekAan ? 5 : 0; }
   if (!muziekMoet() || WiFi.status() != WL_CONNECTED) return;
   int mag = netMag();
-  if (mag || !tijdGeldig()) { spFout = mag; spVolgende = millis() + 30000; return; }
+  if (mag || !tijdGeldig()) { spFout = mag; spVolgende = millis() + 3000; return; }  // even geen plek (er laadt een telefoon): zo weer (5.57.1)
   rtcFeed = 13;
-  spVolgende = millis() + 60000;
+  uint32_t t0 = millis();
+  spVolgende = t0 + 60000;
   if (!spToken.length() || (int32_t)(millis() - spTokenTot) >= 0) {
-    if (!spVernieuw()) { spVolgende = millis() + (spStand == 4 ? 120000 : 60000); return; }
-    if (netMag()) return;
+    if (!spVernieuw()) { spVolgende = millis() + (spStand == 4 ? spWachtFout() * 2 : 60000); return; }
+    if (netMag()) { spVolgende = millis() + 3000; return; }
   }
   Muziek nieuw;
   int code;
   long wachtSec = 0;
   {
     WiFiClientSecure veilig;
-    veilig.setHandshakeTimeout(15);
+    veilig.setHandshakeTimeout(10);
     veilig.useBuiltinCACertBundle();
     veilig.setTimeout(10);
     HTTPClient http;
@@ -295,7 +307,7 @@ void haalMuziek() {  // in de feed-taak
     http.collectHeaders(kop, 1);
     const char *url = "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode";
     dnsVoor(url);
-    if (!http.begin(veilig, url)) { spStand = 4; spFout = -1; return; }
+    if (!http.begin(veilig, url)) { spStand = 4; spFout = -1; spVolgende = millis() + spWachtFout(); return; }
     http.addHeader("Authorization", String("Bearer ") + spToken);
     code = http.GET();
     if (code == 429) wachtSec = http.header("Retry-After").toInt();
@@ -304,8 +316,8 @@ void haalMuziek() {  // in de feed-taak
       l.begin();
       WiFiClient *st = http.getStreamPtr();
       uint8_t blok[256];
-      uint32_t t0 = millis(), data = t0;
-      while (!l.klaar && millis() - t0 < 10000) {
+      uint32_t t1 = millis(), data = t1;
+      while (!l.klaar && millis() - t1 < 10000) {
         int a = st->available();
         if (a <= 0) {
           if (!http.connected() || millis() - data > 4000) break;
@@ -321,35 +333,39 @@ void haalMuziek() {  // in de feed-taak
     }
     http.end();
   }
+  spKeren++;
+  spDuur = millis() - t0;
   static uint8_t geweigerd = 0;
   if (code == 401) {  // sleutel verlopen: straks een nieuwe; blijft hij weigeren, dan rustig aan
     spToken = "";
     if (++geweigerd > 2) { spStand = 4; spFout = 401; }
-    spVolgende = millis() + (geweigerd > 2 ? 600000 : 5000);
+    spVolgende = millis() + (geweigerd > 2 ? 600000 : 1000);
     return;
   }
   geweigerd = 0;
   if (code == 403) { spStand = 3; spFout = 403; spVolgende = millis() + 600000; }  // geen Premium of niet bij User Management; over 10 minuten nog eens (5.57)
   else if (code == 429) {  // te vaak gevraagd: zo lang wachten als Spotify zegt (hooguit een dag), minstens een minuut
     spStand = 4; spFout = 429;
+    spRustig = millis() | 1;
     spVolgende = millis() + (uint32_t)(wachtSec <= 0 ? 600 : wachtSec < 60 ? 60 : wachtSec > 86400 ? 86400 : wachtSec) * 1000UL;
     return;
   }
-  else if (code != 200 && code != 204) { spStand = 4; spFout = code; return; }
-  else { spStand = 1; spFout = 0; }
-  if (code == 200 && nieuw.speelt) {
-    spLaatstGespeeld = millis();
-    // volgende keer: na 20 seconden, of eerder als het nummer dan is afgelopen
-    uint32_t w = 20000;
-    if (nieuw.duurMs > nieuw.plekMs && nieuw.duurMs - nieuw.plekMs + 1500 < w) w = nieuw.duurMs - nieuw.plekMs + 1500;
-    spVolgende = millis() + (w < 5000 ? 5000 : w);
-  } else {
-    nieuw.speelt = false;
-    if (spStand == 1) spVolgende = millis() + 30000;
-    if (spStand == 1 && (!spLaatstGespeeld || millis() - spLaatstGespeeld > 1800000UL)) spVolgende = millis() + 120000;  // al een half uur stil: rustiger kijken
+  else if (code != 200 && code != 204) {  // een keer geen antwoord is nog geen storing
+    spVolgende = millis() + spWachtFout();
+    if (spMis > 1) { spStand = 4; spFout = code; }
+    return;
   }
+  else { spStand = 1; spFout = 0; spMis = 0; }
+  if (code != 200) nieuw.speelt = false;
+  if (nieuw.speelt) spLaatstGespeeld = millis();
+  if (spStand == 1) spVolgende = millis() + spWacht(nieuw);
   xSemaphoreTake(slot, portMAX_DELAY);
   if (nieuw.speelt != muziek.speelt || strcmp(nieuw.titel, muziek.titel) || strcmp(nieuw.artiest, muziek.artiest)) muziekVersie++;
+  else if (nieuw.speelt) {  // zelfde nummer: een klein verschil in de tijd negeren, anders springt de teller heen en weer (5.57.1)
+    uint32_t hier = muziek.plekMs + verstreken(millis(), muziekWanneer);
+    int32_t scheelt = (int32_t)(nieuw.plekMs - hier);
+    if (scheelt > -1500 && scheelt < 1500) nieuw.plekMs = hier;
+  }
   muziek = nieuw;
   muziekWanneer = millis();
   uint32_t wil = nieuw.speelt ? hoesNummer(nieuw.hoes) : hoesWil;
@@ -406,7 +422,7 @@ int haalHoesNu(uint32_t *jpg, size_t plek, size_t &n) {  // 0 = gelukt
 void haalHoes() {  // in de feed-taak
   if (!hoesMoet() || WiFi.status() != WL_CONNECTED || !tijdGeldig()) return;
   rtcFeed = 16;
-  hoesVolgende = millis() + 30000;
+  hoesVolgende = millis() + 3000;
   int mag = netMag(47000);
   if (mag) {  // telt niet als poging
     hoesFout = mag;
@@ -430,6 +446,7 @@ void haalHoes() {  // in de feed-taak
     if (!f) { mbOpvallend(hoesBeeld, hoesR, hoesG, hoesB); hoesIs = wil; }
   }
   hoesFout = f;
+  hoesVolgende = millis() + (hoesPoging < 2 ? 3000 : 20000);
   hoesOud = false;
   hoesVersie++;
   xSemaphoreGive(slot);
@@ -452,15 +469,21 @@ void extrasNet() {
   if (spNieuw || muziekMoet()) haalMuziek();
   if (hoesMoet()) haalHoes();
 }
+void muziekTussendoor() {  // ook tussen de andere klussen van de feed-taak door: die duren samen soms tien seconden (5.57.1)
+  if (millis() < 60000 || otaBezig) return;
+  uint8_t was = rtcFeed;
+  if (spNieuw || muziekMoet()) haalMuziek();
+  if (hoesMoet()) haalHoes();
+  rtcFeed = was;
+}
 // Wachten tot de volgende ronde van de feed-taak. Intussen kan er een nummer aflopen: dan meteen kijken wat er nu speelt.
 void wachtRonde(uint32_t ms) {
   uint32_t t0 = millis();
   while (millis() - t0 < ms) {
     uint32_t rest = ms - (millis() - t0);
-    vTaskDelay(pdMS_TO_TICKS(rest > 1000 ? 1000 : rest + 1));
+    vTaskDelay(pdMS_TO_TICKS(rest > 250 ? 250 : rest + 1));
     if (!otaBezig && lusHartslag && verstreken(millis(), lusHartslag) > 120000) herstartMet("beeld vast");  // 5.55
-    if (millis() > 60000 && !otaBezig && (spNieuw || muziekMoet())) { haalMuziek(); rtcFeed = 10; }
-    if (millis() > 60000 && !otaBezig && hoesMoet()) { haalHoes(); rtcFeed = 10; }
+    muziekTussendoor();
     if (pushTest == 1 && !otaBezig) {  // testbericht uit de app (5.54)
       rtcFeed = 4;
       pushTest = stuurPush("Lichtkrant test", "Dit is een testbericht van je lichtkrant.", 3, "white_check_mark") == 200 ? 2 : 3;
@@ -1156,6 +1179,9 @@ void extrasStatus(String &o) {
   jsVeld(o, "ar", muziek.artiest, true);
   jsGetal(o, "h", hoesIs && hoesIs == hoesWil ? 1 : 0, true);  // albumhoes (5.57)
   jsGetal(o, "hf", hoesFout, true);
+  jsGetal(o, "n", spKeren, true);      // zo vaak gevraagd, de laatste keer duurde d ms, en hv keer ging het verbinden snel (5.57.1)
+  jsGetal(o, "d", spDuur, true);
+  jsGetal(o, "hv", tlsHervat, true);
   o += '}';
   xSemaphoreGive(slot);
   jsGetal(o, "spel", spel ? 1 : 0, true);

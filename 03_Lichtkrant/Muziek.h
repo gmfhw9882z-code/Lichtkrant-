@@ -172,3 +172,17 @@ class MuziekLezer {
     }
   }
 };
+
+// Hoe lang wachten we voor we Spotify weer vragen wat er speelt (5.57.1)? Dat was 20 seconden tijdens een nummer, 30 op pauze en 2 minuten als
+// het lang stil was; een nieuw nummer kwam daardoor veel te laat op het scherm. Spotify telt de vragen per 30 seconden en zegt niet waar de
+// grens ligt; 8 per halve minuut is heel gewoon. Vindt Spotify het toch te veel (429), dan vragen we een dag lang vijf keer zo weinig.
+// stilMs = hoe lang het al stil is
+inline uint32_t muziekWacht(const Muziek &m, uint32_t stilMs, bool nacht, bool rustig) {
+  uint32_t w = 4000;
+  if (m.speelt) {  // loopt het nummer eerder af, dan kijken we net na het eind
+    uint32_t rest = m.duurMs > m.plekMs ? m.duurMs - m.plekMs : 0;
+    if (m.duurMs && rest + 600 < w) w = rest + 600 < 1500 ? 1500 : rest + 600;
+  } else if (stilMs > 600000UL) w = nacht ? 30000 : 15000;
+  else if (stilMs > 120000UL) w = 8000;
+  return rustig ? w * 5 : w;
+}

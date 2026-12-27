@@ -94,9 +94,10 @@ template <class S> void mbLetters(S *s, LetterKolom f, int16_t x, int16_t y, con
       for (int r = 0; r < 7; r++) if (k >> r & 1) s->drawPixel(x + i * 6 + c, y + r, kleur);
     }
 }
-// Het teken van Spotify, 11x11: groene schijf met drie bogen
+// Het teken van Spotify, 11x11: groene schijf met drie bogen. In het echt hangen die bogen scheef; op zo weinig puntjes leek dat een foutje,
+// dus hier staan ze recht (5.57.1, op Yents verzoek).
 template <class S> void mbLogo(S *s, int16_t x, int16_t y, uint16_t kleur) {
-  static const uint16_t RIJ[11] = {0x0F8, 0x3FE, 0x3FE, 0x607, 0x7F9, 0x707, 0x7FB, 0x70F, 0x3F6, 0x3FE, 0x0F8};
+  static const uint16_t RIJ[11] = {0x0F8, 0x3FE, 0x306, 0x4F9, 0x7FF, 0x707, 0x6FB, 0x7FF, 0x38E, 0x376, 0x0F8};
   for (int r = 0; r < 11; r++) for (int c = 0; c < 11; c++) if (RIJ[r] >> (10 - c) & 1) s->drawPixel(x + c, y + r, kleur);
 }
 // Kleine cijfers van 3x5 voor de tijden bij de balk
@@ -163,25 +164,20 @@ class HoesKleur {
     return stand_[n > 31 ? 31 : n];
   }
 };
-inline bool mbHoek(int x, int y) {  // de vier hoekjes zijn afgerond
-  if (x > 31) x = 63 - x;
-  if (y > 31) y = 63 - y;
-  return x + y < 2 || (x + y == 2 && x != 1);
-}
 template <class S> void mbHoes(S *s, const uint32_t *hoes) {  // hoes = 64x64 kleuren in het woordgeheugen; nullptr = er is geen hoes
   if (hoes) {
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 64; x += 2) {
         uint32_t w = *(const volatile uint32_t *)(hoes + (y * 64 + x) / 2);
-        if ((w & 0xFFFF) && !mbHoek(x, y)) s->drawPixel(x, y, w & 0xFFFF);
-        if ((w >> 16) && !mbHoek(x + 1, y)) s->drawPixel(x + 1, y, w >> 16);
+        if (w & 0xFFFF) s->drawPixel(x, y, w & 0xFFFF);
+        if (w >> 16) s->drawPixel(x + 1, y, w >> 16);
       }
     return;
   }
   uint16_t rand = s->color565(88, 88, 88), noot = s->color565(30, 215, 96);
   for (int i = 0; i < 64; i++) for (int q = 0; q < 4; q++) {
     int x = q < 2 ? i : (q == 2 ? 0 : 63), y = q < 2 ? (q ? 63 : 0) : i;
-    if (!mbHoek(x, y)) s->drawPixel(x, y, rand);
+    s->drawPixel(x, y, rand);
   }
   for (int x = 24; x < 44; x++) for (int y = 14 - (x - 24) / 5; y < 20 - (x - 24) / 5; y++) s->drawPixel(x, y + 2, noot);  // balk van de noot
   for (int y = 16; y < 48; y++) for (int x = 0; x < 3; x++) { if (y < 46) s->drawPixel(24 + x, y, noot); if (y < 42) s->drawPixel(41 + x, y - 2, noot); }
