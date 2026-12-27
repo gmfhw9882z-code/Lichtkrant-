@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.73 (27 dec)"
+#define VERSIE "5.74 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -382,7 +382,7 @@ SemaphoreHandle_t slot;
 Melding huidig;
 bool heeftHuidig = false;
 uint32_t huidigStart = 0;
-Melding wacht[MAX_WACHT];
+WoordLijst<Melding, MAX_WACHT> wacht;  // de wachtrij, in het woordgeheugen (5.74): scheelt 2,5 kB gewoon werkgeheugen
 int nWacht = 0;
 uint32_t volgnr = 0;
 volatile bool schermOpnieuw = true;
@@ -769,13 +769,13 @@ void start(const Melding &m) {
 }
 
 void inWachtrij(const Melding &m) {
-  if (nWacht < MAX_WACHT) { wacht[nWacht++] = m; return; }
+  if (nWacht < MAX_WACHT) { wacht.zet(nWacht++, m); return; }
   // vol: de minst belangrijke (en daarbij de oudste) eruit, als de nieuwe belangrijker is
   int slechtste = 0;
+  Melding s = wacht.lees(0);
   for (int i = 1; i < nWacht; i++)
-    if (wacht[i].rang > wacht[slechtste].rang ||
-        (wacht[i].rang == wacht[slechtste].rang && wacht[i].volgnr < wacht[slechtste].volgnr)) slechtste = i;
-  if (m.rang <= wacht[slechtste].rang) wacht[slechtste] = m;
+    if (Melding w = wacht.lees(i); w.rang > s.rang || (w.rang == s.rang && w.volgnr < s.volgnr)) { slechtste = i; s = w; }
+  if (m.rang <= s.rang) wacht.zet(slechtste, m);
 }
 
 // Volgende uit de wachtrij: belangrijkste eerst, daarbinnen de oudste.
@@ -784,11 +784,10 @@ void volgende() {
   schermOpnieuw = true;
   if (!nWacht) return;
   int beste = 0;
+  Melding m = wacht.lees(0);
   for (int i = 1; i < nWacht; i++)
-    if (wacht[i].rang < wacht[beste].rang ||
-        (wacht[i].rang == wacht[beste].rang && wacht[i].volgnr < wacht[beste].volgnr)) beste = i;
-  Melding m = wacht[beste];
-  wacht[beste] = wacht[--nWacht];
+    if (Melding w = wacht.lees(i); w.rang < m.rang || (w.rang == m.rang && w.volgnr < m.volgnr)) { beste = i; m = w; }
+  wacht.zet(beste, wacht.lees(--nWacht));
   start(m);
 }
 
@@ -913,14 +912,14 @@ bool voegSamen(const Melding &m) {
   }
   // 2. staat in de wachtrij
   for (int i = 0; i < nWacht; i++)
-    if (zelfdeIncident(wacht[i], m)) {
-      bool upd = werkBij(wacht[i], m);
-      onthoudRecent(wacht[i]);
+    if (Melding w = wacht.lees(i); zelfdeIncident(w, m)) {
+      bool upd = werkBij(w, m);
+      wacht.zet(i, w);
+      onthoudRecent(w);
       if (upd) {
-        logUpdate(wacht[i]); piep(wacht[i]);
-        if (heeftHuidig && gaatVoor(wacht[i].rang, huidig.rang)) {  // nu belangrijker dan wat er staat
-          Melding w = wacht[i];
-          wacht[i] = huidig;
+        logUpdate(w); piep(w);
+        if (heeftHuidig && gaatVoor(w.rang, huidig.rang)) {  // nu belangrijker dan wat er staat
+          wacht.zet(i, huidig);
           start(w);
         }
       }
@@ -3145,10 +3144,10 @@ void tekenMelding(uint32_t nu, bool alles) {
   // Plaats, eenheden en omschrijving blijven leesbaar boven het vak; een nieuwe melding begint meteen opnieuw.
   if (blusNu) {
     static char regel[280];
-    snprintf(regel, sizeof(regel), "%s%s%s%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden,
-             etaTxt[0] ? " - " : "", etaTxt, "");
+    snprintf(regel, sizeof(regel), "%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden);
     schuif(m.plaats, 2, 124, 13, 2, WIT, nu, !alles);
-    schuif(regel, 2, 124, 28, 1, WIT, nu, !alles);
+    schuif(regel, 2, ehBreed, 28, 1, WIT, nu, !alles);  // 5.72: de aanrijtijd staat vast rechts, net als op de eenhedenregel
+    if (alles && etaW) tekst(etaTxt, 126 - etaW, 28, 1, GRIJS);
     static uint32_t vorigBlus = 0;
     if (alles || nu - vorigBlus >= 50) {
       vorigBlus = nu;
@@ -3252,13 +3251,6 @@ int rustRegels(char regels[][24], bool *regenboog) {
       regenboog[n++] = true;
       k++;
     }
-  }
-  if (inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000) {  // het weer ook in de wisselregel (5.6)
-    int c = weer.code;
-    const char *w = c <= 1 ? "HELDER" : c == 2 ? "HALF BEWOLKT" : c == 3 ? "BEWOLKT" : (c == 45 || c == 48) ? "MIST" : (c >= 51 && c <= 57) ? "MOTREGEN"
-                  : ((c >= 71 && c <= 77) || c == 85 || c == 86) ? "SNEEUW" : c >= 95 ? "ONWEER" : "REGEN";
-    snprintf(regels[n], 24, "%s %dC", w, (int)lroundf(weer.temp));
-    regenboog[n++] = false;
   }
   if (updSoort && updUitslag[0] && (updSoort == 1 || millis() - updUitslagMs < (updSoort == 3 ? 86400000UL : 3600000UL))) {  // uitslag van de update (5.23)
     snprintf(regels[n], 24, updSoort == 3 ? "TERUG NAAR B%d" : updSoort == 2 ? "UPDATE B%d OK" : "B%d PROEFTIJD", (int)BOUW);
@@ -3583,9 +3575,9 @@ int rustFase() {  // 5.62: alleen als je het zelf aanzet (od), standaard staat h
 }
 void tekenLaatste() {
   OvRij rij[5];
+  LogRegel kop[5];  // de rijen wijzen hiernaar; op de stapel, zodat het alleen geheugen kost zolang dit scherm tekent (5.74)
   int n = 0;
   for (int i = 1; i <= logN && n < 5; i++) {
-    static LogRegel kop[5];  // de rijen wijzen hiernaar
     LogRegel &lr = kop[n];
     lr = logboek.lees((logPos - i + MAX_LOG) % MAX_LOG);
     if (!strncmp(lr.omschrijving, "UPDATE", 6)) continue;  // een update van hetzelfde incident telt niet apart
@@ -4960,7 +4952,7 @@ bool doeHerhaal() {
   Melding m = laatsteMelding;
   if (heeftHuidig && huidig.sleutel != m.sleutel) inWachtrij(huidig);  // staat hij er nog, dan begint hij gewoon opnieuw (kwam eerst dubbel, 5.54)
   for (int i = 0; i < nWacht; i++)  // wacht hij nog in de rij, dan kwam hij straks nog een keer (5.54)
-    if (wacht[i].sleutel == m.sleutel) { wacht[i--] = wacht[--nWacht]; }
+    if (wacht.lees(i).sleutel == m.sleutel) wacht.zet(i--, wacht.lees(--nWacht));
   start(m);
   xSemaphoreGive(slot);
   piep(m);
@@ -5738,6 +5730,7 @@ void setup() {
   logboek.begin();
   koppen.begin();
   recent.begin();
+  wacht.begin();
   ambuVak = woordPak(19 * 124 * 2, true);
   laadInstellingen();
   laadJarigen();
