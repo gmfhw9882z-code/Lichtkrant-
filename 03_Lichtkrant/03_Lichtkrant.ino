@@ -66,7 +66,6 @@
 #include <esp_system.h>
 #include <nvs.h>
 #include <Update.h>
-#include <HTTPUpdate.h>
 #include <esp_ota_ops.h>
 #include <DNSServer.h>
 #include <time.h>
@@ -1419,7 +1418,6 @@ void feedTaak(void *) {
       pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
       rtcFeed = 6;
       rtcFeed = 7;
-      autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
       static uint32_t weerVolgende = 0;
       if ((inst.weerAan || inst.weerAnim) && isTijd(millis(), weerVolgende)) {  // ook voor de achtergrond (5.2)
@@ -5041,77 +5039,6 @@ void updZet(const char *t) {
 // omleiding niet goed ("kon niet bij GitHub"). Geeft de statuscode van het laatste adres (200 = goed), of een negatief
 // getal bij een verbindingsfout. eind = het laatste adres; body = de tekst (alleen bij 200, mag nullptr zijn).
 char updDiag[40] = "";  // bij een fout: welke stap, TLS-fout en grootste vrije geheugenblok
-// 5.44: omleidingen mogen alleen naar GitHub zelf (github.com en *.githubusercontent.com), via https
-bool githubAdres(const String &u) {
-  if (!u.startsWith("https://")) return false;
-  int e = u.indexOf('/', 8);
-  String h = u.substring(8, e < 0 ? u.length() : e);
-  h.toLowerCase();
-  return h == "github.com" || h.endsWith(".github.com") || h.endsWith(".githubusercontent.com");
-}
-int haalGithub(String url, String &eind, String *body) {
-  struct TlsVol { TlsVol() { tlsAlles = true; } ~TlsVol() { tlsAlles = false; } } vol;  // bijwerken gaat voor
-  int mislukt = 0;
-  for (int stap = 0; stap < 5; stap++) {
-    WiFiClientSecure veilig;
-    veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
-    // 5.44: het certificaat van GitHub wordt nu echt gecontroleerd (ingebouwde lijst met vertrouwde instanties). Zonder dit kon
-    // iemand op het thuisnetwerk zich als GitHub voordoen en een eigen programma laten installeren.
-    if (!tijdGeldig()) return -104;  // een certificaat controleren kan alleen met de juiste tijd
-    veilig.useBuiltinCACertBundle();
-    veilig.setTimeout(15);
-    HTTPClient http;       // na de verbinding: wordt eerder opgeruimd
-    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-    http.setTimeout(15000);
-    http.setUserAgent("lichtkrant");
-    const char *kop[] = {"Location"};
-    http.collectHeaders(kop, 1);
-    dnsVoor(url);
-    if (!http.begin(veilig, url)) return -100;
-    int code = http.GET();
-    feedHartslag = millis();
-    if (code < 0) {  // verbinding mislukt: dossier bewaren en één keer opnieuw proberen
-      char tl[24] = "";
-      int te = veilig.lastError(tl, sizeof(tl));
-      snprintf(updDiag, sizeof(updDiag), "s%d tls%d b%dk", stap + 1, te, (int)(ESP.getMaxAllocHeap() / 1024));
-      Serial.printf("Update: %s %d (%s)\n", updDiag, code, tl);
-      http.end();
-      if (++mislukt < 2) { vTaskDelay(pdMS_TO_TICKS(1500)); stap--; continue; }
-      return code;
-    }
-    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-      String l = http.header("Location");
-      http.end();
-      if (!l.length() || !githubAdres(l)) return -101;
-      url = l;
-      continue;
-    }
-    if (code == 200 && body) *body = http.getString();
-    http.end();
-    eind = url;
-    return code;
-  }
-  return -102;  // te veel omleidingen
-}
-
-// Bouwnummer van de nieuwste versie op GitHub, of -1 als dat niet lukt (updCode = wat er mis ging).
-int updCode = 0;
-int haalBouwnummer() {
-  String eind, t;
-  updCode = haalGithub(String(UPDATE_ADRES) + "bouw.txt", eind, &t);
-  if (updCode != 200) { Serial.printf("Update: bouw.txt gaf %d\n", updCode); return -1; }
-  t.trim();
-  if (!t.length() || t.length() >= 8 || !isdigit((unsigned char)t[0])) { updCode = -103; return -1; }
-  return t.toInt();
-}
-
-void updVoortgang(int nu, int totaal) {
-  static int vorig = -1;
-  int pr = totaal > 0 ? (int)((int64_t)nu * 100 / totaal) : 0;
-  feedHartslag = millis();
-  if (pr != vorig) { updateScherm("NIEUWE VERSIE...", pr); vorig = pr; }
-}
-
 // Onthouden over herstarten heen (versie 5.17), tegen een update-lus: welke dag er al gekeken is (updDag), welke bouw
 // we gingen proberen (pog) en welke bouw door de proeftijd is gevallen (slecht). Een bouw die slecht is, probeert hij
 // 's nachts niet nog eens; dat kan alleen met de knop in de app.
@@ -5149,92 +5076,6 @@ void updBewaar(const char *sleutel, int w) {
   up.end();
 }
 
-void autoBijwerken() {
-  if (otaBezig) return;  // er loopt al een update via de app
-  bool vraag = updVraag;
-  if (!vraag) {
-    if (!inst.autoUpdate) return;
-    TijdNu t = tijdNu();
-    if (!t.ok || t.uur != 3 || t.ydag == updDag) return;  // alleen tussen 03:00 en 04:00, één keer
-    if (heeftHuidig) return;                               // er staat een melding: straks opnieuw
-    updDag = t.ydag;
-    updBewaar("dag", updDag);  // ook na een herstart: vannacht niet nog eens
-  }
-  updBezig = true;
-  updVraag = false;
-  int nr = haalBouwnummer();
-  if (nr < 0) {
-    char f[60];
-    if (updCode == -104) snprintf(f, sizeof(f), "klok nog niet gezet, later opnieuw");
-    else if (updCode == -101) snprintf(f, sizeof(f), "omleiding buiten GitHub geweigerd");
-    else snprintf(f, sizeof(f), "GitHub fout %d %s", updCode, updDiag);
-    updZet(f);
-    updBezig = false;
-    return;
-  }
-  char t[48];
-  if (nr > updGezien) updGezien = nr;
-  if (nr <= BOUW) {
-    snprintf(t, sizeof(t), "al de nieuwste (bouw %d)", BOUW);
-    updZet(t);
-    updBezig = false;
-    return;
-  }
-  if (!vraag && nr <= updSlecht) {  // deze bouw is eerder teruggedraaid: niet nog eens 's nachts
-    snprintf(t, sizeof(t), "bouw %d overgeslagen (eerder mislukt)", nr);
-    updZet(t);
-    updBezig = false;
-    return;
-  }
-  snprintf(t, sizeof(t), "bouw %d gevonden, bezig...", nr);
-  updZet(t);
-  // Eerst het echte downloadadres opzoeken (de omleidingen), dan pas het scherm overnemen
-  String binAdres;
-  int bc = haalGithub(String(UPDATE_ADRES) + "lichtkrant.bin", binAdres, nullptr);
-  if (bc != 200) {
-    snprintf(t, sizeof(t), "download niet gevonden (fout %d)", bc);
-    updZet(t);
-    updBezig = false;
-    return;
-  }
-  // scherm en geluid overnemen: loop() stopt met tekenen zodra otaBezig aan staat
-  if (otaBezig) { updZet("overgeslagen, er liep een update via de app"); updBezig = false; return; }
-  otaBezig = true;
-  vTaskDelay(pdMS_TO_TICKS(200));
-  speler.stop();
-  updateScherm("NIEUWE VERSIE...", 0);
-
-  WiFiClientSecure veilig;
-  veilig.setHandshakeTimeout(15);  // seconden; standaard is dat 120, en zo lang hield een haperende server al ons geheugen vast (5.55)
-  veilig.useBuiltinCACertBundle();  // 5.44: certificaat controleren (tijd is al gecontroleerd door haalGithub hierboven)
-  veilig.setTimeout(20);
-  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  httpUpdate.rebootOnUpdate(false);
-  httpUpdate.onProgress(updVoortgang);
-  dnsVoor(binAdres);
-  tlsAlles = true;
-  t_httpUpdate_return r = httpUpdate.update(veilig, binAdres);
-  tlsAlles = false;
-  feedHartslag = millis();
-  if (r == HTTP_UPDATE_OK) {
-    // Nu pas bewaren welke bouw we proberen (5.54). Dat gebeurde voor het downloaden: viel de stroom dan uit, dan leek de nieuwe versie
-    // teruggedraaid en haalde hij hem nooit meer vanzelf op.
-    updBewaar("van", BOUW);
-    updBewaar("pog", nr);
-    snprintf(t, sizeof(t), "bouw %d erop gezet, herstart", nr);
-    updZet(t);
-    updateScherm("KLAAR, HERSTART", 100);
-    vTaskDelay(pdMS_TO_TICKS(800));
-    herstartMet("update");
-  }
-  snprintf(t, sizeof(t), "mislukt (%d), oude versie blijft", httpUpdate.getLastError());
-  updZet(t);
-  Serial.println(httpUpdate.getLastErrorString());
-  updBezig = false;
-  otaBezig = false;
-  schermOpnieuw = true;
-}
-
 // Noodknop (5.18): terug naar de vorige versie, die nog in de andere helft van het geheugen staat.
 // Daarna haalt hij de versie die je net verliet 's nachts niet meer vanzelf op.
 void apiTerug() {
@@ -5245,13 +5086,6 @@ void apiTerug() {
   updBewaar("pog", 0);
   if (Update.rollBack()) herstartMet("terug naar vorige versie");
   herstartMet("terug mislukt");
-}
-
-void apiUpdateZoek() {
-  if (WiFi.status() != WL_CONNECTED) { stuurFout("geen wifi"); return; }
-  updVraag = true;
-  kopie(updInfo, "bezig met kijken...", sizeof(updInfo));
-  stuurOk();
 }
 
 // Proeftijd van een nieuwe versie (zie boven). Arduino keurt een nieuwe versie normaal meteen goed;
@@ -5438,7 +5272,6 @@ const Route ROUTES[] = {
   {"/api/feest", HTTP_POST, apiFeest, nullptr},
   {"/api/otapw", HTTP_POST, apiOtaWachtwoord, nullptr},
   {"/api/update", HTTP_POST, updateKlaar, updateDeel},
-  {"/api/update/zoek", HTTP_POST, apiUpdateZoek, nullptr},
   {"/api/update/terug", HTTP_POST, apiTerug, nullptr},
 };
 
