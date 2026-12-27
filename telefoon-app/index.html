@@ -242,7 +242,13 @@ nav button{min-width:0}
 .octaaf .zwart:active{background:var(--acc)}
 input[type=file]{max-width:100%;color:var(--mut);font:inherit;font-size:14px}
 input[type=file]::file-selector-button{font:inherit;font-size:14px;min-height:44px;margin-right:12px;padding:0 14px;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(10px*var(--sq))}
-#fxEmoji button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px}
+#fxEmoji button[aria-pressed=true],#egEmoji button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px}
+.richting{display:grid;grid-template-columns:repeat(3,56px);gap:6px;margin-top:6px}
+.richting button{height:56px;font-size:24px;padding:0}
+.richting button[aria-pressed=true]{outline:2px solid #ffb020;outline-offset:1px;color:var(--acc)}
+.reacties{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.reacties button{font-size:32px!important;line-height:1;height:68px;padding:0}
+html:not(.papa) #reactie{display:none}
 input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(10px*var(--sq))}
 .moment{flex-wrap:wrap}.moment select{width:auto;flex:1 1 150px}
 /* De versie voor papa (/papa): dezelfde app en dezelfde knoppen, zonder de instellingen, met grotere tekst. */
@@ -290,6 +296,8 @@ html.papa nav button{font-size:16px}
   <div class="teller"><span>&lt;3 wordt een hartje</span><span><span id="teller">0</span>/100</span></div>
   <button class="hoofd" id="verstuur">Op de lichtkrant zetten</button>
 
+  <div id="reactie"><h2 class="groep">Stuur een reactie</h2><div class="reacties" id="reacties"></div></div>
+
   <div class="kopregel"><h2 class="groep">Snel sturen</h2><button type="button" class="klein ghost" id="snelWijzig" aria-pressed="false">Wijzig</button></div>
   <div class="snelvak" id="snel"></div>
   <div class="rij snelknopjes"><button type="button" class="klein" id="bewaarFav"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Maak knop van mijn tekst</button><button type="button" class="klein ghost" id="snelTerug" hidden>Standaardknoppen terug</button></div>
@@ -305,12 +313,15 @@ html.papa nav button{font-size:16px}
   </div>
 </details>
 <details class="kaart sec" id="s-later">
-  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></span><span class="st"><b>Later inplannen</b><small>Nu meteen</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></span><span class="st"><b>Later of als verrassing</b><small>Nu meteen</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="in">
     <div class="seg" id="wanneer"><button class="aan" data-w="nu" type="button">Nu</button><button data-w="later" type="button">Later</button></div>
     <div id="later" hidden>
       <div class="rij" style="margin-top:12px"><input type="date" id="pDatum" aria-label="Datum" style="flex:1.3"><input type="time" id="pTijd" aria-label="Tijd" style="flex:1"></div>
       <select id="pModus" aria-label="Herhalen" style="margin-top:8px"><option value="1">E&eacute;n keer</option><option value="2">Elke dag</option><option value="3">Elk jaar (verjaardag)</option><option value="4">Elke week (zelfde weekdag)</option></select>
+      <label class="veld" for="pFx">Effect erbij</label>
+      <select id="pFx"></select>
+      <div class="instel"><div class="t">Houd het geheim<small>In de lijst staat alleen &lsquo;Verrassing&rsquo;, niet je tekst</small></div><label class="knop"><input type="checkbox" id="pGeheim" aria-label="Houd het geheim"><span></span></label></div>
       <p class="mut" style="margin-top:12px">Typ je bericht op het eerste scherm en tik daar op <b>Inplannen</b>.</p>
     </div>
     <div id="planKaart" hidden><h2 class="groep">Ingepland</h2><div id="planLijst" class="favs"></div></div>
@@ -329,6 +340,15 @@ html.papa nav button{font-size:16px}
     <div class="seg" id="fxKeer"><button type="button" data-k="1" class="aan">1 keer</button><button type="button" data-k="3">3 keer</button><button type="button" data-k="5">5 keer</button></div>
     <label class="veld">Plaatje voor de emoji-regen (niets gekozen is allerlei)</label>
     <div class="emojis" id="fxEmoji" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <h2 class="groep">Maak je eigen effect</h2>
+    <label class="veld">Plaatje</label>
+    <div class="emojis" id="egEmoji" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <label class="veld">Welke kant het op vliegt</label>
+    <div class="richting" id="egRichting" role="group" aria-label="Richting"></div>
+    <label class="veld">Snelheid</label>
+    <div class="seg" id="egSnelheid"><button type="button" data-v="1">Rustig</button><button type="button" data-v="2">Gewoon</button><button type="button" data-v="3">Snel</button></div>
+    <div class="rij" style="margin-top:12px"><button class="klein acc" id="egSpeel" type="button" style="flex:1">Speel af</button><button class="klein" id="egBewaar" type="button" style="flex:1">Bewaar</button></div>
+    <div class="testen" id="egLijst" style="margin-top:8px"></div>
     <button class="klein" id="fxStop" type="button" style="width:100%;margin-top:12px">Stop het effect</button>
     <button class="klein" id="feestKnop" type="button" style="width:100%;margin-top:8px">Feestshow van 30 seconden</button>
   </div>
@@ -953,7 +973,7 @@ function demoApi(pad,d){
     else if(pad==="/api/fav"&&!d)res(demoFav.map((x,i)=>x&&{i,d:x}).filter(Boolean));
     else if(pad==="/api/fav"){let i=+d.i;if(i<0)i=demoFav.findIndex(x=>!x);if(i<0)i=demoFav.length;demoFav[i]=d.d;res({ok:1})}
     else if(pad==="/api/plan"&&!d)res(demoPlan.filter(Boolean));
-    else if(pad==="/api/plan"){let i=demoPlan.findIndex(x=>!x);if(i<0)i=demoPlan.length;demoPlan[i]={i,modus:+d.modus,datum:d.datum,tijd:d.tijd,tekst:d.tekst,kleur:d.kleur,rtttl:d.rtttl,duur:+d.duur};res({ok:1,i})}
+    else if(pad==="/api/plan"){let i=demoPlan.findIndex(x=>!x);if(i<0)i=demoPlan.length;demoPlan[i]={i,modus:+d.modus,datum:d.datum,tijd:d.tijd,tekst:d.tekst,kleur:d.kleur,rtttl:d.rtttl,duur:+d.duur,fx:d.fx};res({ok:1,i})}
     else if(pad==="/api/plan/wis"){demoPlan[+d.i]=null;res({ok:1})}
     else if(pad==="/api/wifi/scan")res({netwerken:[{s:"ThuisWifi",r:-52,o:0},{s:"Buren-5G",r:-71,o:0},{s:"Gastnetwerk",r:-80,o:1}]});
     else if(pad==="/api/wifi")res({ok:1});
@@ -1241,7 +1261,9 @@ async function laadPlan(){
     const r=el("div",{className:"fav"});
     const wanneerTxt=p.modus==2?"elke dag "+p.tijd:p.modus==4?"elke "+["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"][new Date(p.datum+"T12:00").getDay()]+" "+p.tijd:p.modus==3?"elk jaar "+datumNL(p.datum).replace(/ \d{4}$/,"")+" "+p.tijd:datumNL(p.datum)+" "+p.tijd;
     const dot=el("i");dot.style.background=p.kleur==="regenboog"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":p.kleur;
-    r.append(dot,el("div",{className:"naam"},hart(p.tekst),el("div",{className:"mut",style:"font-size:14px",textContent:wanneerTxt})));
+    const [fx,emo,,,,geheim]=String(p.fx||"-1").split(",").map(Number);
+    const met=fx===21?" · eigen effect "+((EMOJI.e[emo]||[0,[""]])[1][0]):FX_NAAM[fx]?" · "+FX_NAAM[fx].toLowerCase():"";
+    r.append(dot,el("div",{className:"naam"},geheim?"🎁 Verrassing":hart(p.tekst),el("div",{className:"mut",style:"font-size:14px",textContent:wanneerTxt+(geheim?"":met)})));
     const x=el("button",{className:"klein rood",innerHTML:ICO.kruis,ariaLabel:"Wissen"});
     x.onclick=async()=>{try{await api("/api/plan/wis",{i:p.i});toast("Gewist");laadPlan()}catch(e){toast("Niet gelukt")}};
     r.append(x);l.append(r);
@@ -1265,7 +1287,9 @@ $("verstuur").onclick=async()=>{
     const datum=$("pDatum").value,tijd=$("pTijd").value,modus=$("pModus").value;
     if(!datum||!tijd){toast("Kies een datum en tijd");return}
     if(modus==="1"&&new Date(datum+"T"+tijd)<new Date()){toast("Dat moment is al voorbij");return}
-    try{await api("/api/plan",{modus,datum,tijd,tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur});toast("Ingepland");document.querySelector("#wanneer [data-w=nu]").click();laadPlan()}
+    const fx=planFx();
+    try{await api("/api/plan",{modus,datum,tijd,tekst:t,kleur:gekozen.kleur,rtttl:gekozen.deuntje,duur:gekozen.duur,fx});toast($("pGeheim").checked?"Verrassing staat klaar":"Ingepland");
+      if($("pGeheim").checked){$("tekst").value="";tekstVeranderd();$("pGeheim").checked=false}document.querySelector("#wanneer [data-w=nu]").click();laadPlan()}
     catch(e){toast(PLAN.length>=6?"Er passen 6 berichten in de planning":"Inplannen lukte niet: "+e.message)}
     return;
   }
@@ -2117,6 +2141,7 @@ $("jarigErbij").onclick=()=>{
 knopApi("vuurwerkTest","/api/vuurwerk/test","Vuurwerk staat 20 seconden op het scherm");
 knopApi("feestKnop","/api/feest","Feestshow: 30 seconden optocht, Lifeliner en vuurwerk");
 // Effecten (5.46): 5.62 spelen ze een paar keer over het beeld heen en stoppen zelf
+let planFx=()=>"";
 const FX_NAAM=["Vuurwerk","Confetti","Ballonnen","Emoji-regen","Sterrenhemel","Disco","Bubbels","Sneeuw","Vliegende piemel","Hartjes","Regenboog","Optocht","Helikopter","Glitter","Raket","UFO","Vissen","Vlinders","Waterkringen","Matrix","Vuur"];
 {
   let fxKeer=1,fxEmoji=-1;
@@ -2127,6 +2152,54 @@ const FX_NAAM=["Vuurwerk","Confetti","Ballonnen","Emoji-regen","Sterrenhemel","D
     b.onclick=()=>{fxEmoji=fxEmoji===i?-1:i;[...E.children].forEach((x,j)=>x.setAttribute("aria-pressed",j===fxEmoji?"true":"false"))};E.append(b)});
   [...$("fxKeer").children].forEach(b=>b.onclick=()=>{fxKeer=+b.dataset.k;[...$("fxKeer").children].forEach(x=>x.classList.toggle("aan",x===b))});
   $("fxStop").onclick=async()=>{try{await api("/api/effect/stop",{x:1});toast("Effect gestopt")}catch(e){toast("Niet gelukt: "+e.message)}};
+
+  // Eigen effect (5.66): een plaatje, een richting en een snelheid. Wat je kiest en bewaart blijft op deze telefoon.
+  const lees=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},bewaar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const PIJL=["→","↘","↓","↙","←","↖","↑","↗"],KANT=["rechts","schuin rechts omlaag","omlaag","schuin links omlaag","links","schuin links omhoog","omhoog","schuin rechts omhoog"],TEMPO=["rustig","gewoon","snel"];
+  const teken=i=>EMOJI.e[i][1][0]+(i?"":"\uFE0F");
+  let eigen=Object.assign({e:0,r:0,s:2},lees("lk_eigenfx",{}));
+  const speel=async x=>{try{await api("/api/effect",{soort:21,keer:fxKeer,emoji:x.e,richting:x.r,snelheid:x.s});toast(teken(x.e)+" vliegt nu")}catch(e){toast("Niet gelukt: "+e.message)}};
+  const toon=()=>{
+    [...$("egEmoji").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===eigen.e));
+    [...$("egRichting").children].forEach(b=>b.dataset.r&&b.setAttribute("aria-pressed",+b.dataset.r===eigen.r));
+    [...$("egSnelheid").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===eigen.s));
+    bewaar("lk_eigenfx",eigen);keuzes();
+  };
+  // de keuzelijst bij "Later of als verrassing"
+  const naamVan=x=>teken(x.e)+" "+KANT[x.r]+", "+TEMPO[x.s-1];
+  const keuzes=()=>{
+    const sel=$("pFx"),was=sel.value,optie=(v,t)=>el("option",{value:v,textContent:t});
+    sel.replaceChildren(optie("","Geen effect"),optie("eigen","Mijn eigen effect: "+naamVan(eigen)),
+      ...lees("lk_fxlijst",[]).map((x,i)=>optie("m"+i,naamVan(x))),...FX_NAAM.map((n,i)=>optie(i,n)));
+    sel.value=was;if(sel.selectedIndex<0)sel.value="";
+  };
+  planFx=()=>{
+    const v=$("pFx").value,g=$("pGeheim").checked?1:0;
+    if(v==="")return g?"-1,255,0,2,1,1":"";
+    const x=v==="eigen"?eigen:v[0]==="m"?lees("lk_fxlijst",[])[+v.slice(1)]:null;
+    return (x?[21,x.e,x.r,x.s]:[+v,255,0,2]).concat(3,g).join(",");
+  };
+  const lijst=()=>{
+    const l=lees("lk_fxlijst",[]);
+    $("egLijst").replaceChildren(...l.map((x,i)=>el("button",{type:"button",className:"klein",textContent:teken(x.e)+" "+PIJL[x.r],ariaLabel:"Speel "+naamVan(x),onclick:()=>{eigen={...x};toon();speel(x)}})),
+      ...(l.length?[el("button",{type:"button",className:"klein ghost",textContent:"Lijst wissen",onclick:()=>{bewaar("lk_fxlijst",[]);lijst();keuzes()}})]:[]));
+  };
+  EMOJI.e.forEach((e,i)=>$("egEmoji").append(el("button",{type:"button",className:"klein",textContent:e[1][0],ariaLabel:e[0],onclick:()=>{eigen.e=i;toon()}})));
+  [5,6,7,4,-1,0,3,2,1].forEach(r=>$("egRichting").append(r<0?el("span"):el("button",{type:"button",className:"klein",textContent:PIJL[r],ariaLabel:"Naar "+KANT[r],onclick:()=>{eigen.r=r;toon()}})));
+  [...$("egRichting").children].forEach((b,i)=>{const r=[5,6,7,4,-1,0,3,2,1][i];if(r>=0)b.dataset.r=r});
+  [...$("egSnelheid").children].forEach(b=>b.onclick=()=>{eigen.s=+b.dataset.v;toon()});
+  $("egSpeel").onclick=()=>speel(eigen);
+  $("egBewaar").onclick=()=>{
+    const l=lees("lk_fxlijst",[]);
+    if(l.some(x=>x.e===eigen.e&&x.r===eigen.r&&x.s===eigen.s)){toast("Die staat er al");return}
+    if(l.length>=8){toast("Er passen er 8 in; wis eerst de lijst");return}
+    l.push({...eigen});bewaar("lk_fxlijst",l);lijst();keuzes();toast("Bewaard");
+  };
+  lijst();toon();
+
+  // Reacties (5.66): een tik en de emoji stuitert over het scherm. Staat alleen in papa's versie.
+  [[9,"Duim omhoog"],[0,"Hartje"],[2,"Lachen"],[10,"Feest"]].forEach(([i,n])=>$("reacties").append(el("button",{type:"button",className:"klein",textContent:teken(i),ariaLabel:n,onclick:async()=>{
+    try{await api("/api/effect",{soort:22,keer:1,emoji:i});toast(n+" staat op het scherm")}catch(e){toast("Niet gelukt: "+e.message)}}})));
 }
 // ------------------------------------------------------------ zelf aanpassen (5.62): overgangen, kleuren per dienst, eigen regels, effecten bij momenten
 const DIENST_STANDAARD=Object.assign({},DIENSTKLEUR);
@@ -2382,7 +2455,7 @@ async function zetTerug(t){
     const oud=await api("/api/fav");for(const f of oud)await api("/api/fav",{i:f.i,d:""});
     for(const d of (b.fav||[]).slice(0,8))await api("/api/fav",{i:-1,d});
     const oudP=await api("/api/plan");for(const p of oudP)await api("/api/plan/wis",{i:p.i});
-    for(const p of (b.plan||[]).slice(0,6))await api("/api/plan",{modus:p.modus,datum:p.datum,tijd:p.tijd,tekst:p.tekst,kleur:p.kleur,rtttl:p.rtttl,duur:p.duur});
+    for(const p of (b.plan||[]).slice(0,6))await api("/api/plan",{modus:p.modus,datum:p.datum,tijd:p.tijd,tekst:p.tekst,kleur:p.kleur,rtttl:p.rtttl,duur:p.duur,fx:p.fx||""});
     toast("Back-up teruggezet");$("importTekst").value="";
     while(verversBezig)await new Promise(z=>setTimeout(z,100));  // eerst een lopende vraag laten afmaken
     eersteKeer=true;echtGehad=false;try{localStorage.removeItem("lk_stand")}catch(e){}await ververs();
@@ -2684,7 +2757,7 @@ const ZOEKW={"s-helder":"licht fel feller donker dimmen lichtsterkte nacht uit",
   "s-muziek":"liedje nummer plaat hoes wachtrij pauze playlist","s-welkom":"thuiskomst groet naam telefoon","s-verj":"jarig jarigen verjaardag kerst oud nieuw feest vuurwerk","s-aanzet":"opstarten starten","s-geluid":"zoemer hard zacht stil mute nacht volume piep","s-soort":"sirene toon alarm piep zoemer",
   "s-stilte":"weg afwezig telefoon thuis piepen stil","s-melodie":"rtttl deuntje ringtone liedje midi opname neurien fluiten piano noten muziek toevoegen","s-log":"geschiedenis lijst p2000 kaart","s-dag":"statistiek grafiek week","s-test":"proberen voorbeeld herhalen","s-plaatsen":"stad dorp filter regio woonplaats lifeliner capcode","s-duur":"seconden tijd lang",
   "s-strip":"auto wagen strepen","s-nood":"burgernet amber vermist kind sirene","s-onderweg":"seinpost ntfy afstand buiten onderweg","s-status":"info geheugen crash storing fout verbinding ip adres opnieuw starten reset","s-wifi":"internet netwerk wachtwoord router","s-upd":"update versie firmware bin nieuwe software",
-  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest","s-spel":"game pong snake plaatje teken foto","s-yuki":"hond huisdier voeren eten aaien spelen"};
+  "s-back":"backup export import kopie opslaan","s-nieuw":"versie update veranderd","s-later":"plannen datum tijd herhalen inplannen verrassing geheim","s-deuntje":"geluid melodie liedje piep","s-effect":"confetti ballonnen sneeuw feest eigen emoji richting","s-spel":"game pong snake plaatje teken foto","s-yuki":"hond huisdier voeren eten aaien spelen"};
 const nrm=t=>" "+t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 let zoekLijst=null;
 function maakZoek(){  // één keer, bij het eerste gebruik
@@ -2758,7 +2831,9 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.65",NIEUW=[
+const NIEUW_VAN="5.67",NIEUW=[
+  ["Maak je eigen effect","Kies een plaatje, een richting en een snelheid","s-effect"],
+  ["Verrassing klaarzetten","Een bericht met effect dat op jouw tijd verschijnt","s-later"],
   ["Yuki woont op de lichtkrant","Voeren, aaien, spelen en roepen","s-yuki"],
   ["Levende achtergronden","Skyline van Den Bosch, lavalamp, aquarium en meer","s-klok"],
   ["Nieuwe effecten en kleurthema\u2019s","Raket, ufo, vissen, vlinders, matrix en vuur","s-effect"],
