@@ -71,6 +71,31 @@ class WeerAnim {
     }
   }
 
+  // Ligt het weer over een levende achtergrond, dan tekent die eroverheen: dezelfde puntjes nog een keer, niets beweegt
+  template <class G>
+  void herteken(G *g, VrijFn vrij) {
+    if (soort == WA_GEEN || !klaar) return;
+    if (soort == WA_SNEEUW) {
+      uint16_t wit = g->color565(210, 210, 230);
+      for (int i = 0; i < aantal(); i++) if (d[i].px >= 0) pix(g, vrij, d[i].px, d[i].py, wit);
+    } else if (soort == WA_REGEN || soort == WA_ONWEER) {
+      uint16_t kop = g->color565(90, 160, 255), staart = g->color565(30, 70, 170);
+      for (int i = 0; i < aantal(); i++) if (d[i].px > -100) { pix(g, vrij, d[i].px, d[i].py - 1, staart); pix(g, vrij, d[i].px, d[i].py, kop); }
+      if (bliksemN && (bliksemFase == 1 || bliksemFase == 3))
+        for (int i = 0; i < bliksemN; i++) pix(g, vrij, bx[i], by[i], g->color565(255, 255, 190));
+    } else if (soort == WA_WOLKEN) {
+      uint16_t k = nacht ? g->color565(80, 80, 100) : g->color565(150, 150, 170);
+      for (int i = 0; i < aantal(); i++) if (w[i].px > -1000) wolkTeken(g, vrij, w[i], w[i].px, k);
+    } else if (soort == WA_MIST && mistX >= 0) {
+      uint16_t k = g->color565(95, 95, 110);
+      for (int b = 0; b < 5; b++)
+        for (int16_t c = 0; c < 128; c++) {
+          int16_t p = (b % 2) ? (c + mistX) % 160 : (c - mistX + 160) % 160;
+          if (mistPatroon[b][p / 8] & (1 << (p % 8))) pix(g, vrij, c, 6 + b * 12, k);
+        }
+    }
+  }
+
   // aantal deeltjes per soort en sterkte (ook voor de app)
   int aantal() const {
     static const uint8_t N[WA_AANTAL][3] = {{0, 0, 0}, {10, 18, 28}, {12, 20, 30}, {16, 24, 32}, {0, 0, 0}, {10, 14, 16}, {2, 3, 4}, {4, 5, 6}};

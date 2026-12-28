@@ -499,21 +499,22 @@ class ThemaAnim {
   void kies(uint8_t s) { soort = themaAnimIs(s) ? s : 0; }
   // Een volgend beeld als het daar tijd voor is
   template <class G, class V>
-  void stap(G *g, V vrij, uint32_t nu) {
-    if (!soort) return;
+  bool stap(G *g, V vrij, uint32_t nu) {  // true = er staat een nieuw beeld
+    if (!soort) return false;
     uint32_t tussen = soort == TA_SKYLINE ? (hemel.carnaval ? 120 : 500) : soort == TA_LAVALAMP ? 120 : TA_TUSSEN_MS;  // hele scherm: rustiger
-    if (nu - vorige_ < tussen) return;
+    if (nu - vorige_ < tussen) return false;
     if (!themaAnimVeld(soort))
       themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int, int, int) { if (vrij(x, y)) g->drawPixel(x, y, 0); });
     themaAnimTeken(soort, nu, hemel, [&](int x, int y, int r, int gr, int b) { if (vrij(x, y)) g->drawPixel(x, y, g->color565(r, gr, b)); });
     vorige_ = nu;
+    return true;
   }
   // Na het tekenen van de voorgrond: op de vuile punten het beeld van nu terugzetten. opnieuw: het hele scherm is vernieuwd
   template <class G>
-  void herstel(G *g, uint32_t nu, bool opnieuw) {
-    if (!soort) return;
+  bool herstel(G *g, uint32_t nu, bool opnieuw) {  // true = er is iets teruggezet
+    if (!soort) return false;
     if (opnieuw) vorige_ = nu;
-    if (!g->heeftVuil()) return;
+    if (!g->heeftVuil()) return false;
     g->achtergrond(true, opnieuw);
     auto wil = [&](int x, int y) { return g->isVuil(x, y) && !g->tekstPunt(x, y); };
     themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int r, int gr, int b) {
@@ -523,6 +524,7 @@ class ThemaAnim {
     }, wil);
     g->vuilKlaar();
     g->achtergrond(false);
+    return true;
   }
 
  private:
