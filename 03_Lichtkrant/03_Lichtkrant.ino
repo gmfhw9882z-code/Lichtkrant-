@@ -382,7 +382,7 @@ SemaphoreHandle_t slot;
 Melding huidig;
 bool heeftHuidig = false;
 uint32_t huidigStart = 0;
-WoordLijst<Melding, MAX_WACHT> wacht;  // de wachtrij, in het woordgeheugen (5.74): scheelt 2,5 kB gewoon werkgeheugen
+Melding wacht[MAX_WACHT];
 int nWacht = 0;
 uint32_t volgnr = 0;
 volatile bool schermOpnieuw = true;
@@ -769,13 +769,13 @@ void start(const Melding &m) {
 }
 
 void inWachtrij(const Melding &m) {
-  if (nWacht < MAX_WACHT) { wacht.zet(nWacht++, m); return; }
+  if (nWacht < MAX_WACHT) { wacht[nWacht++] = m; return; }
   // vol: de minst belangrijke (en daarbij de oudste) eruit, als de nieuwe belangrijker is
   int slechtste = 0;
-  Melding s = wacht.lees(0);
   for (int i = 1; i < nWacht; i++)
-    if (Melding w = wacht.lees(i); w.rang > s.rang || (w.rang == s.rang && w.volgnr < s.volgnr)) { slechtste = i; s = w; }
-  if (m.rang <= s.rang) wacht.zet(slechtste, m);
+    if (wacht[i].rang > wacht[slechtste].rang ||
+        (wacht[i].rang == wacht[slechtste].rang && wacht[i].volgnr < wacht[slechtste].volgnr)) slechtste = i;
+  if (m.rang <= wacht[slechtste].rang) wacht[slechtste] = m;
 }
 
 // Volgende uit de wachtrij: belangrijkste eerst, daarbinnen de oudste.
@@ -784,10 +784,11 @@ void volgende() {
   schermOpnieuw = true;
   if (!nWacht) return;
   int beste = 0;
-  Melding m = wacht.lees(0);
   for (int i = 1; i < nWacht; i++)
-    if (Melding w = wacht.lees(i); w.rang < m.rang || (w.rang == m.rang && w.volgnr < m.volgnr)) { beste = i; m = w; }
-  wacht.zet(beste, wacht.lees(--nWacht));
+    if (wacht[i].rang < wacht[beste].rang ||
+        (wacht[i].rang == wacht[beste].rang && wacht[i].volgnr < wacht[beste].volgnr)) beste = i;
+  Melding m = wacht[beste];
+  wacht[beste] = wacht[--nWacht];
   start(m);
 }
 
@@ -912,14 +913,14 @@ bool voegSamen(const Melding &m) {
   }
   // 2. staat in de wachtrij
   for (int i = 0; i < nWacht; i++)
-    if (Melding w = wacht.lees(i); zelfdeIncident(w, m)) {
-      bool upd = werkBij(w, m);
-      wacht.zet(i, w);
-      onthoudRecent(w);
+    if (zelfdeIncident(wacht[i], m)) {
+      bool upd = werkBij(wacht[i], m);
+      onthoudRecent(wacht[i]);
       if (upd) {
-        logUpdate(w); piep(w);
-        if (heeftHuidig && gaatVoor(w.rang, huidig.rang)) {  // nu belangrijker dan wat er staat
-          wacht.zet(i, huidig);
+        logUpdate(wacht[i]); piep(wacht[i]);
+        if (heeftHuidig && gaatVoor(wacht[i].rang, huidig.rang)) {  // nu belangrijker dan wat er staat
+          Melding w = wacht[i];
+          wacht[i] = huidig;
           start(w);
         }
       }
@@ -3146,7 +3147,7 @@ void tekenMelding(uint32_t nu, bool alles) {
     static char regel[280];
     snprintf(regel, sizeof(regel), "%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden);
     schuif(m.plaats, 2, 124, 13, 2, WIT, nu, !alles);
-    schuif(regel, 2, ehBreed, 28, 1, WIT, nu, !alles);  // 5.72: de aanrijtijd staat vast rechts, net als op de eenhedenregel
+    schuif(regel, 2, ehBreed, 28, 1, WIT, nu, !alles);  // 5.74: de aanrijtijd staat vast rechts, net als op de eenhedenregel
     if (alles && etaW) tekst(etaTxt, 126 - etaW, 28, 1, GRIJS);
     static uint32_t vorigBlus = 0;
     if (alles || nu - vorigBlus >= 50) {
@@ -4952,7 +4953,7 @@ bool doeHerhaal() {
   Melding m = laatsteMelding;
   if (heeftHuidig && huidig.sleutel != m.sleutel) inWachtrij(huidig);  // staat hij er nog, dan begint hij gewoon opnieuw (kwam eerst dubbel, 5.54)
   for (int i = 0; i < nWacht; i++)  // wacht hij nog in de rij, dan kwam hij straks nog een keer (5.54)
-    if (wacht.lees(i).sleutel == m.sleutel) wacht.zet(i--, wacht.lees(--nWacht));
+    if (wacht[i].sleutel == m.sleutel) { wacht[i--] = wacht[--nWacht]; }
   start(m);
   xSemaphoreGive(slot);
   piep(m);
@@ -5730,7 +5731,6 @@ void setup() {
   logboek.begin();
   koppen.begin();
   recent.begin();
-  wacht.begin();
   ambuVak = woordPak(19 * 124 * 2, true);
   laadInstellingen();
   laadJarigen();
