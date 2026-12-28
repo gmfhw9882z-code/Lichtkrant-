@@ -103,11 +103,11 @@ class Scherm128 : public Adafruit_GFX {
   bool isVuil(int x, int y) const { return vuil_[y * 4 + (x >> 5)] >> (x & 31) & 1; }
   void gedaan(int x, int y) { gedaan_[y * 4 + (x >> 5)] |= 1u << (x & 31); }
   // Wat vuil was en door de achtergrond niet is getekend, is daar gewoon zwart
-  void vuilKlaar() {
+  void vuilKlaar(bool (*houd)(int, int) = nullptr) {
     for (int i = 0; i < 256; i++) {
       uint32_t rest = vuil_[i] & ~gedaan_[i] & ~tekst_[i];
       for (int b = 0; rest; b++, rest >>= 1)
-        if (rest & 1) zet((i & 3) * 32 + b, i >> 2, 0);
+        if ((rest & 1) && !(houd && houd((i & 3) * 32 + b, i >> 2))) zet((i & 3) * 32 + b, i >> 2, 0);
       vuil_[i] = gedaan_[i] = 0;
     }
     vuilIets_ = false;

@@ -23,7 +23,7 @@ inline bool themaAnimVeld(uint8_t s) { return s == TA_MATRIX || s == TA_KAMPVUUR
 // minuten na middernacht; op/onder < 0 = onbekend (dan 7 en 19 uur)
 // maan: waar de maan in haar ronde is (0 nieuw, 128 vol); aan: wat er in de stad en op het strand leeft (TA_LEVEN...);
 // muziek: kleur van de albumhoes als er muziek speelt (0 = niet)
-struct TaHemel { int min, op, onder; bool carnaval, zwart; uint8_t maan, maand, aan; uint32_t muziek; };  // carnaval: in februari (5.71); zwart: geen lucht achter de gebouwen (5.72)
+struct TaHemel { int min, op, onder; bool carnaval, zwart; uint8_t maan, maand, aan; uint32_t muziek; uint8_t wolken; };  // carnaval: in februari (5.71); zwart: geen lucht achter de gebouwen (5.72)
 enum { TA_LEVEN = 1, TA_MAAN = 2, TA_SEIZOEN = 4, TA_YUKI = 8, TA_MUZIEK = 16 };  // versie 5.79
 #define TA_AAN_ALLES 31
 
@@ -537,14 +537,29 @@ inline TaLucht taLuchtNu(const TaHemel &h) {
   } else { l.zx = 110; l.zy = 8; }
   return l;
 }
+// Wolken boven de skyline en het strand (5.80): 0 = geen wolk op dit punt, 1 wolk, 2 de onderkant
+static const char *const TA_WOLK[2][6] = {
+    {"........WWWWW.........", ".....WWWWWWWWW..WWW...", "...WWWWWWWWWWWWWWWWW..", ".WWWWWWWWWWWWWWWWWWWW.", "WWWWWWWWWWWWWWWWWWWWWW", ".WWWWWWWWWWWWWWWWWWW.."},
+    {"....WWW.......", "..WWWWWWW.....", ".WWWWWWWWWWW..", "WWWWWWWWWWWWWW", ".WWWWWWWWWWWW.", ".............."}};
+inline int taWolkPunt(uint32_t ms, int n, int x, int y) {
+  for (int i = 0; i < n; i++) {
+    int v = y - (2 + (i * 13) % 30);
+    if (v < 0 || v > 5) continue;
+    int u = x - ((int)((ms / (800 + i * 230) + i * 57) % 160) - 24), breed = i & 1 ? 14 : 22;
+    if (u < 0 || u >= breed || TA_WOLK[i & 1][v][u] != 'W') continue;
+    return v == ((i & 1) ? 4 : 5) ? 2 : 1;
+  }
+  return 0;
+}
 // r, g, b = de lucht op dit punt. horizon: op deze rij is de horizonkleur bereikt
 inline void taHemelPunt(uint32_t ms, const TaHemel &h, const TaLucht &l, int x, int y, int horizon, int &r, int &g, int &b) {
   int f = y * 256 / horizon;
   if (f > 256) f = 256;
   f = f * f / 256;
   r = taMeng(l.br, l.hr, f); g = taMeng(l.bg, l.hg, f); b = taMeng(l.bb, l.hb, f);
-  if (l.licht < 200 && y < 40 && taHusel(x * 71 + y * 131) % (h.zwart ? 131 : 97) == 0) {  // sterren
-    int s = (256 - l.licht) * (90 + (taGolf(ms / 9 + x * 13 + y * 7) + 64)) / 256;
+  if (l.licht < 200 && y < 40 && taHusel(x * 71 + y * 131) % (h.zwart ? 131 : 97) == 0) {  // sterren (5.80: rustig)
+    uint32_t k = taHusel(x * 17 + y * 5);  // elke ster zijn eigen vaste sterkte; een op de vijf ademt heel langzaam mee
+    int s = (256 - l.licht) * (110 + (int)(k % 96) + (k % 5 ? 0 : taGolf(ms / 32 + k) / 4)) / 256;
     r = s > r ? s : r; g = s > g ? s : g; b = s > b ? s : b;
   }
   int dx = x - l.zx, dy = y - l.zy, d2 = dx * dx + dy * dy;
@@ -558,6 +573,11 @@ inline void taHemelPunt(uint32_t ms, const TaHemel &h, const TaLucht &l, int x, 
       else { r = 26; g = 26; b = 38; }  // de donkere kant is nog net te zien
     }
   } else if (!l.zonAan && d2 <= 20 && (dx + 3) * (dx + 3) + (dy + 1) * (dy + 1) > 17) { r = 210; g = 210; b = 170; }  // maansikkel
+  int w = taWolkPunt(ms, h.wolken, x, y);  // wolken horen bij de lucht: alles wat daarna komt staat ervoor
+  if (w) {
+    r = taMeng(taMeng(48, 190, l.licht), 210, l.schemer / 2); g = taMeng(taMeng(50, 198, l.licht), 120, l.schemer / 2); b = taMeng(taMeng(72, 218, l.licht), 110, l.schemer / 2);
+    if (w == 2) { r = r * 3 / 4; g = g * 3 / 4; b = b * 3 / 4; }  // de onderkant in de schaduw
+  }
 }
 
 // ---------- de skyline zelf
@@ -763,20 +783,21 @@ class ThemaAnim {
     vorige_ = nu;
     return iets;
   }
-  // Na het tekenen van de voorgrond: op de vuile punten het beeld van nu terugzetten. opnieuw: het hele scherm is vernieuwd
+  // Na het tekenen van de voorgrond: op de vuile punten het beeld van nu terugzetten. opnieuw: het hele scherm is vernieuwd.
+  // houd(x, y): daar ligt iets overheen (regen, sneeuw) dat moet blijven staan
   template <class G>
-  bool herstel(G *g, uint32_t nu, bool opnieuw) {  // true = er is iets teruggezet
+  bool herstel(G *g, uint32_t nu, bool opnieuw, bool (*houd)(int, int) = nullptr) {  // true = er is iets teruggezet
     if (!soort) return false;
     if (opnieuw) vorige_ = vol_ = nu;
     if (!g->heeftVuil()) return false;
     g->achtergrond(true, opnieuw);
-    auto wil = [&](int x, int y) { return g->isVuil(x, y) && !g->tekstPunt(x, y); };
+    auto wil = [&](int x, int y) { return g->isVuil(x, y) && !g->tekstPunt(x, y) && !(houd && houd(x, y)); };
     themaAnimTeken(soort, vorige_, hemel, [&](int x, int y, int r, int gr, int b) {
       if (!wil(x, y)) return;
       g->drawPixel(x, y, g->color565(r, gr, b));
       g->gedaan(x, y);
     }, wil);
-    g->vuilKlaar();
+    g->vuilKlaar(houd);
     g->achtergrond(false);
     return true;
   }

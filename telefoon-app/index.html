@@ -510,11 +510,23 @@ html.papa nav button{font-size:16px}
     <div class="kleuren" id="eigenThemas"></div>
     <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
     <div id="themaBewerk"></div>
+    <div class="instel"><div class="t">Zelf plaatsen<small>Sleep in het voorbeeld hierboven de klok, datum, het weer en de onderste regel waar u ze wilt</small></div><label class="knop"><input type="checkbox" id="vrijAan" aria-label="Zelf plaatsen"><span></span></label></div>
+    <div id="vrijBlok" hidden>
+      <div class="seg" id="vrijWat"><button type="button" data-k="K">Klok</button><button type="button" data-k="D">Datum</button><button type="button" data-k="W">Weer</button><button type="button" data-k="R">Regel</button></div>
+      <label class="veld">Precies schuiven (1 lampje per tik)</label>
+      <div class="seg" id="vrijPijlen"><button type="button" data-x="-1" data-y="0" aria-label="Naar links">&#8592;</button><button type="button" data-x="0" data-y="-1" aria-label="Omhoog">&#8593;</button><button type="button" data-x="0" data-y="1" aria-label="Omlaag">&#8595;</button><button type="button" data-x="1" data-y="0" aria-label="Naar rechts">&#8594;</button></div>
+      <div id="vrijMaatBlok"><label class="veld">Grootte</label><div class="seg" id="vrijMaat"></div></div>
+      <div id="vrijWeer"><label class="veld">Weer als</label><div class="seg" id="vrijVorm"><button type="button" data-k="0">Rij</button><button type="button" data-k="1">Onder elkaar</button></div>
+        <div class="instel"><div class="t">Regenkans erbij</div><label class="knop"><input type="checkbox" id="vrijRegen" aria-label="Regenkans erbij"><span></span></label></div></div>
+      <p class="mut" style="margin:6px 0 0;font-size:14px">Speelt Spotify onder de klok, dan geldt tijdelijk de vaste indeling.</p>
+    </div>
+    <div id="vasteBlok">
     <label class="veld">Indeling: volgorde en kant</label>
     <div id="indelingLijst"></div>
     <button type="button" class="klein" id="indelingGewoon" style="margin-top:8px">Gewone indeling</button>
     <label class="veld">Waar staat het weer</label>
     <div class="seg" id="wp"><button type="button" data-k="0">Eigen regel</button><button type="button" data-k="1">Links van de klok</button><button type="button" data-k="2">Rechts van de klok</button></div>
+    </div>
     <p class="mut" style="margin:8px 0 0;font-size:14px">Naast de klok kan niet met de grote klok. Staat Spotify onder de klok, dan geldt alleen de kant van klok en datum.</p>
     <div class="instel" style="margin-top:6px"><div class="t">Onderste regel<small>Meldingen vandaag, record en eigen regels. Waarschuwingen en nieuws komen altijd</small></div><label class="knop"><input type="checkbox" id="or" aria-label="Onderste regel"><span></span></label></div>
     <label class="veld">Cijfers</label>
@@ -935,7 +947,7 @@ let DEMO=false;
 /*DEMO*/
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
-  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,sd:31,az:0,vg:"KDWR",uk:1,ud:1,uw:1,ur:1,wp:0,or:1,ab:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
+  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,sd:31,az:0,vp:"",vg:"KDWR",uk:1,ud:1,uw:1,ur:1,wp:0,or:1,ab:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
         ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
@@ -1802,23 +1814,55 @@ function indeling(v,g,datum,weerRij,laag){
   return p;
 }
 const uitX=(w,u)=>u===0?1:u===2?127-w:Math.floor((128-w)/2);
+// Zelf plaatsen: zelfde rekensom als Vrij.h op de lichtkrant. "kx,ky,ks,dx,dy,ds,wx,wy,ws,wv,wr,ry"
+const VRIJ_SLEUTELS=["kx","ky","ks","dx","dy","ds","wx","wy","ws","wv","wr","ry"],VRIJ_GRENS=[[0,127],[0,63],[2,4],[0,127],[0,63],[1,2],[0,127],[0,63],[1,2],[0,1],[0,1],[0,57]];
+function vrijLees(t){
+  const n=String(t||"").split(",");if(n.length!==12||n.some(a=>!/^\s*-?\d+$/.test(a)))return null;
+  const v={};VRIJ_SLEUTELS.forEach((k,i)=>v[k]=Math.max(VRIJ_GRENS[i][0],Math.min(VRIJ_GRENS[i][1],+n[i])));return v;
+}
+const vrijTekst=v=>VRIJ_SLEUTELS.map(k=>v[k]).join(",");
+const vrijX=(cx,w)=>Math.max(0,Math.min(w<128?128-w:0,cx-(w/2|0))),vrijY=(y,h)=>Math.max(0,Math.min(h<64?64-h:0,y));
+let klokVakken={},vrijKeus="K";  // waar elk onderdeel in het voorbeeld staat: [x,y,breedte,hoogte]
 function tekenKlok(nu){
   if(!S)return;nu=nu||performance.now();let o=themaNu(),[k,dk]=[o.t1,o.dat];const i=S.inst,g=!!i.kg,n=new Date(),rood=!!i.nr&&!!S.nacht;
   if(rood){k="#c80000";dk="#6e0000";o={e:0,t1:k,t2:k,dat:dk}}
   const uit=k=>i[k]===undefined?1:+i[k];
   const mid=(t,y,sz,c,k)=>klokLed.teken(t,uitX(t.length*6*sz-sz,k?uit(k):1),y,sz,c);
-  const metWeer=!!i.wa&&!!S.weerOk,naast=metWeer&&!g?i.wp|0:0,weerRij=metWeer&&!naast;
-  const pl=indeling(i.vg||"KDWR",g,+i.df!==2,weerRij,metWeer),yT=pl.K,yD=pl.D,yO=pl.R;
-  const xT=naast===2?1:naast===1?40:uitX(g?116:87,uit("uk"));
+  const v=vrijLees(i.vp),gr=v?v.ks===4:g,szT=v?v.ks:g?4:3,szD=v?v.ds:1;
+  const metWeer=!!i.wa&&!!S.weerOk,naast=metWeer&&!gr&&!v?i.wp|0:0,weerRij=metWeer&&!naast;
+  const pl=indeling(i.vg||"KDWR",gr,+i.df!==2,weerRij,metWeer),wT=29*szT;
+  const yT=v?vrijY(v.ky,7*szT):pl.K,yD=v?vrijY(v.dy,7*szD):pl.D,yO=v?v.ry:pl.R;
+  const xT=v?vrijX(v.kx,wT):naast===2?1:naast===1?40:uitX(wT,uit("uk"));
+  klokVakken={K:[xT,yT,wT,7*szT]};
   klokLed.wis();
-  if(!rood)tekenDeco(klokLed,o.deco|0,g,yT+(g?14:10),(g&&metWeer)?1:2);
-  tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,g?4:3,o,i.ks|0,xT);
-  if(+i.df!==2)mid(["ZO","MA","DI","WO","DO","VR","ZA"][n.getDay()]+" "+n.getDate()+" "+["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][n.getMonth()]+(+i.df===1?"":" "+n.getFullYear()),yD,1,dk,"ud");
+  if(!rood)tekenDeco(klokLed,o.deco|0,gr,yT+(szT*7>>1),(gr&&metWeer)?1:2);
+  tekenTijd(klokLed,String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),yT,szT,o,i.ks|0,xT);
+  if(+i.df!==2){
+    const kort=n.getDate()+" "+["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][n.getMonth()];
+    let t=+i.df===1?kort:["ZO","MA","DI","WO","DO","VR","ZA"][n.getDay()]+" "+kort+" "+n.getFullYear();
+    if(t.length*6*szD-szD>128)t=kort;
+    const w=t.length*6*szD-szD,x=v?vrijX(v.dx,w):uitX(w,uit("ud"));
+    klokLed.teken(t,x,yD,szD,dk);klokVakken.D=[x,yD,w,7*szD];
+  }
   const icoon=(x,y)=>{const ico=WEER_ICO[weerSoort(S.weerCode)];
     for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch===".")continue;
       klokLed.zet(x+c,y+r,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}};
   const graden=(x,y)=>{for(const [a,b] of [[1,0],[0,1],[2,1],[1,2]])klokLed.zet(x+a,y+b,dk)};
-  if(weerRij){
+  if(v&&metWeer){  // zelf geplaatst: als rij of onder elkaar, een of twee keer zo groot (tekenWeerVrij op de lichtkrant)
+    const sz=v.ws,tmp=String(S.temp);let regen=v.wr&&S.regen>=20?(v.wv?"":"REGEN ")+S.regen+"%":"";
+    const ic=9*sz,gw=tw(tmp,sz)+5*sz+tw("C",sz),rij=ic+4*sz+gw;let w,h;
+    if(v.wv){w=Math.max(ic,gw,tw(regen,sz));h=14*sz+2+(regen?2+7*sz:0)}
+    else{if(regen&&rij+6*sz+tw(regen,sz)>128)regen=S.regen+"%";if(regen&&rij+6*sz+tw(regen,sz)>128)regen="";w=rij+(regen?6*sz+tw(regen,sz):0);h=7*sz}
+    const x=vrijX(v.wx,w),y=vrijY(v.wy,h),xi=v.wv?x+((w-ic)/2|0):x,blok=(a,b,k)=>{for(let p=0;p<sz;p++)for(let q=0;q<sz;q++)klokLed.zet(a+p,b+q,k)};
+    const ico=WEER_ICO[weerSoort(S.weerCode)];
+    for(let r=0;r<7;r++)for(let c=0;c<9;c++){const ch=ico[r][c];if(ch!==".")blok(xi+c*sz,y+r*sz,rood?(ch==="W"?"#5a0000":"#a00000"):{Z:"#ffc800",M:"#e6e6b4",D:"#3c8cff",S:"#ffffff"}[ch]||"#9696a0")}
+    let xt=v.wv?x+((w-gw)/2|0):x+ic+4*sz;const yt=v.wv?y+7*sz+2:y;
+    klokLed.teken(tmp,xt,yt,sz,dk);xt+=tw(tmp,sz)+sz;
+    for(const [a,b] of [[1,0],[0,1],[2,1],[1,2]])blok(xt+a*sz,yt+b*sz,dk);
+    klokLed.teken("C",xt+4*sz,yt,sz,dk);
+    if(regen)klokLed.teken(regen,v.wv?x+((w-tw(regen,sz))/2|0):x+rij+6*sz,v.wv?yt+7*sz+2:y,sz,rood?dk:"#5aa0ff");
+    klokVakken.W=[x,y,w,h];
+  }else if(weerRij){
     const y=pl.W,tmp=String(S.temp),regen=S.regen>=20?"REGEN "+S.regen+"%":"";
     const ww=9+4+tw(tmp,1)+1+3+1+tw("C",1)+(regen?6+tw(regen,1):0);let x=uitX(ww,uit("uw"));
     icoon(x,y);x+=13;klokLed.teken(tmp,x,y,1,dk);x+=tw(tmp,1)+1;graden(x,y);
@@ -1830,6 +1874,7 @@ function tekenKlok(nu){
     icoon(x0+15,y);y+=9;klokLed.teken(tmp,x,y,1,dk);x+=tw(tmp,1)+1;graden(x,y);klokLed.teken("C",x+4,y,1,dk);
     if(regen)klokLed.teken(regen,x0+((39-tw(regen,1))/2|0),y+9,1,rood?dk:"#5aa0ff");
   }
+  klokVakken.R=[0,yO,128,7];
   if(!S.feed){mid("GEEN VERBINDING",yO,1,rood?dk:"#ff0000","ur");tekenAnim(rood,nu);klokLed.toon();return}
   const regels=[];
   if(S.jarig){const jv=jarigVandaag();let t=(jv&&jv.n||"IEMAND")+" IS JARIG!";if(tw(t,1)>124)t="HIEP HIEP HOERA!";regels.push([t,1])}
@@ -1842,6 +1887,8 @@ function tekenKlok(nu){
   if(i.or===undefined||+i.or){if(rb&&!rood){klokLed.teken(t,uitX(tw(t,1),uit("ur")),yO,1,c=>regenboogKleur(c,0))}else mid(t,yO,1,dk,"ur")}
   tekenAnim(rood,nu);
   klokLed.toon();
+  const k2=v&&klokVakken[vrijKeus];
+  if(k2){const c=klokLed.c,x=klokLed.x,q=c.width/128;x.strokeStyle="#fff";x.lineWidth=Math.max(1,q*.35);x.setLineDash([q*1.5,q]);x.strokeRect(k2[0]*q,k2[1]*q,k2[2]*q,k2[3]*q);x.setLineDash([])}
 }
 // ------------------------------------------------------------ bewegende klokthema's (zelfde rekensom als ThemaAnim.h)
 const taHusel=n=>Math.imul(n,2654435761)>>>16;
@@ -1922,17 +1969,27 @@ function taLucht(h){
   if(zonAan){const f=d((m-op)*256,onder-op>0?onder-op:1);zx=4+d(f*119,256);zy=34-d(30*4*f*(256-f),65536)}
   return {op,onder,m,licht,schemer,br,bg,bb,hr,hg,hb,zx,zy,zonAan};
 }
+const TA_WOLK=[["........WWWWW.........", ".....WWWWWWWWW..WWW...", "...WWWWWWWWWWWWWWWWW..", ".WWWWWWWWWWWWWWWWWWWW.", "WWWWWWWWWWWWWWWWWWWWWW", ".WWWWWWWWWWWWWWWWWWW.."],["....WWW.......", "..WWWWWWW.....", ".WWWWWWWWWWW..", "WWWWWWWWWWWWWW", ".WWWWWWWWWWWW.", ".............."]];
+function taWolkPunt(ms,n,x,y){
+  for(let i=0;i<n;i++){const v=y-(2+(i*13)%30);if(v<0||v>5)continue;
+    const u=x-((((ms/(800+i*230)|0)+i*57)%160)-24),breed=i&1?14:22;
+    if(u<0||u>=breed||TA_WOLK[i&1][v][u]!=="W")continue;return v===((i&1)?4:5)?2:1}
+  return 0;
+}
 function taHemelPunt(ms,h,l,x,y,horizon){
   const d=(a,b)=>a/b|0,meng=(a,b,f)=>a+d((b-a)*f,256),licht=l.licht,maan=h.maan|0;
   let f=d(y*256,horizon);if(f>256)f=256;f=d(f*f,256);
   let r=meng(l.br,l.hr,f),g=meng(l.bg,l.hg,f),b=meng(l.bb,l.hb,f);
-  if(licht<200&&y<40&&taHusel(x*71+y*131)%(h.zwart?131:97)===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
+  if(licht<200&&y<40&&taHusel(x*71+y*131)%(h.zwart?131:97)===0){const k=taHusel(x*17+y*5),s=d((256-licht)*(110+k%96+(k%5?0:d(taGolf(d(ms,32)+k),4))),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
   const dx=x-l.zx,dy=y-l.zy,d2=dx*dx+dy*dy;
   if(l.zonAan&&d2<=18){r=255;g=meng(200,110,l.schemer);b=0}else if(l.zonAan&&d2<=34){r=meng(r,255,70);g=meng(g,180,70)}
   else if(!l.zonAan&&(h.aan&2)){
     if(d2<=27){const w=Math.floor(Math.sqrt((27-dy*dy)*4096)),c=taGolf(maan+64),kant=maan<128?dx:-dx;
       if(maan>=3&&maan<=253&&kant*4096>=w*c){r=225;g=225;b=190}else{r=26;g=26;b=38}}
   }else if(!l.zonAan&&d2<=20&&(dx+3)*(dx+3)+(dy+1)*(dy+1)>17){r=210;g=210;b=170}
+  const w=taWolkPunt(ms,h.wolken|0,x,y);
+  if(w){r=meng(meng(48,190,licht),210,d(l.schemer,2));g=meng(meng(50,198,licht),120,d(l.schemer,2));b=meng(meng(72,218,licht),110,d(l.schemer,2));
+    if(w===2){r=d(r*3,4);g=d(g*3,4);b=d(b*3,4)}}
   return [r,g,b];
 }
 function taCarnaval(ms,x,y,kl){
@@ -2128,9 +2185,11 @@ function tekenAnim(rood,nu){
   const dim=S.inst.ab|0,zwak=(x,y)=>bijTekst(x,y)?(dim<2?2:3):dim;
   const ag=!rood&&S.inst.ag|0;
   let [s,st,n]=rood?["geen",2,false]:animKeuze();
+  let wolken=0;
+  if((ag===10||ag===11)&&s==="wolken"){wolken=st+1;s="geen"}
   if(ag){
     const d=new Date();
-    thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(!vrij(x,y))return;const z=zwak(x,y);r>>=z;g>>=z;b>>=z;klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:d.getHours()*60+d.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:d.getMonth()===1,zwart:!!S.inst.az,maan:Math.floor((Math.floor(d/1000)-947182440)%2551443*256/2551443),maand:d.getMonth()+1,aan:S.inst.sd===undefined?31:S.inst.sd,muziek:0});
+    thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(!vrij(x,y))return;const z=zwak(x,y);r>>=z;g>>=z;b>>=z;klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:d.getHours()*60+d.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:d.getMonth()===1,zwart:!!S.inst.az,maan:Math.floor((Math.floor(d/1000)-947182440)%2551443*256/2551443),maand:d.getMonth()+1,aan:S.inst.sd===undefined?31:S.inst.sd,muziek:0,wolken});
     if(s==="sterren"||s==="zon")s="geen";  // regen, sneeuw, wolken en mist gaan over de achtergrond heen
   }
   // het weer: de achtergrond dimmen geldt ook hier
@@ -2163,7 +2222,44 @@ function bouwIndeling(){
     const r=el("div",{className:"rij"},el("span",{textContent:naam,style:"flex:1;align-self:center"}),schuif(-1,"\u2191","omhoog"),schuif(1,"\u2193","omlaag"),kant);
     r.style.marginTop="8px";kant.style.width="104px";kant.style.flex="none";l.append(r)});
   for(const k of ["wp","ab"])[...$(k).children].forEach(b=>b.classList.toggle("aan",+b.dataset.k===(S.inst[k]|0)));
+  bouwVrij();
 }
+const VRIJ_MATEN={K:[["Klein",2],["Gewoon",3],["Groot",4]],D:[["Gewoon",1],["Groot",2]],W:[["Gewoon",1],["Groot",2]]};
+function bouwVrij(){
+  const v=vrijLees(S.inst.vp);$("vrijAan").checked=!!v;$("vrijBlok").hidden=!v;$("vasteBlok").hidden=!!v;
+  $("klokVoorbeeld").style.touchAction=v?"none":"";
+  if(!v)return;
+  [...$("vrijWat").children].forEach(b=>b.classList.toggle("aan",b.dataset.k===vrijKeus));
+  const maat=VRIJ_MATEN[vrijKeus],sleutel={K:"ks",D:"ds",W:"ws"}[vrijKeus],m=$("vrijMaat");m.innerHTML="";
+  $("vrijMaatBlok").hidden=!maat;$("vrijWeer").hidden=vrijKeus!=="W";
+  if(maat)maat.forEach(([naam,w])=>{const b=el("button",{type:"button",textContent:naam,className:v[sleutel]===w?"aan":""});b.onclick=()=>vrijZet({[sleutel]:w});m.append(b)});
+  [...$("vrijVorm").children].forEach(b=>b.classList.toggle("aan",+b.dataset.k===v.wv));$("vrijRegen").checked=!!v.wr;
+}
+function vrijZet(nieuw){const v=vrijLees(S.inst.vp);if(!v)return;zet("vp",vrijTekst(Object.assign(v,nieuw)));bouwVrij();tekenKlok()}
+// Schuif een onderdeel: eerst naar waar het nu echt staat (het blijft altijd in beeld), dan dx, dy erbij
+function vrijPlek(k,x,y){
+  const [ , ,w,h]=klokVakken[k]||[0,0,0,7];
+  if(k==="R")return{ry:Math.max(0,Math.min(57,y))};
+  const cx=vrijX(x+(w/2|0),w)+(w/2|0),cy=vrijY(y,h);
+  return k==="K"?{kx:cx,ky:cy}:k==="D"?{dx:cx,dy:cy}:{wx:cx,wy:cy};
+}
+$("vrijAan").onchange=()=>{const g=!!S.inst.kg;zet("vp",$("vrijAan").checked?vrijTekst({kx:64,ky:g?1:3,ks:g?4:3,dx:64,dy:g?31:27,ds:1,wx:64,wy:g?42:39,ws:1,wv:0,wr:1,ry:g?54:52}):"");bouwIndeling();tekenKlok()};
+[...$("vrijWat").children].forEach(b=>b.onclick=()=>{vrijKeus=b.dataset.k;bouwVrij();tekenKlok()});
+[...$("vrijVorm").children].forEach(b=>b.onclick=()=>vrijZet({wv:+b.dataset.k}));
+$("vrijRegen").onchange=()=>vrijZet({wr:$("vrijRegen").checked?1:0});
+[...$("vrijPijlen").children].forEach(b=>b.onclick=()=>{const k=klokVakken[vrijKeus];if(k)vrijZet(vrijPlek(vrijKeus,k[0]+ +b.dataset.x,k[1]+ +b.dataset.y))});
+{const c=$("klokVoorbeeld");let sleep=null;
+  const punt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*128/r.width,(e.clientY-r.top)*64/r.height]};
+  c.addEventListener("pointerdown",e=>{
+    if(!S||!vrijLees(S.inst.vp))return;const [px,py]=punt(e);
+    // het onderdeel onder de vinger, anders het dichtstbijzijnde; de onderste regel is zo breed als het scherm en gaat als laatste
+    let beste=null,ver=8;
+    for(const k of ["D","W","K","R"]){const v=klokVakken[k];if(!v)continue;const d=Math.max(v[0]-px,0,px-v[0]-v[2])+Math.max(v[1]-py,0,py-v[1]-v[3]);if(d<ver){ver=d;beste=k}}
+    if(!beste)return;e.preventDefault();vrijKeus=beste;sleep={k:beste,dx:px-klokVakken[beste][0],dy:py-klokVakken[beste][1]};c.setPointerCapture(e.pointerId);bouwVrij();tekenKlok()});
+  c.addEventListener("pointermove",e=>{if(!sleep)return;const [px,py]=punt(e),v=vrijLees(S.inst.vp);
+    if(!v)return;zet("vp",vrijTekst(Object.assign(v,vrijPlek(sleep.k,Math.round(px-sleep.dx),Math.round(py-sleep.dy)))));tekenKlok()});
+  const los=()=>{sleep=null};
+  c.addEventListener("pointerup",los);c.addEventListener("pointercancel",los)}
 for(const k of ["wp","ab"])[...$(k).children].forEach(b=>b.onclick=()=>{zet(k,+b.dataset.k);bouwIndeling();tekenKlok()});
 $("indelingGewoon").onclick=()=>{zet("vg","KDWR");for(const k of ["uk","ud","uw","ur"])zet(k,1);zet("wp",0);bouwIndeling();tekenKlok()};
 function bouwKlok(){
@@ -2323,7 +2419,7 @@ function werkBij(i,oud){
   if(a("pl"))bouwPlaatsen();
   if(EIGEN_SLEUTELS.some(a)&&!(nu&&nu.closest&&nu.closest("#s-regels,#s-kleuren,#s-momenten,#s-overgang")))vulEigen(i);
   if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
-  if(["kt","kk","ks","ag","sd","vg","uk","ud","uw","ur","wp","ab","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
+  if(["kt","kk","ks","ag","sd","vp","vg","uk","ud","uw","ur","wp","ab","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
   if(["st","am","vt","hk"].some(a))tekenStrip();
 }
 $("wm").onchange=()=>{const v=schoon($("wm").value).toUpperCase().replace(/[^ -~]/g,"").trim().slice(0,20);$("wm").value=v;zet("wm",v)};
@@ -2699,7 +2795,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","sd","az","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","sd","az","vp","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
