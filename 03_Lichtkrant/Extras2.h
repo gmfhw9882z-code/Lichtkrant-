@@ -377,7 +377,7 @@ bool klokKleurStap(uint32_t nu) {
   scherm->tellen(false);
   tekenTijd(klokStaat.tijd, klokStaat.yTijd, klokStaat.sz, th);
   uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
-  if (klokStaat.datum[0]) inMidden(klokStaat.datum, klokStaat.yDatum, 1, kDatum);
+  if (klokStaat.datum[0]) tekst(klokStaat.datum, uitlijnX(tekstBreedte(klokStaat.datum, 1), inst.uitlijn[1]), klokStaat.yDatum, 1, kDatum);
   if (mzStaat) mzBeeld.artiestKleur(kDatum);
   scherm->tellen(true);
   return false;
