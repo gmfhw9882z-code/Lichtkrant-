@@ -54,7 +54,7 @@ class WeerAnim {
   void stap(G *g, VrijFn vrij, uint32_t nu, bool opnieuw) {
     if (soort == WA_GEEN) return;
     if (!klaar) { begin(nu, vrij); opnieuw = true; }
-    if (opnieuw) { for (int i = 0; i < MAXD; i++) d[i].px = -100; for (int i = 0; i < 4; i++) w[i].px = -1000; mistX = -1; schietN = 0; bliksemN = 0; }
+    if (opnieuw) vergeet();
     uint16_t tussen = (soort == WA_REGEN || soort == WA_ONWEER) ? 30 : 50;
     if (!opnieuw && nu - vorige < tussen) return;
     float dt = (nu - vorige) / 1000.0f;
@@ -71,30 +71,27 @@ class WeerAnim {
     }
   }
 
-  // Ligt het weer over een levende achtergrond, dan tekent die eroverheen: dezelfde puntjes nog een keer, niets beweegt
-  template <class G>
-  void herteken(G *g, VrijFn vrij) {
-    if (soort == WA_GEEN || !klaar) return;
+  // Ligt er op dit punt nu regen, sneeuw, een wolk of mist? Een levende achtergrond tekent daar niet overheen (5.80): vroeger
+  // tekende hij het weer elke halve seconde weg en er daarna weer op, en dat zag je als knipperen.
+  bool bezet(int x, int y) const {
+    if (soort == WA_GEEN || !klaar) return false;
     if (soort == WA_SNEEUW) {
-      uint16_t wit = g->color565(210, 210, 230);
-      for (int i = 0; i < aantal(); i++) if (d[i].px >= 0) pix(g, vrij, d[i].px, d[i].py, wit);
+      for (int i = 0; i < aantal(); i++) if (d[i].px == x && d[i].py == y) return true;
     } else if (soort == WA_REGEN || soort == WA_ONWEER) {
-      uint16_t kop = g->color565(90, 160, 255), staart = g->color565(30, 70, 170);
-      for (int i = 0; i < aantal(); i++) if (d[i].px > -100) { pix(g, vrij, d[i].px, d[i].py - 1, staart); pix(g, vrij, d[i].px, d[i].py, kop); }
+      for (int i = 0; i < aantal(); i++) if (d[i].px == x && (d[i].py == y || d[i].py - 1 == y)) return true;
       if (bliksemN && (bliksemFase == 1 || bliksemFase == 3))
-        for (int i = 0; i < bliksemN; i++) pix(g, vrij, bx[i], by[i], g->color565(255, 255, 190));
+        for (int i = 0; i < bliksemN; i++) if (bx[i] == x && by[i] == y) return true;
     } else if (soort == WA_WOLKEN) {
-      uint16_t k = nacht ? g->color565(80, 80, 100) : g->color565(150, 150, 170);
-      for (int i = 0; i < aantal(); i++) if (w[i].px > -1000) wolkTeken(g, vrij, w[i], w[i].px, k);
-    } else if (soort == WA_MIST && mistX >= 0) {
-      uint16_t k = g->color565(95, 95, 110);
-      for (int b = 0; b < 5; b++)
-        for (int16_t c = 0; c < 128; c++) {
-          int16_t p = (b % 2) ? (c + mistX) % 160 : (c - mistX + 160) % 160;
-          if (mistPatroon[b][p / 8] & (1 << (p % 8))) pix(g, vrij, c, 6 + b * 12, k);
-        }
+      for (int i = 0; i < aantal(); i++) if (w[i].px > -1000 && inWolk(w[i], x, y)) return true;
+    } else if (soort == WA_MIST && mistX >= 0 && y >= 6 && (y - 6) % 12 == 0 && y <= 54) {
+      int b = (y - 6) / 12;
+      int p = (b % 2) ? (x + mistX) % 160 : (x - mistX + 160) % 160;
+      return mistPatroon[b][p / 8] & (1 << (p % 8));
     }
+    return false;
   }
+  // Het scherm is opnieuw getekend: er ligt nog niets
+  void vergeet() { for (int i = 0; i < MAXD; i++) d[i].px = -100; for (int i = 0; i < 4; i++) w[i].px = -1000; mistX = -1; schietN = 0; bliksemN = 0; }
 
   // aantal deeltjes per soort en sterkte (ook voor de app)
   int aantal() const {
@@ -260,7 +257,7 @@ class WeerAnim {
       uint8_t niveau = sterren ? (uint8_t)(1 + f * 4.0f) : (uint8_t)(f * 5.0f);  // sterren nooit helemaal uit
       if (niveau > 5) niveau = 5;
       if (niveau == q.niveau && q.px > -100) continue;
-      if (q.px > -100 && niveau < q.niveau) teken1(g, vrij, q, 0, sterren);  // eerst weg (kruisje wordt kleiner)
+      if (!sterren && q.px > -100 && niveau < q.niveau) teken1(g, vrij, q, 0, sterren);  // eerst weg (kruisje wordt kleiner); een ster niet, die zou even uit flitsen
       q.niveau = niveau;
       teken1(g, vrij, q, niveau, sterren);
       q.px = (int16_t)q.x; q.py = (int16_t)q.y;
@@ -304,6 +301,11 @@ class WeerAnim {
     }
   }
 
+  static bool inWolk(const Wolk &q, int x, int y) {
+    int r = y - q.y, c = x - q.px;
+    if (r < 0 || r > 4 || c < 0 || c >= (int)strlen(WA_WOLK[q.vorm][r])) return false;
+    return WA_WOLK[q.vorm][r][c] == 'W';
+  }
   template <class G>
   void wolkTeken(G *g, VrijFn vrij, const Wolk &q, int16_t x, uint16_t k) {
     for (int r = 0; r < 5; r++)
@@ -321,8 +323,21 @@ class WeerAnim {
     }
     if (!bewogen) return;
     uint16_t k = nacht ? g->color565(80, 80, 100) : g->color565(150, 150, 170);
-    for (int i = 0; i < n; i++) if (w[i].px > -1000) wolkTeken(g, vrij, w[i], w[i].px, 0);  // eerst alles weg
-    for (int i = 0; i < n; i++) { w[i].px = (int16_t)floorf(w[i].x); wolkTeken(g, vrij, w[i], w[i].px, k); }
+    // alleen wissen wat straks geen wolk meer is, anders knippert hij bij elke stap (5.80)
+    Wolk oud[4];
+    for (int i = 0; i < n; i++) { oud[i] = w[i]; w[i].px = (int16_t)floorf(w[i].x); }
+    for (int i = 0; i < n; i++) {
+      if (oud[i].px <= -1000) continue;
+      for (int r = 0; r < 5; r++)
+        for (int c = 0; WA_WOLK[oud[i].vorm][r][c]; c++) {
+          if (WA_WOLK[oud[i].vorm][r][c] != 'W') continue;
+          int16_t x = oud[i].px + c, y = oud[i].y + r;
+          bool blijft = false;
+          for (int j = 0; j < n && !blijft; j++) blijft = inWolk(w[j], x, y);
+          if (!blijft) pix(g, vrij, x, y, 0);
+        }
+    }
+    for (int i = 0; i < n; i++) wolkTeken(g, vrij, w[i], w[i].px, k);
   }
 
   // Mist: vijf grijze slierten die heel langzaam om en om naar links en rechts schuiven.

@@ -344,14 +344,16 @@ bool nieuwsStap(uint32_t nu) {  // elke ronde; true = de kop is helemaal voorbij
 
 // ===================================================================== de klok in de kleur van de muziek
 KlokKleur klokKleur;
-struct { char tijd[8], datum[24]; int16_t yTijd, yDatum; uint8_t sz; } klokStaat = {"", "", 0, 0, 3};  // wat er nu op het scherm staat
+struct { char tijd[8], datum[24]; int16_t yTijd, yDatum; uint8_t sz, szDatum; int16_t xDatum; } klokStaat = {"", "", 0, 0, 3, 1, -1};  // wat er nu op het scherm staat
 
 void klokTint(ThemaDef &th) {  // vanuit tekenRust: het gekozen thema, maar dan in de kleur van de hoes
   if (!klokKleur.aan) return;
   klokTinten(klokKleur.nu, th.t1, th.t2, th.dat);
   th.effect = 1;  // van boven naar onder iets donkerder
 }
-void klokOnthoud(const char *tijd, int16_t yTijd, uint8_t sz, const char *datum, int16_t yDatum) {
+void klokOnthoud(const char *tijd, int16_t yTijd, uint8_t sz, const char *datum, int16_t yDatum, uint8_t szDatum, int16_t xDatum) {
+  klokStaat.szDatum = szDatum;
+  klokStaat.xDatum = xDatum;  // -1: volgens de gewone indeling
   kopie(klokStaat.tijd, tijd, sizeof(klokStaat.tijd));
   kopie(klokStaat.datum, datum, sizeof(klokStaat.datum));
   klokStaat.yTijd = yTijd;
@@ -377,7 +379,7 @@ bool klokKleurStap(uint32_t nu) {
   scherm->tellen(false);
   tekenTijd(klokStaat.tijd, klokStaat.yTijd, klokStaat.sz, th);
   uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
-  if (klokStaat.datum[0]) tekst(klokStaat.datum, uitlijnX(tekstBreedte(klokStaat.datum, 1), inst.uitlijn[1]), klokStaat.yDatum, 1, kDatum);
+  if (klokStaat.datum[0]) tekst(klokStaat.datum, klokStaat.xDatum >= 0 ? klokStaat.xDatum : uitlijnX(tekstBreedte(klokStaat.datum, 1), inst.uitlijn[1]), klokStaat.yDatum, klokStaat.szDatum, kDatum);
   if (mzStaat) mzBeeld.artiestKleur(kDatum);
   scherm->tellen(true);
   return false;
