@@ -4,8 +4,8 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 
 - `03_Lichtkrant/` de schets voor de Arduino IDE (board "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS").
 - `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h` (eerst eenmalig: `npm ci --prefix tools` en `pip install zopfli==0.4.3`).
-- `extra-app/` de pagina voor de spellen, het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
-- `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify, spellen) op een gewone computer.
+- `extra-app/` de pagina voor het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
+- `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
 ## Versie 5.64: levende achtergronden en meer effecten
@@ -25,7 +25,6 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Buienalarm**: regen op komst onder de klok, en kort van tevoren een groot scherm met een grafiek. Bron: [Buienradar](https://www.buienradar.nl).
 - **Weerwaarschuwingen**: code geel, oranje en rood van het KNMI, opgehaald via [MeteoAlarm](https://meteoalarm.org).
 - **Dagen zonder reanimatie**: telt sinds de laatste A0 of reanimatie in de gekozen plaatsen.
-- **Pong en Snake**: open `http://lichtkrant.local/spel`; je telefoon is de controller. Een A0, MMT of GRIP zet het spel even stil.
 - **Tekenen**: `http://lichtkrant.local/teken`, met 8 bewaarplekken.
 - **Foto**: `http://lichtkrant.local/foto`: kies een foto op je telefoon, schuif en zoom tot hij goed staat, en zet hem op het scherm.
 - **Welkom thuis**: komt je telefoon na 20 minuten of langer weer op de wifi, dan staat er kort een groet met je naam.
@@ -33,7 +32,7 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - **Klok in de kleur van de muziek** en **Jouw muziekweek**: de klok krijgt de kleur van de albumhoes, en op zondag om 12, 17 en 20 uur
   staan je meest gespeelde artiest en nummer van de week op het scherm (alleen op de lichtkrant zelf geteld).
 - **Pagina voor een huisgenoot**: `http://lichtkrant.local/papa` is dezelfde app zonder de instellingen (indeling, kleuren, plaatsen, wifi,
-  updates): wel berichten, effecten, spelen, tekenen, foto, meldingen bekijken, muziek bedienen en geluid. Het is geen slot: wie het gewone
+  updates): wel berichten, effecten, tekenen, foto, meldingen bekijken, muziek bedienen en geluid. Het is geen slot: wie het gewone
   adres opent, ziet alles.
 - **Huisdier Yuki**: af en toe loopt de hond over het scherm heen (klok, skyline, Spotify of je bericht), kijkt je aan, zwaait, springt of
   snuffelt en loopt weer door. Bij regen met paraplu, bij een eigen bericht met een brief. In de app kies je hoe vaak, haar hoofddeksel en

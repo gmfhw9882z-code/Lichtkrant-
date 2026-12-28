@@ -891,7 +891,7 @@ bool horrorStart(uint8_t nummer) {
   return effectAan;
 }
 
-// Mag er nu iets over dit beeld? Nooit over een melding, noodmelding, spel, wifi-scherm of feest.
+// Mag er nu iets over dit beeld? Nooit over een melding, noodmelding, wifi-scherm of feest.
 bool horrorMag(Inhoud in) {
   return in == S_RUST || in == S_BERICHT || in == S_MUZIEK || in == S_TEKENING || in == S_KAART;
 }
@@ -939,7 +939,7 @@ void horrorStap(uint32_t nu, Inhoud in) {
 // ===================================================================== app
 // POST /api/horror : laat er nu een zien (knop in de app). n=0..99 kiest welke.
 void apiHorror() {
-  if (heeftHuidig || noodToon >= 0 || spel || feestTot) { stuurFout("het scherm is nu bezet"); return; }
+  if (heeftHuidig || noodToon >= 0 || feestTot) { stuurFout("het scherm is nu bezet"); return; }
   horrorLaad();
   bool gekozen = server.hasArg("n");
   int n = gekozen ? argGetal("n", 0, H_VAR_TOTAAL - 1, 0) : horrorVolgendeNummer();

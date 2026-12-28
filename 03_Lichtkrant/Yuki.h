@@ -293,7 +293,7 @@ void yukiStop() {  // weg ermee: het beeld eronder komt terug
   yk.vorig = millis();
   laagOpruimen();
 }
-// Mag ze nu over het beeld? Niet over een melding, alarm, spel of effect heen, en niet met de rode nachtklok.
+// Mag ze nu over het beeld? Niet over een melding, alarm of effect heen, en niet met de rode nachtklok.
 bool yukiMag(Inhoud in) {
   return (in == S_RUST || in == S_BERICHT || in == S_MUZIEK || in == S_TEKENING || in == S_KAART || in == S_BADGE) && !effectAan && !vuurEff.actief() &&
          !geenVerbindingScherm() && !nachtRoodNu();

@@ -101,9 +101,7 @@
 #include "MuziekWeek.h"  // versie 5.61: meest gespeelde artiest en nummer van de week
 #include "Thuis.h"       // versie 5.61: komt de telefoon net thuis?
 #include "KlokKleur.h"   // versie 5.61: de klok in de kleur van de muziek
-#include "Spel.h"      // versie 5.52: Pong en Snake
-#include "Ws.h"        // versie 5.52: snelle verbinding met de telefoon tijdens een spel
-#include "Extra.h"     // versie 5.52: pagina voor /spel en /teken (extra-app/maak_extra.py)
+#include "Extra.h"     // versie 5.52: pagina voor /teken en /foto (extra-app/maak_extra.py)
 #include "Geheugen.h"
 #include "Routes.h"    // versie 5.61: de adressen van de webserver
 #include <new>
@@ -303,7 +301,7 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_SPEL, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_VRIJ, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 struct Melding;
@@ -4357,7 +4355,7 @@ String bouwStatus() {
   jsGetal(o, "sa", noodLaatsteAmber ? (long)(verstreken(millis(), noodLaatsteAmber) / 1000) : -1, true);
   jsGetal(o, "sn", noodLaatsteNl ? (long)(verstreken(millis(), noodLaatsteNl) / 1000) : -1, true);
   o += '}';
-  extrasStatus(o);  // buien, weercodes, dagen zonder reanimatie, muziek, spel, plaatje (5.52)
+  extrasStatus(o);  // buien, weercodes, dagen zonder reanimatie, muziek, plaatje (5.52)
   yukiStatus(o);
   o += '}';
   return o;
@@ -5723,7 +5721,7 @@ void wifiStap() {
 
 // ===================================================================== opstarten
 
-// ===================================================================== buienalarm, weercodes, reanimatieteller, spellen, plaatjes en Spotify (5.52)
+// ===================================================================== buienalarm, weercodes, reanimatieteller, plaatjes en Spotify (5.52)
 #include "Extras.h"
 #include "Extras2.h"  // foto, welkom thuis, klokkleur, muziekweek en nieuws (5.61)
 #include "Yuki.h"     // huisdier Yuki (5.65)
@@ -6121,7 +6119,6 @@ void loop() {
   rtcPad = 100;
   if (!tlsKrap()) server.handleClient();  // 5.57: een telefoon en een beveiligde verbinding tegelijk haalden het geheugen bijna leeg
   rtcPad = 0;
-  spelLus();  // berichten van de telefoons tijdens een spel (5.52)
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   rtcLus = 3;
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
@@ -6160,17 +6157,16 @@ void loop() {
   if (nieuwjaar && feestTot && !showAan && heeftHuidig && tijdNu().uur == 0) { feestTot = millis() + 60000; stopVuurwerk(); }
   nu = millis();  // deze kunnen net een bericht of melding gestart hebben
   bool instelNu = apModus && instelschermNodig();
-  extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot && !spel);
-  spelMeld();
-  // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
+  extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot);
+  // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
-  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
+  Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
                 : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
-  // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm, spel of een effect: dat moet meteen zichtbaar zijn.
+  // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm of een effect: dat moet meteen zichtbaar zijn.
   yukiStap(nu, inhoud);    // Yuki komt langs, of moet weg (5.77)
   horrorStap(nu, inhoud);  // 5.70: 's nachts af en toe iets engs; een melding gaat altijd voor
   alles = alles || schermOpnieuw;
@@ -6197,7 +6193,7 @@ void loop() {
         if (welke >= 0) fxStart(welke);
         if (schaduwVers) alles = true;
       }
-      if (rustig && !eerste && (inst.overgang || klap) && !effectAan && !vuurEff.actief() && !yukiWandelt && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
+      if (rustig && !eerste && (inst.overgang || klap) && !effectAan && !vuurEff.actief() && !yukiWandelt && scherm->startSchaduw()) {
         static uint8_t beurt = 0;
         overgangSoort = klap ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
         overgangStart = nu | 1;
@@ -6212,7 +6208,7 @@ void loop() {
   felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
   muziekGroot = inhoud == S_MUZIEK;
   if (inhoud != S_BERICHT && inhoud != S_RUST) scherm->geefBuf();  // strook van een berichtstijl weer vrij (5.68)
-  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
+  rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
   if (schaduwVers) alles = true;  // een effect dat net begint: het beeld een keer helemaal in de kopie
   if (!overgangStart || alles) switch (inhoud) {
     case S_INFO:
@@ -6229,9 +6225,6 @@ void loop() {
       break;
     case S_BERICHT:
       tekenBericht(nu, alles);
-      break;
-    case S_SPEL:
-      tekenSpel(nu, alles);
       break;
     case S_KAART:
       tekenKaart(nu, alles);
