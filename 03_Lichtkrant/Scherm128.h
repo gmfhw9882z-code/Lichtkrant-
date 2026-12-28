@@ -26,6 +26,7 @@
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 #include <Adafruit_GFX.h>
 #include "Geheugen.h"
+#include "PaneelLees.h"
 
 class Scherm128 : public Adafruit_GFX {
  public:
@@ -33,10 +34,6 @@ class Scherm128 : public Adafruit_GFX {
       : Adafruit_GFX(128, 64), dma_(dma), omgekeerd_(omgekeerd), onderGedraaid_(onderGedraaid) {}
 
   void drawPixel(int16_t x, int16_t y, uint16_t kleur) override {
-    if (direct_) {  // het klapbord tekent zijn letters rechtstreeks op het scherm (5.67)
-      if (x >= 0 && y >= 0 && x < 128 && y < 64) rauw(x, y, kleur);
-      return;
-    }
     if (strooi_) {  // bericht "uit pixels": elk punt komt van een eigen kant aanvliegen (5.67)
       uint32_t h = (uint32_t)(y * 128 + x) * 2654435761u >> 12;
       x += ((int)(h % 81) - 40) * strooi_ / 256;
@@ -153,6 +150,7 @@ class Scherm128 : public Adafruit_GFX {
       for (int y = 0; y < 64; y++)
         for (int x = 0; x < 128; x++)
           if (bedekt(x, y)) rauw(x, y, onder(x, y));
+    rolKlaar();
     free(sch_);
     sch_ = nullptr;
     vast_ = false;
@@ -168,11 +166,11 @@ class Scherm128 : public Adafruit_GFX {
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y));
   }
-  // Een stap van de overgang naar het beeld in de kopie. soort 1 schuiven, 2 oplossen, 3 vegen, 5 klapbord; e loopt van 0 naar 1.
+  // Een stap van de overgang naar het beeld in de kopie. soort 1 schuiven, 2 oplossen, 3 vegen, 5 rol; e loopt van 0 naar 1.
   // ver = wat de vorige stap teruggaf.
   int overgang(uint8_t soort, float e, int ver) {
     if (!sch_) return 0;
-    if (soort == 5) return klap((int)(e * 1000), ver);
+    if (soort == 5) return rol(e, ver);
     if (soort == 2) {  // oplossen: de punten in een door elkaar gehusselde volgorde
       int n = (int)(e * 8192);
       for (int i = ver; i < n; i++) {
@@ -195,31 +193,101 @@ class Scherm128 : public Adafruit_GFX {
         for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y - (64 - n)));
     return n;
   }
-  // Klapbord zoals op een oud station (5.67): vakjes van 6 bij 8 ratelen door letters en vallen van links naar rechts op hun plek.
-  int klap(int n, int ver) {
-    int beeld = n / 55;
-    for (int r = 0; r < 8; r++)
-      for (int c = 0; c < 21; c++) {
-        uint32_t h = (uint32_t)(r * 37 + c * 101 + 7) * 2654435761u >> 16;
-        int klaar = 250 + c * 22 + (int)(h % 260), x = 1 + c * 6, y = r * 8;
-        if (n >= klaar) {
-          if (ver < klaar)
-            for (int j = 0; j < 8; j++)
-              for (int i = 0; i < 6; i++) rauw(x + i, y + j, onder(x + i, y + j));
-          continue;
-        }
-        direct_ = true;
-        drawChar(x, y, (unsigned char)(33 + (h + beeld * 7 + c) % 58), 0xC618, 0x2104, 1);
-        direct_ = false;
-        for (int i = 0; i < 6; i++) rauw(x + i, y + 4, 0);  // de vouw in het midden
+  // ---------- de rol (5.77): het scherm is een draaiende rol. Het oude beeld draait boven uit beeld, na een donkere naad komt het
+  // nieuwe van onderen, en de boven- en onderkant buigen weg (samengedrukt en donker). Aan het eind veert hij even terug op zijn plek.
+  // Het oude beeld staat alleen nog op het paneel zelf: dat wordt eerst teruggelezen (PaneelLees.h) en bewaard als kleurenlijst van
+  // hooguit 256 kleuren (8,5 kB, alleen tijdens het rollen). Is daar geen geheugen voor, dan schuift hij vlak door, zonder buiging.
+  // ver: 0 = eerste stap, daarna de stand van de vlakke rol (+1).
+  static const int NAAD = 6, OMTREK = 64 + NAAD;  // rijen tussen twee beelden, en van het ene beeld tot het volgende
+  int rol(float e, int ver) {
+    if (ver == 0) rolVang();
+    float h = e < 0.82f ? e / 0.82f : 1.0f;
+    float stand = OMTREK * h * h * (3 - 2 * h);
+    if (!rolOud_) {  // vlak: het paneel schuift zichzelf omhoog, van boven naar beneden zodat niets te vroeg wordt overschreven
+      int p = (int)(stand + 0.5f), d = p - (ver ? ver - 1 : 0);
+      if (e >= 1) { toonAlles(); return p + 1; }
+      if (d > 0)
+        for (int y = 0; y < 64; y++)
+          for (int x = 0; x < 128; x++) rauw(x, y, y + d < 64 ? lees(x, y + d) : rolPunt(x, y + p));
+      return p + 1;
+    }
+    if (e >= 1) { toonAlles(); rolKlaar(); return 1; }
+    float buig = e < 0.82f ? sinf(3.14159f * h) : 0;
+    if (e >= 0.82f) {  // even doorschieten en terug: hij valt op zijn plek
+      float n = (e - 0.82f) / 0.18f;
+      stand += 3.0f * sinf(3.14159f * n) * (1 - n);
+    }
+    const float R = 36.0f;  // straal van de rol in rijen
+    for (int y = 0; y < 64; y++) {
+      float v = y - 31.5f, q = v / R;
+      float opRol = v + buig * (R * asinf(q) - v);
+      int bron = (int)floorf(opRol + 31.5f + stand + 0.5f);
+      int licht = 256 - (int)(buig * (1 - sqrtf(1 - q * q)) * 400);
+      if (licht < 40) licht = 40;
+      for (int x = 0; x < 128; x++) {
+        uint16_t k = rolPunt(x, bron);
+        if (licht < 256) k = (((k >> 11) * licht >> 8) << 11) | ((((k >> 5) & 63) * licht >> 8) << 5) | ((k & 31) * licht >> 8);
+        rauw(x, y, k);
       }
-    if (n >= 1000) toonAlles();  // ook de randen naast de vakjes
-    return n;
+    }
+    return 1;
+  }
+  void rolKlaar() {
+    if (rolOud_) { free(rolOud_); rolOud_ = nullptr; }
+  }
+  // Wat er op deze rij van de rol staat: 0-63 het oude beeld, dan de naad, dan het nieuwe
+  uint16_t rolPunt(int x, int rij) const {
+    if (rij >= OMTREK && rij < OMTREK + 64) return onder(x, rij - OMTREK);
+    if (rij >= 0 && rij < 64) {
+      if (!rolOud_) return 0;
+      return woordLees16(rolOud_ + 2048, woordLees8(rolOud_, (size_t)rij * 128 + x));
+    }
+    int n = rij < 0 ? rij + NAAD : rij < OMTREK ? rij - 64 : rij - OMTREK - 64;
+    return n == 2 || n == 3 ? 0x4208 : 0;  // een dun grijs randje in de naad
+  }
+  // Het beeld dat nu op de panelen staat bewaren: per punt een nummer in een lijst van kleuren
+  void rolVang() {
+    rolKlaar();
+    rolOud_ = woordPak(8192 + 512, ramVrij() > 40000 + 8192 + 512);
+    if (!rolOud_) return;
+    uint32_t *lijst = rolOud_ + 2048;
+    int n = 1, i = 0;
+    uint16_t vorige = 0;
+    woordZet16(lijst, 0, 0);
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 128; x++) {
+        uint16_t k = lees(x, y);
+        if (k != vorige) {
+          vorige = k;
+          int beste = 0x7FFFFFFF;
+          for (int j = 0; j < n && beste; j++) {
+            uint16_t c = woordLees16(lijst, j);
+            int dr = (k >> 11) - (c >> 11), dg = ((k >> 5) & 63) - ((c >> 5) & 63), db = (k & 31) - (c & 31);
+            int ver = 4 * dr * dr + dg * dg + 4 * db * db;
+            if (ver < beste) { beste = ver; i = j; }
+          }
+          if (beste && n < 256) { woordZet16(lijst, n, k); i = n++; }  // lijst vol: de kleur die er het meest op lijkt
+        }
+        woordZet8(rolOud_, (size_t)y * 128 + x, i);
+      }
   }
   // Rechtstreeks naar de panelen, zonder kopie, venster of telling
   void rauw(int16_t x, int16_t y, uint16_t kleur) {
+    int16_t px, py;
+    plek(x, y, px, py);
+    dma_->drawPixel(px, py, kleur);
+  }
+  // Wat er op dit moment op de panelen staat
+  uint16_t lees(int16_t x, int16_t y) const {
+    int16_t px, py;
+    plek(x, y, px, py);
+    return paneelLees(dma_, px, py);
+  }
+  // Van een punt op het scherm naar de plek in de ketting
+  void plek(int16_t x, int16_t y, int16_t &kx, int16_t &py) const {
     int16_t kolom = x / 64, rij = y / 32;
-    int16_t px = x % 64, py = y % 32;
+    int16_t px = x % 64;
+    py = y % 32;
     // Slang: boven links=0, boven rechts=1, onder rechts=2, onder links=3
     int16_t ketting = (rij == 0) ? kolom : (kolom == 1 ? 2 : 3);
     if (rij == 1 && onderGedraaid_) {
@@ -227,7 +295,7 @@ class Scherm128 : public Adafruit_GFX {
       py = 31 - py;
     }
     if (omgekeerd_) ketting = 3 - ketting;
-    dma_->drawPixel(ketting * 64 + px, py, kleur);
+    kx = ketting * 64 + px;
   }
 
   void fillScreen(uint16_t kleur) override {
@@ -303,10 +371,10 @@ class Scherm128 : public Adafruit_GFX {
   int16_t rx0_ = 0, ry0_ = 0, rx1_ = 127, ry1_ = 63;
   void vul(uint16_t k) { for (size_t i = 0, n = (size_t)(by1_ - by0_ + 1) * 64; i < n; i++) ((volatile uint32_t *)buf_)[i] = (uint32_t)k << 16 | k; }
   uint32_t *buf_ = nullptr, *sch_ = nullptr;
+  uint32_t *rolOud_ = nullptr;  // het oude beeld, zolang de rol draait
   volatile uint32_t *dek_ = nullptr;  // per punt of er iets overheen ligt, achter de kopie
   uint32_t extra_ = 0;
   bool vast_ = false;
-  bool direct_ = false;
   int strooi_ = 0;
   int16_t bufRijen_ = 0;
   bool naarBuf_ = false;
