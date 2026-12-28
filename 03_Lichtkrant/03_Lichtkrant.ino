@@ -89,7 +89,8 @@
 #include "Posten.h"     // versie 5.26: posten voor de geschatte aanrijtijd
 #include "Nood.h"      // versie 5.20: AMBER Alert, Vermist Kind Alert en NL-Alert
 #include "WeerAnim.h"  // versie 5.2
-#include "ThemaAnim.h"  // versie 5.64: bewegende klokthema's
+#include "ThemaAnim.h"
+#include "Indeling.h"  // versie 5.64: bewegende klokthema's
 #include "Blus.h"      // versie 5.71: blusanimatie bij een brandmelding
 #include "Buien.h"     // versie 5.52: buienalarm (Buienradar)
 #include "WeerCode.h"  // versie 5.52: code geel, oranje en rood van het KNMI
@@ -109,7 +110,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.75 (28 dec)"
+#define VERSIE "5.76 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -187,6 +188,11 @@ struct Instellingen {
                                 // 7 regenboog, 8 zonsondergang, 9 ijs, 10 kerst, 11 neon, 12-15 eigen thema 1-4, 16-31 (16-23 met versiering)
   uint8_t klokStijl = 0;        // 0 gewone cijfers, 1 digitaal (zeven streepjes) (versie 5.2)
   uint8_t achtergrond = 0;      // 0 het weer, 1-10 levende achtergrond (ThemaAnim.h, versie 5.64)
+  char volgorde[5] = INDELING_GEWOON;  // klokscherm: K klok, D datum, W weer, R onderste regel (5.75)
+  uint8_t uitlijn[4] = {1, 1, 1, 1};   // per onderdeel (klok, datum, weer, regel): 0 links, 1 midden, 2 rechts
+  uint8_t weerPlek = 0;                // 0 eigen rij, 1 links naast de klok, 2 rechts naast de klok
+  bool regelAan = true;                // de wisselende onderste regel (waarschuwingen en nieuws komen altijd)
+  uint8_t achterDim = 0;               // achtergrond: 0 vol, 1 half, 2 zacht
   bool skylineZwart = false;    // bij de skyline: zwart achter de gebouwen in plaats van de lucht (5.72)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
   bool splitflap = true;        // een nieuwe melding klapt om als een stationsbord (versie 5.67)
@@ -522,6 +528,11 @@ void laadInstellingen() {
   if (inst.klokThema > 31) inst.klokThema = 0;
   inst.klokStijl = prefs.getUChar("ks", 0);
   inst.skylineZwart = prefs.getBool("az", false);
+  { String v = prefs.getString("vg", INDELING_GEWOON); kopie(inst.volgorde, indelingGeldig(v.c_str()) ? v.c_str() : INDELING_GEWOON, sizeof(inst.volgorde)); }
+  { uint8_t u = prefs.getUChar("ul", 0x55); for (int i = 0; i < 4; i++) inst.uitlijn[i] = min(2, (u >> (2 * i)) & 3); }
+  inst.weerPlek = min<int>(2, prefs.getUChar("wp", 0));
+  inst.regelAan = prefs.getBool("or", true);
+  inst.achterDim = min<int>(2, prefs.getUChar("ab", 0));
   inst.achtergrond = prefs.getUChar("ag", 0);
   if (inst.achtergrond > TA_AANTAL) inst.achtergrond = 0;
   inst.weerAnim = prefs.getBool("wn", true);
@@ -663,6 +674,11 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putUChar("ks", inst.klokStijl));
   opslagCheck(prefs.putUChar("ag", inst.achtergrond));
   opslagCheck(prefs.putBool("az", inst.skylineZwart));
+  opslagCheck(prefs.putString("vg", inst.volgorde));
+  opslagCheck(prefs.putUChar("ul", inst.uitlijn[0] | inst.uitlijn[1] << 2 | inst.uitlijn[2] << 4 | inst.uitlijn[3] << 6));
+  opslagCheck(prefs.putUChar("wp", inst.weerPlek));
+  opslagCheck(prefs.putBool("or", inst.regelAan));
+  opslagCheck(prefs.putUChar("ab", inst.achterDim));
   opslagCheck(prefs.putBool("wn", inst.weerAnim));
   opslagCheck(prefs.putBool("au", inst.autoUpdate));
   opslagCheck(prefs.putBool("na", inst.noodAmber));
@@ -2575,7 +2591,7 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood) {
   snprintf(tmp, sizeof(tmp), "%d", temp);
   if (ws.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", ws.kans);
   int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
-  int16_t x = (128 - w) / 2;
+  int16_t x = uitlijnX(w, inst.uitlijn[2]);
   int soort = weerSoort(ws.code, zonIsOnder(t));
   for (int r = 0; r < 7; r++)
     for (int c = 0; c < 9; c++) {
@@ -3220,6 +3236,33 @@ void tekenMelding(uint32_t nu, bool alles) {
 const char *DAGEN[7] = {"ZO", "MA", "DI", "WO", "DO", "VR", "ZA"};
 const char *MAANDEN[12] = {"JAN", "FEB", "MRT", "APR", "MEI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEC"};
 
+// Weer in de smalle kolom naast de klok: plaatje, temperatuur en eventueel de regenkans onder elkaar (5.75). x0 = linkerkant.
+void tekenWeerNaast(int16_t x0, int16_t yKlok, bool rood) {
+  WeerSnap ws = weerNu();
+  char tmp[8], regen[8] = "";
+  snprintf(tmp, sizeof(tmp), "%d", ws.temp);
+  if (ws.kans) snprintf(regen, sizeof(regen), "%d%%", ws.kans);
+  int16_t y = yKlok + 10 - (regen[0] ? 12 : 8);
+  if (y < 0) y = 0;
+  int soort = weerSoort(ws.code, zonIsOnder(tijdNu()));
+  for (int r = 0; r < 7; r++)
+    for (int c = 0; c < 9; c++) {
+      char ch = WEER_ICO[soort][r][c];
+      if (ch == '.') continue;
+      uint16_t k = rood ? rgb(ch == 'W' ? 90 : 160, 0, 0)
+                        : ch == 'Z' ? rgb(255, 200, 0) : ch == 'M' ? rgb(230, 230, 180) : ch == 'D' ? rgb(60, 140, 255)
+                        : ch == 'S' ? WIT : rgb(150, 150, 160);
+      scherm->drawPixel(x0 + 15 + c, y + r, k);
+    }
+  int16_t w = tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1), x = x0 + (39 - w) / 2;
+  y += 9;
+  tekst(tmp, x, y, 1, DATUM);
+  x += tekstBreedte(tmp, 1) + 1;
+  gradenTeken(x, y, DATUM);
+  tekst("C", x + 4, y, 1, DATUM);
+  if (regen[0]) tekst(regen, x0 + (39 - tekstBreedte(regen, 1)) / 2, y + 9, 1, rood ? DATUM : rgb(90, 160, 255));
+}
+int16_t klokX = 0;  // 5.75: waar de tijd nu begint (links, midden, rechts of naast het weer)
 void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur) {
   tekst(s, (128 - tekstBreedte(s, sz)) / 2, y, sz, kleur);
 }
@@ -3313,9 +3356,14 @@ uint8_t weerTestSoort = 0, weerTestSterkte = 2;  // test vanuit de app: 1 minuut
 uint32_t weerTestTot = 0;
 bool rustVrij(int16_t x, int16_t y) { return !scherm->tekstPunt(x, y); }  // achtergrond: overal behalve op de letters zelf
 void weerStap(uint32_t nu, bool opnieuw) {  // het weer of de levende achtergrond een stapje verder
-  scherm->achtergrond(true);
+  bool laag = themaAnim.soort;  // het weer valt dan over de levende achtergrond heen (5.75)
+  scherm->achtergrond(true, false, laag);
   anim.stap(scherm, rustVrij, nu, opnieuw);
-  themaAnim.stap(scherm, rustVrij, nu);
+  scherm->achtergrond(false);
+  bool overschreven = themaAnim.herstel(scherm, nu, false);  // wat het weer achterliet
+  scherm->achtergrond(true);
+  overschreven = themaAnim.stap(scherm, rustVrij, nu) || overschreven;
+  if (laag && overschreven) anim.herteken(scherm, rustVrij);
   scherm->achtergrond(false);
 }
 // Welke achtergrond nu? sterkte 1-3 (motregen of plensbui, een paar vlokken of veel).
@@ -3394,7 +3442,7 @@ void rolRegel(RolItem &r, const char *nieuw, int16_t y, uint16_t kleur, bool reg
   int16_t off;
   bool rolt = rolStap(r, nieuw, 1, off);
   auto teken = [&](const char *s, int16_t yy) {
-    int16_t x = (128 - tekstBreedte(s, 1)) / 2;
+    int16_t x = uitlijnX(tekstBreedte(s, 1), &r == &rolDatum ? inst.uitlijn[1] : inst.uitlijn[3]);
     if (!regenboog) { tekst(s, x, yy, 1, kleur); return; }
     for (int c = 0; s[c]; c++) {
       char t[2] = {s[c], 0};
@@ -3469,7 +3517,7 @@ void tijdTekens(const char *s, int16_t x, int16_t y, uint8_t sz, uint16_t k, int
   }
 }
 void tekenTijd(const char *s, int16_t y, uint8_t sz, const ThemaDef &t) {
-  int16_t w = tekstBreedte(s, sz), x = (128 - w) / 2;
+  int16_t w = tekstBreedte(s, sz), x = klokX;
   if (t.effect == 1) {  // verloop van boven naar onder: per rij van het lettertype een eigen kleur
     for (int r = 0; r < 7; r++) {
       scherm->klem(0, y + r * sz, 127, y + r * sz + sz - 1);
@@ -3615,12 +3663,16 @@ void tekenRust() {
   DATUM = kDatum;  // tekenWeerRegel gebruikt DATUM
   bool metWeer = inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000;
   bool g = inst.klokGroot;
-  // zonder weer: precies de indeling van eerst
+  scherm->dimAchter(inst.achterDim);
+  // de gewone volgorde zonder weer: precies de indeling van eerst
   bool blok = mzToon && !geenVerbindingScherm();  // Spotify onder de klok (5.57): de klok staat dan net zo hoog als met weer
   uint32_t wisselNr = millis() / RUST_WISSEL_MS;
-  int16_t yTijd = metWeer || blok ? (g ? 1 : 3) : (g ? 4 : 8);
-  int16_t yDatum = metWeer || blok ? (g ? 31 : 27) : (g ? 38 : 36);
-  int16_t yOnder = metWeer ? (g ? 54 : 52) : 50;
+  int naast = metWeer && !g ? inst.weerPlek : 0;  // bij grote cijfers is er geen plek naast de klok
+  bool weerRij = metWeer && !naast;
+  // bij het Spotify-blok ligt de indeling vast; anders kiest u hem zelf (5.75)
+  Plek pl = indeling(blok ? INDELING_GEWOON : inst.volgorde, g, inst.datumStijl != 2, weerRij, metWeer || blok);
+  int16_t yTijd = pl.yK, yDatum = pl.yD, yOnder = pl.yR;
+  klokX = naast == 2 ? 1 : naast == 1 ? 40 : uitlijnX(tekstBreedte("00:00", g ? 4 : 3), inst.uitlijn[0]);
   if (!rood) tekenDeco(th.deco, g, yTijd + (g ? 14 : 10), (g && (metWeer || blok)) ? 1 : 2);
   TijdNu t = tijdNu();
   rolActief = false;
@@ -3643,7 +3695,7 @@ void tekenRust() {
   rolAf = 0;
   rolOudTijd = nullptr;
   bool datumStaat = false;
-  if (blok && metWeer && (wisselNr & 1)) rolWeerRegel(yDatum, rood);  // het weer wisselt dan af met de datum
+  if (blok && weerRij && (wisselNr & 1)) rolWeerRegel(yDatum, rood);  // het weer wisselt dan af met de datum
   else if (t.ok && inst.datumStijl != 2) {
     if (inst.datumStijl == 1) snprintf(buf, sizeof(buf), "%d %s", t.dag, MAANDEN[t.maand - 1]);
     else snprintf(buf, sizeof(buf), "%s %d %s %d", DAGEN[t.wdag], t.dag, MAANDEN[t.maand - 1], t.jaar);
@@ -3651,10 +3703,12 @@ void tekenRust() {
     datumStaat = true;
   } else rolDatum.huidig[0] = rolDatum.oud[0] = 0;
   klokOnthoud(tijdKopie, yTijd, szT, datumStaat ? buf : "", yDatum);
-  if (metWeer && !blok) rolWeerRegel(g ? 42 : 39, rood);
+  if (weerRij && !blok) rolWeerRegel(pl.yW, rood);
+  if (naast) tekenWeerNaast(naast == 2 ? 89 : 0, yTijd, rood);
   // groen bolletje rechtsboven: het is rustig (al een uur geen melding, en de lichtkrant draait al een uur)  (5.19)
   if (!rood && !geenVerbindingScherm() && millis() > 3600000UL && (!laatsteMeldingMs || millis() - laatsteMeldingMs > 3600000UL)) {
-    scherm->fillRect(123, 1, 3, 3, rgb(0, 110, 0));
+    // rechtsboven, tenzij daar de tijd of het weer staat
+    scherm->fillRect(naast == 2 || (!naast && inst.uitlijn[0] == UIT_RECHTS && yTijd < 5) ? 1 : 123, 1, 3, 3, rgb(0, 110, 0));
   }
   uint16_t kDring = 0;
   bool dringend = false;
@@ -3670,6 +3724,8 @@ void tekenRust() {
     nieuwsRegel(yOnder, kDatum, !rood && (th.deco == 2 || th.deco == 6) ? 3 : 0, strook);
   } else if (char dr[24]; dringendeRegel(wisselNr, dr, sizeof(dr), kDring, dringend)) {  // bui op komst of weercode (5.52)
     rolRegel(rolOnder, dr, yOnder, rood ? kDatum : kDring, false);
+  } else if (!inst.regelAan) {
+    rolOnder.huidig[0] = rolOnder.oud[0] = 0;
   } else {
     char regels[24][24];
     bool rb[24];
@@ -3682,7 +3738,7 @@ void tekenRust() {
   rolReset = false;
   uint8_t st;
   bool nacht;
-  if ((!inst.achtergrond || weerTestTot) && animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();  // niet over een levende achtergrond (5.64)
+  if (!themaAnim.soort && animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();  // niet over een levende achtergrond (5.64)
   (void)kKlok;
   DATUM = oudDatum;
   scherm->eindBuf();  // strook in één keer op het scherm
@@ -4202,6 +4258,11 @@ String bouwStatus() {
   jsGetal(o, "ks", inst.klokStijl, true);
   jsGetal(o, "ag", inst.achtergrond, true);
   jsGetal(o, "az", inst.skylineZwart, true);
+  jsVeld(o, "vg", inst.volgorde, true);
+  { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) jsGetal(o, k[i], inst.uitlijn[i], true); }
+  jsGetal(o, "wp", inst.weerPlek, true);
+  jsGetal(o, "or", inst.regelAan, true);
+  jsGetal(o, "ab", inst.achterDim, true);
   jsGetal(o, "wn", inst.weerAnim, true);
   jsGetal(o, "au", inst.autoUpdate, true);
   jsGetal(o, "na", inst.noodAmber, true);
@@ -4347,6 +4408,11 @@ void apiInstellingen() {
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
   inst.achtergrond = argGetal("ag", 0, TA_AANTAL, inst.achtergrond);
   inst.skylineZwart = argGetal("az", 0, 1, inst.skylineZwart);
+  if (server.hasArg("vg") && indelingGeldig(server.arg("vg").c_str())) kopie(inst.volgorde, server.arg("vg").c_str(), sizeof(inst.volgorde));
+  { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) inst.uitlijn[i] = argGetal(k[i], 0, 2, inst.uitlijn[i]); }
+  inst.weerPlek = argGetal("wp", 0, 2, inst.weerPlek);
+  inst.regelAan = argGetal("or", 0, 1, inst.regelAan);
+  inst.achterDim = argGetal("ab", 0, 2, inst.achterDim);
   inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
   inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
   inst.noodAmber = argGetal("na", 0, 1, inst.noodAmber);
@@ -6207,8 +6273,8 @@ void loop() {
       bool nacht;
       uint8_t soort = animSoortNu(sterkte, nacht);
       static uint8_t vorigeThema = 0;
-      uint8_t thema = !fase && !rood && !weerTestTot && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
-      if (thema) soort = WA_GEEN;
+      uint8_t thema = !fase && !rood && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
+      if (thema && (soort == WA_STERREN || soort == WA_ZON)) soort = WA_GEEN;  // regen, sneeuw, wolken en mist gaan eroverheen
       themaAnim.hemel = {minuut, zonOpMin, zonOnderMin, tijdNu().maand == 2, inst.skylineZwart};  // voor de lucht boven de skyline
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)

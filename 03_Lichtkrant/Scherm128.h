@@ -98,7 +98,9 @@ class Scherm128 : public Adafruit_GFX {
   // tekenen maar onthouden; herstel (ThemaAnim.h) zet daar meteen de achtergrond neer, zonder zwarte flits.
   void voorgrond(bool aan, bool uitstel = false) { opname_ = aan && tekst_; uitstel_ = opname_ && uitstel; }
   // aan: wat er nu getekend wordt is de achtergrond: naast de letters veel zwakker (een dun randje, voor de leesbaarheid). tel: meetellen voor de stroombegrenzing
-  void achtergrond(bool aan, bool tel = false) { achter_ = aan; achterTel_ = tel; }
+  // laag: er ligt nog een beeld onder (weer over een levende achtergrond): wissen is dan dat beeld terugzetten
+  void achtergrond(bool aan, bool tel = false, bool laag = false) { achter_ = aan; achterTel_ = tel; laag_ = aan && laag; }
+  void dimAchter(uint8_t stand) { dim_ = stand > 2 ? 2 : stand; }  // 0 vol, 1 half, 2 zacht
   bool tekstPunt(int x, int y) const { return tekst_ && (tekst_[y * 4 + (x >> 5)] >> (x & 31) & 1); }
   bool heeftVuil() const { return vuilIets_; }
   bool isVuil(int x, int y) const { return vuil_[y * 4 + (x >> 5)] >> (x & 31) & 1; }
@@ -116,7 +118,10 @@ class Scherm128 : public Adafruit_GFX {
 
   void zet(int16_t x, int16_t y, uint16_t kleur) {
     if (opname_) merk(x, y, kleur != 0);
-    else if (achter_ && kleur && bijTekst(x, y)) kleur = (kleur >> 2) & 0x39E7;
+    else if (achter_ && kleur) {
+      int zwak = bijTekst(x, y) ? (dim_ < 2 ? 2 : 3) : dim_;
+      if (zwak) kleur = (kleur >> zwak) & (zwak == 1 ? 0x7BEF : zwak == 2 ? 0x39E7 : 0x18E3);
+    } else if (laag_ && !kleur) { maakVuil(x, y); return; }
     if (telt_ && (!achter_ || achterTel_)) som_ += ((kleur >> 11) & 31) + (((kleur >> 5) & 63) >> 1) + (kleur & 31);  // stroomschatting (versie 5.17)
     if (sch_) {  // er ligt iets over het beeld, of er loopt een overgang: het beeld zelf ook in de kopie bijhouden
       woordZet16(sch_, (size_t)y * 128 + x, kleur);
@@ -286,7 +291,8 @@ class Scherm128 : public Adafruit_GFX {
     return false;
   }
   volatile uint32_t *tekst_ = nullptr, *vuil_ = nullptr, *gedaan_ = nullptr;
-  bool opname_ = false, uitstel_ = false, achter_ = false, achterTel_ = false, vuilIets_ = false;
+  bool opname_ = false, uitstel_ = false, achter_ = false, achterTel_ = false, vuilIets_ = false, laag_ = false;
+  uint8_t dim_ = 0;
   void telFrame() { if (som_ > 2000) { laatste_ = som_; } som_ = 0; }
   uint32_t som_ = 0, laatste_ = 0;
   bool telt_ = true;
