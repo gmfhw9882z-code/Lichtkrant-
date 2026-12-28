@@ -512,7 +512,7 @@ void haalRij() {  // in de feed-taak
 // ---------- albumhoes ophalen (5.57)
 // Staat het nummer onder de klok, dan is alleen de kleur nodig (voor de balk): het plaatje zelf wordt dan niet bewaard (5.59).
 bool hoesMoet() {
-  bool beeld = inst.muziekStijl != MB_KLOK || yukiWilHoes();
+  bool beeld = inst.muziekStijl != MB_KLOK;
   return hoesWil && (hoesIs != hoesWil || (beeld && !hoesEcht)) && hoesPoging < 3 && muziekToon() && (beeld || !nachtRoodNu()) && isTijd(millis(), hoesVolgende);
 }
 int haalHoesNu(uint32_t *jpg, size_t plek, size_t &n) {  // 0 = gelukt
@@ -550,7 +550,7 @@ void haalHoes() {  // in de feed-taak
   hoesPoging++;
   const size_t PLEK = 8192;  // de kleine hoezen zijn 1 tot 4 kB
   uint32_t wil = hoesWil, *jpg = nullptr;
-  bool beeld = inst.muziekStijl != MB_KLOK || yukiWilHoes();
+  bool beeld = inst.muziekStijl != MB_KLOK;
   size_t n = 0;
   int f = -5;
   if (hoesAdresGoed(muziek.hoes)) {
