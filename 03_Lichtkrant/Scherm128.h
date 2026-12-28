@@ -163,6 +163,7 @@ class Scherm128 : public Adafruit_GFX {
   void herstel(int x, int y) { dek_[y * 4 + (x >> 5)] &= ~(1u << (x & 31)); rauw(x, y, onder(x, y)); }
   void zetExtra(uint32_t som) { extra_ = som; }  // stroomschatting van wat eroverheen ligt
   void toonAlles() {
+    if (!sch_) return;  // de kopie kan in dezelfde ronde al weer weg zijn (een A0 stopt een effect dat net begon): anders crash (5.78)
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 128; x++) rauw(x, y, onder(x, y));
   }

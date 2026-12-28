@@ -1,6 +1,6 @@
 // Extras.h - de zes functies van versie 5.52: buienalarm, weerwaarschuwing (code geel/oranje/rood), dagen zonder reanimatie,
-// Pong en Snake, eigen pixelplaatjes en het nummer dat op Spotify speelt.
-// Het rekenwerk staat in Buien.h, WeerCode.h, Muziek.h en Spel.h (los te testen); hier staat wat de lichtkrant ermee doet.
+// Eigen pixelplaatjes en het nummer dat op Spotify speelt.
+// Het rekenwerk staat in Buien.h, WeerCode.h en Muziek.h (los te testen); hier staat wat de lichtkrant ermee doet.
 // Dit bestand hoort bij 03_Lichtkrant.ino en wordt daar halverwege ingevoegd: het gebruikt de functies en gegevens die daarboven staan.
 //
 // Netwerk: alles gaat in de feed-taak, één verzoek tegelijk en alleen als er genoeg geheugen vrij is (netMag). Staat de diagnose
@@ -1104,166 +1104,8 @@ void apiTekenWis() {
   stuurOk();
 }
 
-// ===================================================================== Pong en Snake (pagina /spel)
-#define SPEL_POORT 81
-Spel *spel = nullptr;
-WsServer<WiFiServer, WiFiClient> *spelWs = nullptr;
-char spelIds[2][10];              // welke telefoon is speler 1 en 2 (de pagina stuurt een eigen naam, zo vindt hij na wegvallen zijn plek terug)
-int8_t spelWie[WS_MAX];           // welke speler zit op deze verbinding (-1 = kijkt mee)
-bool spelStil = false;            // even niet verder rekenen: iemand is weg of er staat een belangrijke melding
-bool spelStop = false, spelGeluidAan = true;
-uint32_t spelLeegSinds = 0, spelInvoerMs = 0, spelMistSinds = 0, spelMelding = 0xFFFFFFFF;
-
-bool spelErnstig() { return heeftHuidig && huidig.rang <= 2; }  // A0/reanimatie, Lifeliner en GRIP gaan voor een spel; de rest niet
-void spelStuur(int i) {
-  char b[60];
-  snprintf(b, sizeof(b), "s%d;%d;%d;%d;%d;%d;%d;%d;%d", i >= 0 && i < WS_MAX ? spelWie[i] : -1, (int)spel->fase, spel->punt[0], spel->punt[1], spel->score, spel->record,
-           spel->nieuwRecord ? 1 : 0, spel->winnaar, spelStil ? 1 : 0);
-  spelWs->stuur(i, b);
-}
-void spelIedereen() { for (int i = 0; i < WS_MAX; i++) if (spelWs->er(i)) spelStuur(i); }
-bool spelErIs(int speler) { for (int i = 0; i < WS_MAX; i++) if (spelWs->er(i) && spelWie[i] == speler) return true; return false; }
-bool spelCompleet() { return spelErIs(0) && (spel->spelers < 2 || spelErIs(1)); }
-void spelRecordSleutel(char *k) { k[0] = 'r'; k[1] = '0' + spel->niveau; k[2] = spel->doorMuur ? 'm' : 'v'; k[3] = 0; }
-void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
-  if (!spel) return;
-  if (!t) { spelWie[i] = -1; return; }        // verbinding weg
-  if (!t[0]) { spelWie[i] = -1; return; }     // net verbonden: eerst de naam afwachten
-  uint32_t nu = millis();
-  int wie = spelWie[i];
-  switch (t[0]) {
-    case 'i': {
-      int p = -1;
-      for (int s = 0; s < spel->spelers && p < 0; s++) if (!strncmp(spelIds[s], t + 1, sizeof(spelIds[s]) - 1)) p = s;
-      for (int s = 0; s < spel->spelers && p < 0; s++) if (!spelIds[s][0] || !spelErIs(s)) p = s;  // vrije plek
-      if (p >= 0) {
-        kopie(spelIds[p], t + 1, sizeof(spelIds[p]));
-        for (int j = 0; j < WS_MAX; j++) if (spelWie[j] == p) spelWie[j] = -1;  // oude verbinding van dezelfde telefoon
-      }
-      spelWie[i] = p;
-      spelInvoerMs = nu;
-      spelStuur(i);
-      break;
-    }
-    case 'p': if (wie >= 0) { spel->batje(wie, atoi(t + 1)); spelInvoerMs = nu; } break;
-    case 'r': if (wie == 0) { spel->richting(t[1]); spelInvoerMs = nu; } break;
-    case 's': if (wie >= 0 && (spel->fase == SF_KLAAR || spel->fase == SF_WACHT) && spelCompleet()) { spel->start(nu); spelInvoerMs = nu; } break;
-    case 'x': if (wie >= 0) spelStop = true; break;
-    default: break;  // 'k' = teken van leven
-  }
-}
-void stopSpel() {
-  if (!spel) return;
-  spelWs->iedereen("x");
-  delete spelWs;
-  spelWs = nullptr;
-  delete spel;
-  spel = nullptr;
-  spelStop = false;
-  schermOpnieuw = true;
-}
-bool startSpel(int soort, int spelers, int niveau, bool muur, bool geluid) {
-  stopSpel();
-  if (ramVrij() < 24000 || ramBlok() < 9000) return false;  // eerst kijken: ook "new (nothrow)" wacht anders en herstart
-  spel = new (std::nothrow) Spel;
-  spelWs = new (std::nothrow) WsServer<WiFiServer, WiFiClient>(SPEL_POORT);
-  if (!spel || !spelWs) { delete spel; delete spelWs; spel = nullptr; spelWs = nullptr; return false; }
-  spel->begin(soort, soort == SP_SNAKE ? 1 : spelers, niveau, muur, 0, esp_random());
-  if (soort == SP_SNAKE) {
-    char k[4];
-    spelRecordSleutel(k);
-    Preferences p;
-    p.begin("spel", true);
-    spel->record = p.getUShort(k, 0);
-    p.end();
-  }
-  memset(spelIds, 0, sizeof(spelIds));
-  for (int i = 0; i < WS_MAX; i++) spelWie[i] = -1;
-  spelStil = spelStop = false;
-  spelGeluidAan = geluid;
-  spelLeegSinds = spelInvoerMs = millis();
-  spelMistSinds = 0;
-  spelMelding = heeftHuidig ? huidig.volgnr : 0xFFFFFFFF;
-  spelWs->begin(spelBericht, millis());
-  if (info == I_VERBONDEN) info = I_GEEN;  // net opgestart: meteen het spel laten zien
-  schermOpnieuw = true;
-  return true;
-}
-void spelLus() {  // elke ronde van loop(): berichten van de telefoons meteen verwerken
-  if (!spel) return;
-  uint32_t nu = millis();
-  spelWs->stap(nu);
-  nu = millis();  // de berichten hierboven zetten spelInvoerMs: die mag niet later zijn dan nu, anders stopte het spel meteen (5.63)
-  if (spelWs->aantal()) spelLeegSinds = nu;
-  bool weg = nu - spelLeegSinds > 60000;                                                     // al een minuut geen telefoon meer
-  bool lang = nu - spelInvoerMs > (spel->fase == SF_KLAAR || spel->fase == SF_WACHT ? 120000UL : 180000UL);  // niemand doet iets
-  if (spelStop || weg || lang) stopSpel();
-}
-void tekenSpel(uint32_t nu, bool alles) {
-  // iedereen er? Dan beginnen of verder; anders wachten, en na een halve minuut terug naar het beginscherm
-  bool er = spelCompleet();
-  if (!er) {
-    if (!spelMistSinds) spelMistSinds = nu ? nu : 1;
-    if (!spelStil && nu - spelMistSinds > 300) { spelStil = true; spelIedereen(); }
-    if (spel->fase != SF_WACHT && nu - spelMistSinds > 30000) { spel->wacht(); spelStil = false; }
-  } else {
-    spelMistSinds = 0;
-    if (spelStil) { spelStil = false; spel->hervat(nu); alles = true; spelIedereen(); }
-    else if (alles && spel->fase != SF_WACHT) spel->hervat(nu);  // terug van een belangrijke melding: opnieuw aftellen
-    if (spel->fase == SF_WACHT) spel->start(nu);
-  }
-  if (!spelStil || alles || spel->fase == SF_WACHT) spel->stap(scherm, nu, alles);
-  if (spel->veranderd) {
-    spel->veranderd = false;
-    spelIedereen();
-    if (spel->soort == SP_SNAKE && spel->fase == SF_AF && spel->nieuwRecord) {
-      char k[4];
-      spelRecordSleutel(k);
-      Preferences p;
-      p.begin("spel", false);
-      p.putUShort(k, spel->record);
-      p.end();
-    }
-  }
-  if (spel->geluid) {
-    static const char *const TOON[6] = {"", "T:d=32,o=6,b=200:c", "P:d=16,o=5,b=180:g", "H:d=32,o=6,b=200:e,a", "A:d=8,o=5,b=180:g,e,c", "W:d=16,o=6,b=180:c,e,g,8c7"};
-    if (spelGeluidAan && inst.geluid && !isNacht() && spel->geluid < 6) { speler.volume(inst.volume); speler.speel(TOON[spel->geluid]); }
-    spel->geluid = SG_NIETS;
-  }
-}
-// Een melding tijdens een spel: de spelers zien op hun telefoon wat er is (1 = hij staat nu op de lichtkrant, het spel wacht). Binnen het slot aanroepen.
-void spelMeld() {
-  if (!spel || !heeftHuidig || huidig.volgnr == spelMelding) return;
-  spelMelding = huidig.volgnr;
-  char b[90];
-  snprintf(b, sizeof(b), "m%d%s %s %s", spelErnstig() ? 1 : 0, DIENST_KORT[huidig.dienst], huidig.prio, huidig.plaats);
-  spelWs->iedereen(b);
-}
-void apiSpelStatus() {
-  String o = "{";
-  jsGetal(o, "aan", spel ? 1 : 0, false);
-  if (spel) {
-    jsGetal(o, "soort", spel->soort, true);
-    jsGetal(o, "spelers", spel->spelers, true);
-    jsGetal(o, "er", spelWs->aantal(), true);
-  }
-  jsVeld(o, "ip", WiFi.localIP().toString().c_str(), true);
-  jsGetal(o, "poort", SPEL_POORT, true);
-  o += '}';
-  stuurJson(o);
-}
-void apiSpelStart() {
-  if (WiFi.status() != WL_CONNECTED) { stuurFout("de lichtkrant heeft geen wifi"); return; }
-  if (!startSpel(argGetal("soort", 0, 1, 0), argGetal("spelers", 1, 2, 1), argGetal("niveau", 0, 2, 1), argGetal("muur", 0, 1, 0), argGetal("geluid", 0, 1, 1))) {
-    stuurFout("geen geheugen vrij");
-    return;
-  }
-  apiSpelStatus();
-}
-void apiSpelStop() { spelStop = true; stuurOk(); }
-
 // ===================================================================== web-API van de rest
-void paginaExtra() {  // /spel, /teken en /foto: dezelfde pagina, die kijkt zelf welk adres je opende
+void paginaExtra() {  // /teken en /foto: dezelfde pagina, die kijkt zelf welk adres je opende
   if (server.header("If-None-Match") == EXTRA_ETAG) {
     server.sendHeader("ETag", EXTRA_ETAG);
     server.sendHeader("Cache-Control", "max-age=300");
@@ -1441,18 +1283,12 @@ void extrasStatus(String &o) {
   jsGetal(o, "ro", rijAan() ? 1 : 0, true);        // de wachtrij staat op het scherm
   o += '}';
   xSemaphoreGive(slot);
-  jsGetal(o, "spel", spel ? 1 : 0, true);
   jsGetal(o, "teken", tekening.actief ? tekening.vak : -1, true);  // 9 = de foto
   extras2Status(o);
 }
 const Route ROUTES2[] = {
-  {"/spel", HTTP_GET, paginaExtra, nullptr},
   {"/teken", HTTP_GET, paginaExtra, nullptr},
-  {"/papa/spel", HTTP_GET, paginaExtra, nullptr},
   {"/papa/teken", HTTP_GET, paginaExtra, nullptr},
-  {"/api/spel", HTTP_GET, apiSpelStatus, nullptr},
-  {"/api/spel/start", HTTP_POST, apiSpelStart, nullptr},
-  {"/api/spel/stop", HTTP_POST, apiSpelStop, nullptr},
   {"/api/teken", HTTP_GET, apiTekenHaal, nullptr},
   {"/api/teken", HTTP_POST, apiTeken, tekenDeelIn},
   {"/api/teken/lijst", HTTP_GET, apiTekenLijst, nullptr},

@@ -1165,19 +1165,19 @@ function paBericht() {
     ${concept.plan ? `<div class="vak3"><select id="c-modus" aria-label="Herhaling"><option value="1" ${concept.modus === "1" ? "selected" : ""}>Eenmalig</option><option value="2" ${concept.modus === "2" ? "selected" : ""}>Elke dag</option><option value="3" ${concept.modus === "3" ? "selected" : ""}>Elk jaar</option></select><input type="date" id="c-datum" value="${esc(concept.datum)}" ${concept.modus === "2" ? "disabled" : ""} aria-label="Datum"><input type="time" id="c-tijd" value="${esc(concept.tijd)}" aria-label="Tijd"></div>` : ""}
     <div class="vak2" style="margin-top:12px">${concept.plan ? knopje("inplannen", IC.plus + " Inplannen", "hoofd") : knopje("stuur", IC.verstuur + " Toon op lichtkrant", "hoofd")}${knopje("favoriet", IC.ster + " Bewaar als favoriet")}</div>
   </div>
-  ${spelBlok()}
+  ${tekenBlok()}
   ${favs.length ? `<div class="blok"><h2>Favorieten</h2><div class="favs">${favs.map((f) => `<div class="fav"><i style="background:${f.k === "regenboog" ? "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" : esc(f.k)}"></i><span class="n">${esc(hart(f.t))}</span><button data-a="favstuur" data-v="${f.i}" aria-label="Toon ${esc(f.t)}">${IC.verstuur}</button><button data-a="favwis" data-v="${f.i}" aria-label="Haal ${esc(f.t)} uit favorieten">${IC.kruis}</button></div>`).join("")}</div></div>` : ""}
   ${plan ? `<div class="blok"><h2>Ingepland</h2>${plan}</div>` : ""}
   ${s ? "" : `<div class="blok"><h2>Favorieten en ingepland</h2>${alleenThuis("Bewaren en inplannen werkt hier, maar de lijst bekijken of er iets uit halen niet")}</div>`}`;
 }
 function datumNL(d, zonderJaar) { const [j, m, dd] = String(d || "").split("-"); return +dd + " " + MAANDEN[+m - 1] + (j && !zonderJaar ? " " + j : ""); }
 
-// versie 5.52: spellen en tekenen staan op de lichtkrant zelf (alleen als die ze al kent)
-function spelBlok() {
+// versie 5.52: tekenen en foto staan op de lichtkrant zelf (alleen als die ze al kent)
+function tekenBlok() {
   if (lkInst().br === undefined) return "";
   const hier = LK.modus === "direct" ? "" : "http://" + (inst.lkAdres || "lichtkrant.local").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  return `<div class="blok"><h2>Spelen${lkInst().nk === undefined ? " en tekenen" : ", tekenen en foto"}</h2><p>Pong en Snake met je telefoon als controller, en zelf plaatjes tekenen${lkInst().nk === undefined ? "" : " of een foto laten zien"}. Werkt thuis, op dezelfde wifi.</p>
-    <div class="vak2"><a class="knop" href="${esc(hier)}/spel">Spelen</a><a class="knop" href="${esc(hier)}/teken">Tekenen</a>${lkInst().nk === undefined ? "" : `<a class="knop" href="${esc(hier)}/foto">Foto</a>`}</div></div>`;
+  return `<div class="blok"><h2>Tekenen${lkInst().nk === undefined ? "" : " en foto"}</h2><p>Zelf plaatjes tekenen${lkInst().nk === undefined ? "" : " of een foto laten zien"}. Werkt thuis, op dezelfde wifi.</p>
+    <div class="vak2"><a class="knop" href="${esc(hier)}/teken">Tekenen</a>${lkInst().nk === undefined ? "" : `<a class="knop" href="${esc(hier)}/foto">Foto</a>`}</div></div>`;
 }
 function paStatus() {
   const s = LK.s;

@@ -47,7 +47,7 @@ jobs:
           g++ -std=c++17 -Wall -fsanitize=address,undefined -I03_Lichtkrant nood-test/test.cpp -o /tmp/noodtest
           /tmp/noodtest
 
-      - name: Rekenwerk testen (tijd, meldingen, buien, waarschuwingen, reanimatie, Spotify, spellen)
+      - name: Rekenwerk testen (tijd, meldingen, buien, waarschuwingen, reanimatie, Spotify)
         run: |
           g++ -std=c++17 -Wall -fsanitize=address,undefined -I03_Lichtkrant extra-test/test.cpp -o /tmp/extratest
           /tmp/extratest
