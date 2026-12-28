@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.73 (27 dec)"
+#define VERSIE "5.74 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -3145,10 +3145,10 @@ void tekenMelding(uint32_t nu, bool alles) {
   // Plaats, eenheden en omschrijving blijven leesbaar boven het vak; een nieuwe melding begint meteen opnieuw.
   if (blusNu) {
     static char regel[280];
-    snprintf(regel, sizeof(regel), "%s%s%s%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden,
-             etaTxt[0] ? " - " : "", etaTxt, "");
+    snprintf(regel, sizeof(regel), "%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden);
     schuif(m.plaats, 2, 124, 13, 2, WIT, nu, !alles);
-    schuif(regel, 2, 124, 28, 1, WIT, nu, !alles);
+    schuif(regel, 2, ehBreed, 28, 1, WIT, nu, !alles);  // 5.74: de aanrijtijd staat vast rechts, net als op de eenhedenregel
+    if (alles && etaW) tekst(etaTxt, 126 - etaW, 28, 1, GRIJS);
     static uint32_t vorigBlus = 0;
     if (alles || nu - vorigBlus >= 50) {
       vorigBlus = nu;
@@ -3252,13 +3252,6 @@ int rustRegels(char regels[][24], bool *regenboog) {
       regenboog[n++] = true;
       k++;
     }
-  }
-  if (inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000) {  // het weer ook in de wisselregel (5.6)
-    int c = weer.code;
-    const char *w = c <= 1 ? "HELDER" : c == 2 ? "HALF BEWOLKT" : c == 3 ? "BEWOLKT" : (c == 45 || c == 48) ? "MIST" : (c >= 51 && c <= 57) ? "MOTREGEN"
-                  : ((c >= 71 && c <= 77) || c == 85 || c == 86) ? "SNEEUW" : c >= 95 ? "ONWEER" : "REGEN";
-    snprintf(regels[n], 24, "%s %dC", w, (int)lroundf(weer.temp));
-    regenboog[n++] = false;
   }
   if (updSoort && updUitslag[0] && (updSoort == 1 || millis() - updUitslagMs < (updSoort == 3 ? 86400000UL : 3600000UL))) {  // uitslag van de update (5.23)
     snprintf(regels[n], 24, updSoort == 3 ? "TERUG NAAR B%d" : updSoort == 2 ? "UPDATE B%d OK" : "B%d PROEFTIJD", (int)BOUW);
@@ -3583,9 +3576,9 @@ int rustFase() {  // 5.62: alleen als je het zelf aanzet (od), standaard staat h
 }
 void tekenLaatste() {
   OvRij rij[5];
+  LogRegel kop[5];  // de rijen wijzen hiernaar; op de stapel, zodat het alleen geheugen kost zolang dit scherm tekent (5.74)
   int n = 0;
   for (int i = 1; i <= logN && n < 5; i++) {
-    static LogRegel kop[5];  // de rijen wijzen hiernaar
     LogRegel &lr = kop[n];
     lr = logboek.lees((logPos - i + MAX_LOG) % MAX_LOG);
     if (!strncmp(lr.omschrijving, "UPDATE", 6)) continue;  // een update van hetzelfde incident telt niet apart
