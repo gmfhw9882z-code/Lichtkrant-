@@ -8,6 +8,11 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.77: de draaiende rol
+
+- Een nieuwe melding draait in beeld alsof de lichtkrant een rol is: het oude beeld draait boven uit zicht, het nieuwe komt van onderen en veert op zijn plek.
+  Dit vervangt het klapbord (splitflap). Uit te zetten in de app: "Rollen bij een melding". Niet bij A0, Lifeliner en updates.
+
 ## Versie 5.64: levende achtergronden en meer effecten
 
 - Scherm > Klok: kies een levende achtergrond (aquarium, ruimte, matrixregen, kampvuur, herfst, noorderlicht, zwaailicht, vuurvliegjes, lavalamp of de skyline van Den Bosch met de Sint-Jan). Hij past bij elk klokthema en komt in plaats van het weer op de achtergrond. Bij de skyline kleurt de lucht mee met de echte zon.

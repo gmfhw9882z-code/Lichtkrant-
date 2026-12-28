@@ -568,7 +568,7 @@ html.papa nav button{font-size:16px}
   <div class="in">
     <label class="veld" for="ao" style="margin-top:4px">Overgang tussen schermen</label>
     <select id="ao"><option value="1">Schuiven</option><option value="2">Oplossen</option><option value="3">Vegen</option><option value="4">Om de beurt</option><option value="0">Geen</option></select>
-    <div class="instel"><div class="t">Splitflap bij een melding<small>Een nieuwe melding klapt om als een oud stationsbord. Niet bij A0, Lifeliner en updates</small></div><label class="knop"><input type="checkbox" id="sf" aria-label="Splitflap bij een melding"><span></span></label></div>
+    <div class="instel"><div class="t">Rollen bij een melding<small>Een nieuwe melding draait in beeld, alsof de lichtkrant een rol is. Niet bij A0, Lifeliner en updates</small></div><label class="knop"><input type="checkbox" id="sf" aria-label="Rollen bij een melding"><span></span></label></div>
     <div class="schuif"><div class="kop"><span>Snelheid van de overgang</span><span class="waarde" id="v-as"></span></div><input type="range" aria-label="Snelheid van de overgang" id="as" min="1" max="5" step="1"></div>
     <div class="schuif"><div class="kop"><span>Onderste regel wisselt elke</span><span class="waarde" id="v-rw"></span></div><input type="range" aria-label="Onderste regel wisselt elke" id="rw" min="3" max="30" step="1"></div>
     <div class="schuif"><div class="kop"><span>Overzicht van de laatste meldingen</span><span class="waarde" id="v-od"></span></div><input type="range" aria-label="Overzicht van de laatste meldingen" id="od" min="0" max="60" step="5"></div>
@@ -2980,7 +2980,7 @@ const NIEUW_VAN="5.76",NIEUW=[
   ["Yuki brengt je berichten","En ze draagt een feesthoedje op verjaardagen","s-yuki"],
   ["Berichten met stijl","Typemachine, golven, branden of uit pixels",()=>kiesTab("bericht")],
   ["Badges","Een medaille bij je eerste Lifeliner of 1000e melding","s-badges"],
-  ["Splitflap","Meldingen klappen om als een stationsbord","s-overgang"],
+  ["Draaiende rol","Een nieuwe melding draait in beeld","s-overgang"],
   ["Lampjes in de skyline","'s Avonds gaan de ramen een voor een aan","s-klok"],
   ["Maak je eigen effect","Kies een plaatje, een richting en een snelheid","s-effect"],
   ["Verrassing klaarzetten","Een bericht met effect dat op jouw tijd verschijnt","s-later"],
