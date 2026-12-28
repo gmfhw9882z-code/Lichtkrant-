@@ -36,7 +36,9 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
   updates): wel berichten, effecten, spelen, tekenen, foto, meldingen bekijken, muziek bedienen en geluid. Het is geen slot: wie het gewone
   adres opent, ziet alles.
 - **Huisdier Yuki**: de hond woont op het scherm en komt vanzelf langs; verzorgen hoeft niet. Bij regen zit ze onder haar paraplu.
-  In de app kies je hoe vaak ze komt (of altijd naast de klok), of zet je haar uit.
+  Naast haar kunnen de klok, het weer en een mini-plaat of
+  albumhoes van Spotify. In de app kies je hoe vaak ze komt, waar ze zit, wat ze op haar kop heeft, de kleur van de paraplu, de vloer en hoe
+  beweeglijk ze is, of zet je haar uit.
 - **Herstartmelding**: start de lichtkrant vanzelf opnieuw op, dan staat in de app waarom en wanneer, met een knop om de gegevens te kopiëren.
 - **Spotify**: welk nummer er speelt: een draaiende plaat, de albumhoes met een voortgangsbalk, om en om, of onder de klok. Het volgende
   nummer staat erbij, de wachtrij kan op het scherm, en in de app zitten vorige, pauze en volgende.

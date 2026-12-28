@@ -109,7 +109,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.74 (28 dec)"
+#define VERSIE "5.75 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -340,6 +340,8 @@ void yukiStap(uint32_t nu);
 void yukiPost();
 bool yukiPostBezig(uint32_t nu);
 void yukiRoutes();
+bool yukiBijMuziek();
+bool yukiWilHoes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
 void welkomKijk(bool er);
@@ -6097,7 +6099,7 @@ void loop() {
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
                 : feestTot ? S_FEEST : kaartNu ? S_KAART : yukiPostBezig(nu) ? S_YUKI : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
-                : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
+                : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : yukiBijMuziek() && yukiRust(nu) ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet

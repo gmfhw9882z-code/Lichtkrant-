@@ -366,6 +366,27 @@ html.papa nav button{font-size:16px}
       <label class="veld">Hoe vaak komt Yuki in beeld</label>
       <div class="seg" id="ykStand"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Af en toe</button><button type="button" data-v="2">Vaak</button><button type="button" data-v="3">Altijd</button></div>
       <p class="mut">Af en toe is elke 5 minuten, vaak elke 2 minuten. Altijd zet Yuki op de plek van de klok, met de tijd ernaast. &rsquo;s Nachts slaapt ze. Na een melding spitst ze haar oren, bij muziek danst ze, bij regen zit ze onder haar paraplu en bij warmte hijgt ze. Uit zet haar helemaal uit.</p>
+      <label class="veld">Waar Yuki zit</label>
+      <div class="seg" data-yk="kant"><button type="button" data-v="0">Links</button><button type="button" data-v="1">Rechts</button></div>
+      <label class="veld">Klok ernaast</label>
+      <div class="seg" data-yk="kl"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Aan</button></div>
+      <label class="veld">Weer ernaast</label>
+      <div class="seg" data-yk="wr"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Aan</button></div>
+      <label class="veld">Muziek ernaast</label>
+      <div class="seg" data-yk="mz"><button type="button" data-v="0">Niets</button><button type="button" data-v="1">Plaat</button><button type="button" data-v="2">Albumhoes</button></div>
+      <p class="mut">Speelt er Spotify, dan staat er een kleine plaat of hoes naast Yuki in plaats van het grote muziekscherm.</p>
+      <label class="veld">Op de kop</label>
+      <div class="seg" data-yk="hd"><button type="button" data-v="0">Niets</button><button type="button" data-v="1">Strik</button><button type="button" data-v="2">Kroon</button><button type="button" data-v="3">Muts</button><button type="button" data-v="4">Pet</button></div>
+      <label class="veld">Paraplu</label>
+      <div class="seg" data-yk="pk"><button type="button" data-v="0">Rood</button><button type="button" data-v="1">Geel</button><button type="button" data-v="2">Roze</button><button type="button" data-v="3">Groen</button></div>
+      <label class="veld">Vloer</label>
+      <div class="seg" data-yk="vl"><button type="button" data-v="0">Streep</button><button type="button" data-v="1">Gras</button><button type="button" data-v="2">Geen</button></div>
+      <label class="veld">Beweeglijk</label>
+      <div class="seg" data-yk="dr"><button type="button" data-v="0">Rustig</button><button type="button" data-v="1">Normaal</button><button type="button" data-v="2">Druk</button></div>
+      <label class="veld">Dansen bij muziek</label>
+      <div class="seg" data-yk="dn"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Aan</button></div>
+      <label class="veld">Opkijken na een melding</label>
+      <div class="seg" data-yk="ml"><button type="button" data-v="0">Uit</button><button type="button" data-v="1">Aan</button></div>
     </div>
   </div>
 </details>
@@ -920,7 +941,7 @@ const demo={
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
-  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,po:1}
+  bui:{f:0,g:60,s:1,m:20},code:{f:0,g:300,l:[{k:1,s:"MIST",v:0,t:4102444800}]},rea:{d:12,l:20261211,s:20261201,r:19},muz:{st:0,f:0,p:0,ti:"",ar:"",h:0,hf:0,pz:0,rc:0,dc:0,rn:0,rf:0,ro:0},spel:0,teken:-1,foto:0,nieuws:{f:0,n:8,g:420,k:3},tel:-1,yuki:{st:1,po:1,kant:0,kl:1,wr:1,mz:1,hd:0,pk:0,vl:0,dr:1,dn:1,ml:1}
 };
 let demoJarigen=[{d:"14-03",j:2008,n:"SAM"},{d:"02-01",j:0,n:"PAPA"}];
 const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify({t:"Eten is klaar!",k:"#ffc800",r:"Dingdong:d=4,o=6,b=100:e,2c",d:300})],demoPlan=[];
@@ -962,6 +983,7 @@ const demoRij=[{t:"Holiday in Spain",a:"BL\u00d8F, Counting Crows"},{t:"Radar Lo
 function demoApi(pad,d){
   return new Promise(res=>setTimeout(()=>{
     if(pad==="/api/status")res(JSON.parse(JSON.stringify(demo)));
+    else if(pad==="/api/yuki"){const y=demo.yuki;if(d.doe==="stel")y[d.k]=+d.v;else y[d.doe==="post"?"po":"st"]=+d.v;res({ok:1})}
     else if(pad==="/api/meldingen"){const n=Math.floor(Date.now()/1000);res([{t:"19:42",w:n-600,d:"AMBU",p:"A1",pl:"DEN BOSCH",e:"21-102",o:"Ambulance met spoed"},{t:"19:12",w:n-2400,d:"BRW",p:"P2",pl:"ROSMALEN",e:"TS-101",o:"Buitenbrand container"},{t:"18:55",w:n-90000,d:"MMT",p:"A1",pl:"VUGHT",e:"LL3",o:"Lifeliner inzet"}])}
     else if(pad==="/api/bericht"){demo.bericht={actief:1,tekst:d.tekst,kleur:d.kleur,rest:+d.duur||-1};res({ok:1})}
     else if(pad==="/api/bericht/stop"){demo.bericht.actief=0;res({ok:1})}
@@ -1384,12 +1406,14 @@ function toonYuki(s){
   $("ykInfo").textContent=y.st?"Yuki woont op de lichtkrant en komt vanzelf langs.":"Yuki staat uit. Kies hieronder hoe vaak ze weer komt.";
   [...$("ykStand").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.st));
   [...$("ykPost").children].forEach(b=>b.classList.toggle("aan",+b.dataset.v===y.po));
+  document.querySelectorAll("[data-yk] button").forEach(b=>b.classList.toggle("aan",+b.dataset.v===y[b.parentNode.dataset.yk]));
 }
 async function yukiDoe(data){
   try{await api("/api/yuki",data);toast("Bewaard");ververs().catch(e=>console.error(e))}
   catch(e){toast("Niet gelukt: "+e.message)}
 }
 [...$("ykStand").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"stand",v:b.dataset.v}));
+document.querySelectorAll("[data-yk] button").forEach(b=>b.onclick=()=>yukiDoe({doe:"stel",k:b.parentNode.dataset.yk,v:b.dataset.v}));
 [...$("ykPost").children].forEach(b=>b.onclick=()=>yukiDoe({doe:"post",v:b.dataset.v}));
 
 function toonStatus(s){
@@ -2909,7 +2933,8 @@ $("zoekWis").onclick=()=>{stopZoek();$("zoekI").focus()};
 $("zoekI").onkeydown=e=>{if(e.key==="Escape"){stopZoek();e.preventDefault()}else if(e.key==="Enter"){e.preventDefault();const b=$("zoekUit").querySelector("button");if(b)b.click()}};
 
 // ------------------------------------------------------------ wat is er nieuw (5.62): één keer bovenaan, daarna bij Meer
-const NIEUW_VAN="5.72",NIEUW=[
+const NIEUW_VAN="5.75",NIEUW=[
+  ["Maak Yuki van jou","Plek, hoedje, paraplu, vloer en muziek ernaast","s-yuki"],
   ["Yuki in de regen","Een betere paraplu en echte regen. Verzorgen hoeft niet meer","s-yuki"],
   ["Yuki brengt je berichten","En ze draagt een feesthoedje op verjaardagen","s-yuki"],
   ["Berichten met stijl","Typemachine, golven, branden of uit pixels",()=>kiesTab("bericht")],
