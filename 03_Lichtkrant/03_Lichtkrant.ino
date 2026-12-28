@@ -110,7 +110,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.75 (28 dec)"
+#define VERSIE "5.77 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -342,9 +342,10 @@ bool dringendeRegel(uint32_t wissel, char *b, size_t n, uint16_t &kleur, bool &d
 void muziekRustRegel(int16_t y, uint16_t kleur, bool rood, const char *dringend, uint16_t kDringend, bool strook);
 void extrasStatus(String &o);
 void yukiStatus(String &o);
-void yukiStap(uint32_t nu);
+void yukiStap(uint32_t nu, Inhoud in);
+void yukiTeken(uint32_t nu);
+void yukiStop();
 void yukiPost();
-bool yukiPostBezig(uint32_t nu);
 void yukiRoutes();
 extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
@@ -2821,7 +2822,9 @@ uint8_t overgangSoort = 0;
 int overgangVer = 0;
 #define OVERGANG_MS 450
 #define ROL_MS 1200   // de draaiende rol bij een melding (5.77)
-void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart) scherm->stopSchaduw(); }
+bool yukiWandelt = false;  // Yuki loopt over het beeld (Yuki.h); zij staat in dezelfde laag als de effecten
+bool yukiDroog = false;    // zolang ze met haar paraplu loopt, tekent het weer zelf geen regen
+void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart && !yukiWandelt) scherm->stopSchaduw(); }
 void stopOvergang() {
   if (!overgangStart) return;
   overgangStart = 0;
@@ -2871,6 +2874,7 @@ void stopEffect() {
 // Speelt over wat er staat heen, "keer" maal achter elkaar, en is daarna vanzelf weg.
 bool startEffect(uint8_t soort, uint8_t emo, uint8_t keer = 1, uint8_t richting = 0, uint8_t snelheid = 2) {
   if (soort >= EF_AANTAL) return false;
+  yukiStop();  // een effect gaat voor: ze delen de laag boven het beeld
   effNu->eind();
   effNu = &effEff;
   effEff.richting = richting;
@@ -3369,7 +3373,7 @@ void weerStap(uint32_t nu, bool opnieuw) {  // het weer of de levende achtergron
 uint8_t animSoortNu(uint8_t &sterkte, bool &nacht) {
   sterkte = 2;
   nacht = false;
-  if (nachtRoodNu()) return WA_GEEN;
+  if (nachtRoodNu() || yukiDroog) return WA_GEEN;
   if (weerTestTot) {
     if ((int32_t)(millis() - weerTestTot) < 0) { sterkte = weerTestSterkte; nacht = weerTestSoort == WA_STERREN; return weerTestSoort; }
     weerTestTot = 0;
@@ -6159,16 +6163,16 @@ void loop() {
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot && !spel);
   spelMeld();
-  yukiStap(nu);  // Yuki reageert op meldingen en muziek (5.66)
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > spel (behalve bij een ernstige melding) > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : (spel && !spelErnstig()) ? S_SPEL : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : feestTot ? S_FEEST : kaartNu ? S_KAART : yukiPostBezig(nu) ? S_YUKI : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
-                : yukiActie(nu) && yk.doe != YD_BEZOEK ? S_YUKI : muziekVol() ? S_MUZIEK : yukiRust(nu) ? S_YUKI : S_RUST;
+                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
+                : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm, spel of een effect: dat moet meteen zichtbaar zijn.
+  yukiStap(nu, inhoud);    // Yuki komt langs, of moet weg (5.77)
   horrorStap(nu, inhoud);  // 5.70: 's nachts af en toe iets engs; een melding gaat altijd voor
   alles = alles || schermOpnieuw;
   schermOpnieuw = false;
@@ -6182,7 +6186,7 @@ void loop() {
     bool nieuwBeeld = anderDeel || inhoud != vorigeInhoud || (inhoud == S_MELDING && huidigStart != vorigeMelding) || (inhoud == S_BERICHT && bericht.start != vorigBericht);
     vorigeMelding = huidigStart;
     vorigBericht = bericht.start;
-    bool rustig = inhoud == S_RUST || inhoud == S_YUKI || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
+    bool rustig = inhoud == S_RUST || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
     // de rol (5.77): een verse gewone melding draait in beeld, ook als de overgangen uit staan
     bool rollen = inst.rol && inhoud == S_MELDING && verseMelding && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT);
@@ -6194,7 +6198,7 @@ void loop() {
         if (welke >= 0) fxStart(welke);
         if (schaduwVers) alles = true;
       }
-      if (rustig && !eerste && (inst.overgang || rollen) && !effectAan && !vuurEff.actief() && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
+      if (rustig && !eerste && (inst.overgang || rollen) && !effectAan && !vuurEff.actief() && !yukiWandelt && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
         static uint8_t beurt = 0;
         overgangSoort = rollen ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
         overgangStart = nu | 1;
@@ -6206,7 +6210,7 @@ void loop() {
     eerste = false;
   }
   vorigeInhoud = inhoud;
-  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK && inhoud != S_YUKI;
+  felScherm = inhoud != S_RUST && inhoud != S_MUZIEK;
   muziekGroot = inhoud == S_MUZIEK;
   if (inhoud != S_BERICHT && inhoud != S_RUST) scherm->geefBuf();  // strook van een berichtstijl weer vrij (5.68)
   rtcLus = 10 + (uint8_t)inhoud;  // 10 rust, 11 melding, 12 bericht, 13 instelmodus, 14 info, 15 feest, 16 nood, 17 effect, 18 spel, 19 bui/weercode, 20 plaatje, 21 Spotify, 22 Yuki
@@ -6235,9 +6239,6 @@ void loop() {
       break;
     case S_TEKENING:
       tekenTekening(alles);
-      break;
-    case S_YUKI:
-      tekenYuki(nu, alles);
       break;
     case S_BADGE:
       tekenBadge(alles);
@@ -6319,6 +6320,7 @@ void loop() {
     }
   }
   laagStap(millis());
+  yukiTeken(millis());
   vorigePoging = wifiPoging;
   xSemaphoreGive(slot);
   rtcLus = 6;

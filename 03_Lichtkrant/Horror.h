@@ -884,6 +884,7 @@ bool horrorLoopt() { return effectAan && effNu == &horrorEff; }
 bool horrorStart(uint8_t nummer) {
   if (vuurEff.actief() || ramVrij() < 22000) return false;
   stopEffect();
+  yukiStop();
   effNu = &horrorEff;
   effectAan = horrorEff.start(nummer, nachtRoodNu()) && laagKlaarzetten();
   if (!effectAan) stopEffect();
@@ -892,7 +893,7 @@ bool horrorStart(uint8_t nummer) {
 
 // Mag er nu iets over dit beeld? Nooit over een melding, noodmelding, spel, wifi-scherm of feest.
 bool horrorMag(Inhoud in) {
-  return in == S_RUST || in == S_BERICHT || in == S_MUZIEK || in == S_TEKENING || in == S_KAART || in == S_YUKI;
+  return in == S_RUST || in == S_BERICHT || in == S_MUZIEK || in == S_TEKENING || in == S_KAART;
 }
 
 // Elke ronde van loop(), met wat er op het scherm komt
