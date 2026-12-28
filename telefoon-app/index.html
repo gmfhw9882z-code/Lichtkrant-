@@ -501,9 +501,11 @@ html.papa nav button{font-size:16px}
     <div id="klokKiezerPlek"></div>
     <label class="veld">Levende achtergrond (past bij elk thema)</label>
     <div class="testen" id="achtergronden"></div>
+    <div id="stadBlok" hidden><label class="veld">Wat leeft er in het beeld</label><div class="testen" id="stadLeeft"></div>
+    <p class="mut" style="margin:6px 0 0;font-size:14px">Seizoen: bloesem in de lente, zon op het water in de zomer, vallend blad in de herfst en kale bomen in de winter. De onderste regel kan voor het onderste stuk langs lopen.</p></div>
     <div class="instel" style="border-top:0"><div class="t">Helderheid van de achtergrond<small>Zachter maakt de tekst beter leesbaar</small></div></div>
     <div class="seg" id="ab"><button type="button" data-k="0">Vol</button><button type="button" data-k="1">Half</button><button type="button" data-k="2">Zacht</button></div>
-    <div class="instel"><div class="t">Zwarte lucht bij de skyline<small>Achter de gebouwen van Den Bosch zwart in plaats van de lucht met horizon</small></div><label class="knop"><input type="checkbox" id="az" aria-label="Zwarte lucht bij de skyline"><span></span></label></div>
+    <div class="instel"><div class="t">Zwarte lucht bij skyline en strand<small>Zwart in plaats van de lucht met horizon</small></div><label class="knop"><input type="checkbox" id="az" aria-label="Zwarte lucht bij skyline en strand"><span></span></label></div>
     <label class="veld">Eigen thema&rsquo;s</label>
     <div class="kleuren" id="eigenThemas"></div>
     <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
@@ -933,7 +935,7 @@ let DEMO=false;
 /*DEMO*/
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
-  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,az:0,vg:"KDWR",uk:1,ud:1,uw:1,ur:1,wp:0,or:1,ab:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
+  inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,sd:31,az:0,vg:"KDWR",uk:1,ud:1,uw:1,ur:1,wp:0,or:1,ab:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
         ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
@@ -1852,6 +1854,119 @@ function taLampAan(n,m,op,onder,kerk){
   if(h%11===0)uit=op+720;
   return t>=aan&&t<uit||h%3===0&&t>=1110+(h>>4)%60&&t<op+730+(h>>9)%30;
 }
+const TA_ROEIBOOT=["....c....", "...rr....", "BBBBBBBBB", ".BBBBBBB."];
+const TA_ZWAAN=["...Wo", "...W.", "WWWW.", ".WWW."];
+const TA_DUIF_OP=["g.g", ".W."];
+const TA_DUIF_NEER=[".W.", "g.g"];
+const TA_DUIF_ZIT=[".gW", "gg."];
+const TA_ZEIL=["....W....", "....WW...", "...rWW...", "..rrWWW..", ".rrrWWWW.", "....B....", "BBBBBBBBB", ".BBBBBBB.", "..BBBBB.."];
+const TA_BOOM=["..XXx..", ".XxXXX.", "XXXXXxX", "XxXXXXX", ".XXxXX.", "..XbX..", "...b...", "...b...", "...b...", "...b...", "..bbb.."];
+const TA_BOOMKAAL=["b..b..b", ".b.b.b.", "..bbb..", "...b.b.", "b..bb..", ".bbb...", "...b...", "...b...", "...b...", "...b...", "..bbb.."];
+const TA_PARASOL=["....r....", "..rrWrr..", ".rWrWrWr.", "rrWrWrWrr", "....B....", "....B....", "....B....", "....B.yyy", "....B.yyy"];
+const TA_BLAD=["Xx"];
+const TA_BLOESEM=["X"];
+const TA_Y_LOOP1=[".........nn...", "........nbbn..", "..n....nbbccn.", ".ncn...nbcKcKn", "ncnnnnnnrccccn", ".nccccccrcccn.", ".nccccccccnn..", ".nccnnnccn....", ".nCnCnnCnCn..."];
+const TA_Y_LOOP2=[".........nn...", "........nbbn..", ".nn....nbbccn.", "nccn...nbcKcKn", ".ncnnnnnrccccn", ".nccccccrcccn.", ".nccccccccnn..", "..nccnnccn....", "..nCn.nCn....."];
+const TA_Y_ZIT=["......nn......", ".....nbbnn....", "....nbbcccn...", "....nbcKccKn..", ".....ncccccn..", ".....nrrrnn...", "..n.nccccn....", ".ncncccccn....", "..nccccnCCn..."];
+const TA_Y_SNUF=["..............", "..n...........", ".ncn..........", "ncn...........", "nccnnnnnnn....", "nccccccrbbnn..", ".nccccccrbbcn.", ".nccnnnccccKcn", ".nCnCnnCnCcKKn"];
+const TA_LETTERS="WgKcCbporyGHBLn",TA_LKL=[[235,235,240],[140,140,165],[20,14,14],[240,218,175],[190,145,100],[125,82,45],[255,120,165],[235,105,10],[220,45,30],[255,200,0],[35,130,45],[95,185,60],[140,80,30],[255,220,110],[40,26,22]];
+// Dezelfde dingen als taDingen in ThemaAnim.h (5.79): bootjes, vogels, bomen, blad en Yuki. d = [x,y,plaatje,spiegel,t1,t2]
+function taYuki(ms,y,d){
+  const P=[[5000,-12,12,0],[4000,12,12,2],[5000,12,52,0],[8000,52,52,1],[4000,52,78,0],[5000,78,78,2],[5000,78,130,0]];
+  let t=ms%50000;
+  for(let i=0;i<7;i++){const [duur,van,naar,wat]=P[i];
+    if(t<duur){d.push([van+((naar-van)*t/duur|0)-1,y-1,wat===1?TA_Y_ZIT:wat===2?((t/600&1)&&i===1?TA_Y_LOOP1:TA_Y_SNUF):(t/200&1)?TA_Y_LOOP2:TA_Y_LOOP1,false,"G","H"]);return}
+    t-=duur}
+}
+function taDingen(soort,ms,h){
+  const d=[],n=(a,b)=>a/b|0,zet=(x,y,r,s,t1,t2)=>d.push([x,y,r,!!s,t1||"G",t2||"H"]),strand=soort===19;
+  const sz=h.maand>=3&&h.maand<=5?1:h.maand>=6&&h.maand<=8?2:h.maand>=9&&h.maand<=11?3:0;
+  if(h.aan&4){
+    if(strand){if(sz===2)zet(62,50,TA_PARASOL)}
+    else{const t1=sz===1?"p":sz===2?"G":"o",t2=sz===1?"W":sz===2?"H":"y";[38,84,112].forEach((x,i)=>zet(x,50,sz?TA_BOOM:TA_BOOMKAAL,i===1,t1,t2))}
+  }
+  if(h.aan&1){
+    if(strand){
+      zet(n(ms,700)%180-20,35,TA_ZEIL);
+      for(let i=0;i<4;i++)zet((n(ms,90+i*25)+i*53)%170-20,6+i*7+n(taGolf(n(ms,9)+i*70),16),(n(ms,300)+i)&1?TA_DUIF_OP:TA_DUIF_NEER);
+    }else{
+      zet(n(ms,1500)%170-20,60,TA_ZWAAN);
+      zet(150-n(ms,900)%200,59,TA_ROEIBOOT);
+      const t=ms%30000,u=t<18000?0:t<22000?t-18000:t<26000?4000:30000-t;
+      for(let i=0;i<7;i++){const sx=12+i*4,ex=sx+(i-3)*13+24,ey=5+(i*7)%19;let x=sx+n((ex-sx)*u,4000),y=58+n((ey-58)*u,4000);
+        if(u)y+=n(taGolf(n(ms,5)+i*40),24);else y-=(n(ms,700)+i*3)%5===0?1:0;
+        zet(x,y,!u?TA_DUIF_ZIT:(n(ms,180)+i)&1?TA_DUIF_OP:TA_DUIF_NEER,i&1)}
+    }
+  }
+  if((h.aan&4)&&!strand&&(sz===1||sz===3))for(let i=0;i<12;i++){const k=taHusel(i+40),x=(i*41+7)%126+n(taGolf(n(ms,11)+i*61),9),y=n(ms,110+k%90)+k;
+    if(sz===1)zet(x,y%68-4,TA_BLOESEM,false,"p","W");else zet(x,y%68-4,TA_BLAD,false,i&1?"o":"y","r")}
+  if(h.aan&8)taYuki(ms,strand?54:53,d);
+  return d;
+}
+function taDingPunt(d,x,y,licht){
+  for(let i=d.length-1;i>=0;i--){const [dx,dy,rij,spiegel,t1,t2]=d[i],u=x-dx,v=y-dy,w=rij[0].length;
+    if(u<0||v<0||u>=w||v>=rij.length)continue;
+    let c=rij[v][spiegel?w-1-u:u];if(c===".")continue;
+    if(c==="X")c=t1;else if(c==="x")c=t2;
+    const j=TA_LETTERS.indexOf(c),k=TA_LKL[j<0?0:j],f=c==="L"?256:150+(licht*106/256|0);
+    return k.map(q=>q*f/256|0)}
+  return null;
+}
+function taFel(k){const c=[k>>16&255,k>>8&255,k&255],m=Math.max(...c)||1;return c.map(q=>q*255/m|0)}
+function taLucht(h){
+  const d=(a,b)=>a/b|0,meng=(a,b,f)=>a+d((b-a)*f,256),op=h.op>=0?h.op:420,onder=h.onder>=0?h.onder:1140,m=h.min<0?720:h.min;
+  const dag=m-op<onder-m?m-op:onder-m,licht=Math.max(0,Math.min(256,d((dag+40)*256,90))),schemer=Math.max(0,256-d(Math.abs(dag)*256,55));
+  let br=0,bg=meng(0,24,licht),bb=meng(14,80,licht),hr=meng(meng(6,45,licht),170,schemer),hg=meng(meng(4,85,licht),60,schemer),hb=meng(meng(28,120,licht),30,schemer);
+  if(h.zwart)br=bg=bb=hr=hg=hb=0;
+  const zonAan=m>=op&&m<onder;let zx=110,zy=8;
+  if(zonAan){const f=d((m-op)*256,onder-op>0?onder-op:1);zx=4+d(f*119,256);zy=34-d(30*4*f*(256-f),65536)}
+  return {op,onder,m,licht,schemer,br,bg,bb,hr,hg,hb,zx,zy,zonAan};
+}
+function taHemelPunt(ms,h,l,x,y,horizon){
+  const d=(a,b)=>a/b|0,meng=(a,b,f)=>a+d((b-a)*f,256),licht=l.licht,maan=h.maan|0;
+  let f=d(y*256,horizon);if(f>256)f=256;f=d(f*f,256);
+  let r=meng(l.br,l.hr,f),g=meng(l.bg,l.hg,f),b=meng(l.bb,l.hb,f);
+  if(licht<200&&y<40&&taHusel(x*71+y*131)%(h.zwart?131:97)===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
+  const dx=x-l.zx,dy=y-l.zy,d2=dx*dx+dy*dy;
+  if(l.zonAan&&d2<=18){r=255;g=meng(200,110,l.schemer);b=0}else if(l.zonAan&&d2<=34){r=meng(r,255,70);g=meng(g,180,70)}
+  else if(!l.zonAan&&(h.aan&2)){
+    if(d2<=27){const w=Math.floor(Math.sqrt((27-dy*dy)*4096)),c=taGolf(maan+64),kant=maan<128?dx:-dx;
+      if(maan>=3&&maan<=253&&kant*4096>=w*c){r=225;g=225;b=190}else{r=26;g=26;b=38}}
+  }else if(!l.zonAan&&d2<=20&&(dx+3)*(dx+3)+(dy+1)*(dy+1)>17){r=210;g=210;b=170}
+  return [r,g,b];
+}
+function taCarnaval(ms,x,y,kl){
+  const d=(a,b)=>a/b|0,vi=x%43,koord=1+d(vi*(42-vi),80),nr=d(x,5),vx=x%5;let k=-1,[r,g,b]=kl;
+  if(y===koord)r=g=b=90;else if(y>koord&&y<=koord+4&&vx>=d(y-koord-1,2)&&vx<=3-d(y-koord-1,2))k=nr%3;
+  const val=(y+640-d(ms,90+taHusel(x)%90)%640+taHusel(x*7))%40;if(!val&&taHusel(x*13)%3===0)k=taHusel(x*29)%3;
+  return k>=0?[[230,20,20],[235,235,235],[255,205,0]][k]:[r,g,b];
+}
+function taStrand(ms,h,zet){
+  const d=(a,b)=>a/b|0,meng=(a,b,f)=>a+d((b-a)*f,256),l=taLucht(h),licht=l.licht,ding=taDingen(19,ms,h),muziek=!!h.muziek&&!!(h.aan&16);
+  const [mr,mg,mb]=muziek?taFel(h.muziek):[255,210,80],straal=d(ms,260)%24-12,HUIS=[[200,40,40],[40,90,200],[230,180,20]];
+  for(let y=0;y<64;y++)for(let x=0;x<128;x++){
+    let [r,g,b]=taHemelPunt(ms,h,l,x,y,42);const dim=90+d(licht*166,256);
+    if(y>=42&&y<54){r=0;g=meng(14,90,licht)-(y-42);b=meng(40,150,licht)-(y-42)*3;
+      if(y%3===0&&(x+y*23+d(ms,220+(y%4)*60))%19<4){r+=30+d(licht,8);g+=40+d(licht,6);b+=40+d(licht,8)}
+      const dx=x-l.zx;if(dx>=-4&&dx<=4&&taHusel(x*17+y*91+d(ms,400)*7)%4===0){r=l.zonAan?255:150;g=l.zonAan?190:150;b=l.zonAan?60:140}}
+    else if(y>=54){const k=taHusel(x*5+y*77)%20;r=d((200+k)*dim,256);g=d((165+k)*dim,256);b=d(95*dim,256);
+      if(y===54&&taGolf(d(ms,6)+x*11)>10)r=g=b=120+d(licht,2)}
+    if(x>=7&&x<=13&&y>=24&&y<=55){const rand=y<38?8:7;
+      if(x>=rand&&x<=20-rand){const rood=d(y-24,6)&1;r=d((rood?210:230)*dim,256);g=d((rood?30:230)*dim,256);b=g}}
+    if(x>=7&&x<=13&&y>=19&&y<=23){
+      if(y===19||x===7||x===13){r=g=60+d(licht,4);b=70+d(licht,4)}else if(licht<160||muziek){r=mr;g=mg;b=mb}else{r=120;g=170;b=200}}
+    if(licht<120&&x>13&&x<70){const dy=y-21-d(straal*(x-13),24),breed=d(x-13,14)+1;
+      if(dy>=-breed&&dy<=breed){const s=(70-x)*2;r+=d(mr*s,256);g+=d(mg*s,256);b+=d(mb*s,256)}}
+    if(x>=96){const i=d(x-96,11),vak=(x-96)%11;
+      if(i<3&&vak<9){const dak=44+(vak<4?4-vak:vak-4);
+        if(y>=dak&&y<dak+2&&y<49)r=g=b=80+d(licht,2);
+        else if(y>=dak+2&&y<=58){[r,g,b]=HUIS[i].map(q=>d(q*dim,256));
+          if(vak>=3&&vak<=5&&y>=50&&y<=52){if(muziek||licht<160&&i!==1){r=mr;g=mg;b=mb}else{r=20;g=40;b=70}}}}}
+    r=Math.min(r,255);g=Math.min(g,255);b=Math.min(b,255);
+    const k=taDingPunt(ding,x,y,licht);if(k)[r,g,b]=k;
+    if(h.carnaval)[r,g,b]=taCarnaval(ms,x,y,[r,g,b]);
+    zet(x,y,r,g,b)}
+}
 function thAnim(soort,ms,zet,hemel){
   const d=(a,b)=>a/b|0,punt=(x,y,r,g,b)=>{if(x>=0&&x<128&&y>=0&&y<64)zet(x,y,r,g,b)};
   const sprite=(rij,x,y,spiegel,r,g,b)=>{const w=rij[0].length;for(let j=0;j<rij.length;j++)for(let i=0;i<w;i++){const c=rij[j][spiegel?w-1-i:i];if(c===".")continue;
@@ -1918,26 +2033,19 @@ function thAnim(soort,ms,zet,hemel){
       if(som>=300){const k=som>700?400:som-300;r=150;g=20+d(k,6);b=0}else if(som>=230){const f=som-230;r=14+d(f*136,70);g=d(f*20,70);b=26-d(f*26,70)}
       zet(x,y,r,g,b)}
   }else if(soort===18){
-    const meng=(a,b,f)=>a+d((b-a)*f,256),op=hemel.op>=0?hemel.op:420,onder=hemel.onder>=0?hemel.onder:1140,m=hemel.min<0?720:hemel.min;
-    const dag=m-op<onder-m?m-op:onder-m,licht=Math.max(0,Math.min(256,d((dag+40)*256,90))),schemer=Math.max(0,256-d(Math.abs(dag)*256,55));
-    let br=0,bg=meng(0,24,licht),bb=meng(14,80,licht),hr=meng(meng(6,45,licht),170,schemer),hg=meng(meng(4,85,licht),60,schemer),hb=meng(meng(28,120,licht),30,schemer);
-    if(hemel.zwart)br=bg=bb=hr=hg=hb=0;
-    const zonAan=m>=op&&m<onder;let zx=110,zy=8;
-    if(zonAan){const f=d((m-op)*256,onder-op>0?onder-op:1);zx=4+d(f*119,256);zy=34-d(30*4*f*(256-f),65536)}
+    const meng=(a,b,f)=>a+d((b-a)*f,256),l=taLucht(hemel),{op,onder,m,licht}=l,ding=taDingen(18,ms,hemel),muziek=!!hemel.muziek&&!!(hemel.aan&16);
+    const [mr,mg,mb]=muziek?taFel(hemel.muziek):[0,0,0],zomer=(hemel.aan&4)&&hemel.maand>=6&&hemel.maand<=8&&licht>128;
     const STOF={B:[52,16,18,135,52,32],Z:[120,84,34,190,165,120],D:[22,20,46,70,70,88],G:[170,115,0,255,200,30],K:[18,80,62,70,170,135],H:[58,46,58,195,185,165]};
     const boot=d(ms,600)%180-26;
-    for(let y=0;y<64;y++){let f=d(y*256,56);if(f>256)f=256;f=d(f*f,256);
-      for(let x=0;x<128;x++){let r=meng(br,hr,f),g=meng(bg,hg,f),b=meng(bb,hb,f);
-        if(licht<200&&y<40&&taHusel(x*71+y*131)%(hemel.zwart?131:97)===0){const s=d((256-licht)*(90+(taGolf(d(ms,9)+x*13+y*7)+64)),256);r=s>r?s:r;g=s>g?s:g;b=s>b?s:b}
-        const dx=x-zx,dy=y-zy,d2=dx*dx+dy*dy;
-        if(zonAan&&d2<=18){r=255;g=meng(200,110,schemer);b=0}else if(zonAan&&d2<=34){r=meng(r,255,70);g=meng(g,180,70)}
-        else if(!zonAan&&d2<=20&&(dx+3)*(dx+3)+(dy+1)*(dy+1)>17){r=210;g=210;b=170}
+    for(let y=0;y<64;y++){
+      for(let x=0;x<128;x++){let [r,g,b]=taHemelPunt(ms,hemel,l,x,y,56);
         const yy=y>60?121-y:y;let xx=x;
         if(y>60){xx=x+d(taGolf(d(ms,8)+y*67),48);xx=xx<0?0:xx>127?127:xx}
         const nr=taStuk(xx,yy);let sr=-1,sg=0,sb=0;
         if(nr>=0){const c=TA_STAD[nr][5];
           if(c==="W"||c==="V"){const kerk=c==="V",n=900+nr*7+(kerk?0:d(yy,4));
-            if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){sr=255;sg=196;sb=kerk?90:50}else{sr=meng(8,45,licht);sg=meng(8,60,licht);sb=meng(20,90,licht)}}
+            if(muziek){const q=190+d(taGolf(d(ms,8)+n*41)+64,2);sr=d(mr*q,256);sg=d(mg*q,256);sb=d(mb*q,256)}
+            else if((kerk||taHusel(n+91)%5<3)&&taLampAan(n,m,op,onder,kerk)){sr=255;sg=196;sb=kerk?90:50}else{sr=meng(8,45,licht);sg=meng(8,60,licht);sb=meng(20,90,licht)}}
           else if(c==="C"){sr=255;sg=255;sb=215}
           else if(c==="O"){sr=meng(6,30,licht);sg=meng(2,16,licht);sb=meng(8,12,licht)}
           else{const k=STOF[c]||STOF.H;sr=meng(k[0],k[3],licht);sg=meng(k[1],k[4],licht);sb=meng(k[2],k[5],licht);
@@ -1945,16 +2053,14 @@ function thAnim(soort,ms,zet,hemel){
         if(xx>=91&&xx<100&&yy>=38&&yy<46&&TA_DRAAK[yy-38][xx-91]==="G"){sr=meng(215,255,licht);sg=meng(150,200,licht);sb=meng(0,30,licht)}
         if(y>60){let wr=0,wg=meng(8,55,licht),wb=meng(30,105,licht);
           if(sr>=0&&taGolf(d(ms,5)+y*90+x*3)>-30){wr=d(sr,3);wg=d(wg+sg,3);wb=d(wb+sb,3)}
-          r=wr;g=wg;b=wb;const bx=x-boot;
+          r=wr;g=wg;b=wb;if(zomer&&taHusel(x*31+y*57+d(ms,700)*13)%19===0){r=255;g=235;b=140}const bx=x-boot;
           if(bx>=0&&bx<14&&(y===62?true:y===61?bx>1&&bx<12:bx>0&&bx<13)){r=y===61?150:95;g=y===61?95:55;b=30;if(y===61&&(bx===4||bx===9)){r=255;g=220;b=110}}}
         else{if(sr>=0){r=sr;g=sg;b=sb}
           if(y>=50&&y<=57&&(x===90||x===100||x===91||x===99)&&((y-50-d(ms,500))&3)<2&&(x===90||x===100?y>=53:y>=50&&y<=52)){r=120;g=190;b=255}}
-        if(hemel.carnaval){const vi=x%43,koord=1+d(vi*(42-vi),80),nr=d(x,5),vx=x%5;let k=-1;
-          if(y===koord)r=g=b=90;else if(y>koord&&y<=koord+4&&vx>=d(y-koord-1,2)&&vx<=3-d(y-koord-1,2))k=nr%3;
-          const val=(y+640-d(ms,90+taHusel(x)%90)%640+taHusel(x*7))%40;if(!val&&taHusel(x*13)%3===0)k=taHusel(x*29)%3;
-          if(k>=0)[r,g,b]=[[230,20,20],[235,235,235],[255,205,0]][k]}
+        const kl=taDingPunt(ding,x,y,licht);if(kl)[r,g,b]=kl;
+        if(hemel.carnaval)[r,g,b]=taCarnaval(ms,x,y,[r,g,b]);
         zet(x,y,r,g,b)}}
-  }
+  }else if(soort===19)taStrand(ms,hemel,zet);
 }
 // de gebouwen: zelfde lijst als TA_STAD in ThemaAnim.h (x0, y0, x1, y1, vorm, stof)
 const TA_STAD=[[3,26,11,60,"R","B"],[2,25,12,25,"R","Z"],[5,21,9,24,"R","B"],[4,16,10,20,"P","D"],[6,13,8,15,"R","D"],[7,8,7,12,"R","G"],[5,29,5,33,"R","O"],[9,29,9,33,"R","O"],[6,28,8,30,"R","C"],[6,38,8,45,"R","V"],[6,50,8,55,"R","V"],[12,46,35,60,"R","Z"],[14,40,35,45,"R","Z"],[14,37,35,39,"R","D"],[13,33,13,39,"R","Z"],[16,34,16,39,"R","Z"],[19,33,19,39,"R","Z"],[34,36,34,45,"R","Z"],[38,37,38,44,"R","Z"],[15,41,15,44,"R","V"],[19,41,19,44,"R","V"],[33,41,33,44,"R","V"],[14,50,15,56,"R","V"],[19,50,20,56,"R","V"],[33,50,33,56,"R","V"],[29,26,33,36,"R","Z"],[29,21,33,25,"K","D"],[31,17,31,20,"R","G"],[30,28,30,31,"R","V"],[32,28,32,31,"R","V"],[22,38,31,60,"R","Z"],[21,30,32,38,"P","Z"],[22,31,22,37,"R","Z"],[31,31,31,37,"R","Z"],[25,38,28,41,"R","V"],[24,39,29,40,"R","V"],[25,52,28,60,"R","O"],[25,50,28,51,"P","O"],[36,48,40,60,"R","Z"],[35,42,41,47,"P","D"],[38,51,38,56,"R","V"],[43,48,53,60,"R","B"],[43,46,44,47,"R","B"],[46,46,47,47,"R","B"],[49,46,50,47,"R","B"],[51,41,54,60,"R","B"],[50,34,55,40,"P","D"],[45,51,46,54,"R","W"],[49,51,49,54,"R","W"],[47,57,48,60,"R","O"],[52,44,53,45,"R","W"],[52,51,53,53,"R","W"],[56,50,60,60,"R","H"],[57,48,59,49,"R","H"],[58,46,58,47,"R","H"],[58,52,58,53,"R","W"],[57,56,57,57,"R","W"],[59,56,59,57,"R","W"],[62,47,82,60,"R","Z"],[62,46,82,46,"R","D"],[67,40,77,46,"P","Z"],[70,34,74,40,"R","Z"],[70,29,74,33,"K","K"],[72,25,72,28,"R","G"],[72,36,72,37,"R","C"],[64,49,64,51,"R","W"],[67,49,67,51,"R","W"],[70,49,70,51,"R","W"],[74,49,74,51,"R","W"],[77,49,77,51,"R","W"],[80,49,80,51,"R","W"],[64,54,64,56,"R","W"],[67,54,67,56,"R","W"],[77,54,77,56,"R","W"],[80,54,80,56,"R","W"],[71,54,73,60,"R","O"],[69,59,75,60,"R","H"],[83,49,87,60,"R","B"],[82,43,88,48,"P","D"],[85,46,85,47,"R","W"],[84,52,84,54,"R","W"],[86,52,86,54,"R","W"],[85,57,85,60,"R","O"],[90,58,100,60,"R","Z"],[94,47,96,57,"R","Z"],[93,46,97,46,"R","Z"],[93,56,97,57,"R","Z"],[102,49,113,60,"R","B"],[104,44,111,48,"R","Z"],[103,35,112,43,"K","K"],[106,31,108,34,"R","Z"],[107,28,107,30,"R","G"],[105,45,105,47,"R","V"],[110,45,110,47,"R","V"],[105,52,106,56,"R","V"],[109,52,110,56,"R","V"],[115,50,120,60,"R","B"],[116,48,119,49,"R","B"],[117,46,118,47,"R","B"],[117,52,118,53,"R","W"],[116,56,116,57,"R","W"],[119,56,119,57,"R","W"],[121,47,127,60,"R","H"],[121,40,127,46,"P","D"],[124,44,124,45,"R","W"],[123,50,123,52,"R","W"],[125,50,125,52,"R","W"],[123,55,123,57,"R","W"],[125,55,125,57,"R","W"]];
@@ -2024,7 +2130,7 @@ function tekenAnim(rood,nu){
   let [s,st,n]=rood?["geen",2,false]:animKeuze();
   if(ag){
     const d=new Date();
-    thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(!vrij(x,y))return;const z=zwak(x,y);r>>=z;g>>=z;b>>=z;klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:d.getHours()*60+d.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:d.getMonth()===1,zwart:!!S.inst.az});
+    thAnim(ag+8,Math.floor(nu)>>>0,(x,y,r,g,b)=>{if(!vrij(x,y))return;const z=zwak(x,y);r>>=z;g>>=z;b>>=z;klokLed.zet(x,y,r||g||b?`rgb(${r},${g},${b})`:null)},{min:d.getHours()*60+d.getMinutes(),op:S.zonOp>0?S.zonOp:-1,onder:S.zonOnder>0?S.zonOnder:-1,carnaval:d.getMonth()===1,zwart:!!S.inst.az,maan:Math.floor((Math.floor(d/1000)-947182440)%2551443*256/2551443),maand:d.getMonth()+1,aan:S.inst.sd===undefined?31:S.inst.sd,muziek:0});
     if(s==="sterren"||s==="zon")s="geen";  // regen, sneeuw, wolken en mist gaan over de achtergrond heen
   }
   // het weer: de achtergrond dimmen geldt ook hier
@@ -2035,11 +2141,15 @@ function tekenAnim(rood,nu){
 function klokBeweegt(){return S&&!document.hidden&&$("s-klok").open&&$("t-scherm").classList.contains("aan")&&(()=>{const r=$("klokVoorbeeld").getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})()}
 
 let jaarInfo=null;
-const ACHTERGROND=["Weer","Aquarium","Ruimte","Matrixregen","Kampvuur","Herfst","Noorderlicht","Zwaailicht","Vuurvliegjes","Lavalamp","Skyline Den Bosch"];
+const ACHTERGROND=["Weer","Aquarium","Ruimte","Matrixregen","Kampvuur","Herfst","Noorderlicht","Zwaailicht","Vuurvliegjes","Lavalamp","Skyline Den Bosch","Strand"];
 function bouwAchtergronden(){
   const v=$("achtergronden"),ag=S.inst.ag|0;v.innerHTML="";
   ACHTERGROND.forEach((n,i)=>{const b=el("button",{type:"button",className:"klein"+(ag===i?" acc":""),textContent:n});b.setAttribute("aria-pressed",ag===i?"true":"false");
     b.onclick=()=>{zet("ag",i);bouwAchtergronden();tekenKlok()};v.append(b)});
+  $("stadBlok").hidden=ag<10;const w=$("stadLeeft"),sd=S.inst.sd===undefined?31:S.inst.sd;w.innerHTML="";
+  [["Boten en vogels",1],["Echte maan",2],["Seizoenen",4],["Yuki",8],["Ramen op de muziek",16]].forEach(([n,bit])=>{
+    const aan=!!(sd&bit),b=el("button",{type:"button",className:"klein"+(aan?" acc":""),textContent:n});b.setAttribute("aria-pressed",aan?"true":"false");
+    b.onclick=()=>{zet("sd",sd^bit);bouwAchtergronden();tekenKlok()};w.append(b)});
 }
 const ONDERDEEL={K:["Klok","uk"],D:["Datum","ud"],W:["Weer","uw"],R:["Onderste regel","ur"]};
 function bouwIndeling(){
@@ -2213,7 +2323,7 @@ function werkBij(i,oud){
   if(a("pl"))bouwPlaatsen();
   if(EIGEN_SLEUTELS.some(a)&&!(nu&&nu.closest&&nu.closest("#s-regels,#s-kleuren,#s-momenten,#s-overgang")))vulEigen(i);
   if(["s0","s1","s2","s3"].some(a)&&!$("geluiden").contains(nu))bouwGeluiden();
-  if(["kt","kk","ks","ag","vg","uk","ud","uw","ur","wp","ab","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
+  if(["kt","kk","ks","ag","sd","vg","uk","ud","uw","ur","wp","ab","e0","e1","e2","e3"].some(a)&&!themaBewerk&&!$("klokKiezerPlek").firstChild)bouwKlok();
   if(["st","am","vt","hk"].some(a))tekenStrip();
 }
 $("wm").onchange=()=>{const v=schoon($("wm").value).toUpperCase().replace(/[^ -~]/g,"").trim().slice(0,20);$("wm").value=v;zet("wm",v)};
@@ -2589,7 +2699,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","az","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","sd","az","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;

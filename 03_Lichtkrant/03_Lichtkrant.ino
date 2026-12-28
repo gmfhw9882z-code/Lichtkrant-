@@ -193,6 +193,7 @@ struct Instellingen {
   uint8_t weerPlek = 0;                // 0 eigen rij, 1 links naast de klok, 2 rechts naast de klok
   bool regelAan = true;                // de wisselende onderste regel (waarschuwingen en nieuws komen altijd)
   uint8_t achterDim = 0;               // achtergrond: 0 vol, 1 half, 2 zacht
+  uint8_t stadAan = TA_AAN_ALLES;      // wat er in de skyline en op het strand leeft (ThemaAnim.h, 5.79)
   bool skylineZwart = false;    // bij de skyline: zwart achter de gebouwen in plaats van de lucht (5.72)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
   bool splitflap = true;        // een nieuwe melding klapt om als een stationsbord (versie 5.67)
@@ -533,6 +534,7 @@ void laadInstellingen() {
   inst.regelAan = prefs.getBool("or", true);
   inst.achterDim = min<int>(2, prefs.getUChar("ab", 0));
   inst.achtergrond = prefs.getUChar("ag", 0);
+  inst.stadAan = prefs.getUChar("sd", TA_AAN_ALLES) & TA_AAN_ALLES;
   if (inst.achtergrond > TA_AANTAL) inst.achtergrond = 0;
   inst.weerAnim = prefs.getBool("wn", true);
   inst.autoUpdate = prefs.getBool("au", true);
@@ -672,6 +674,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putUChar("kt", inst.klokThema));
   opslagCheck(prefs.putUChar("ks", inst.klokStijl));
   opslagCheck(prefs.putUChar("ag", inst.achtergrond));
+  opslagCheck(prefs.putUChar("sd", inst.stadAan));
   opslagCheck(prefs.putBool("az", inst.skylineZwart));
   opslagCheck(prefs.putString("vg", inst.volgorde));
   opslagCheck(prefs.putUChar("ul", inst.uitlijn[0] | inst.uitlijn[1] << 2 | inst.uitlijn[2] << 4 | inst.uitlijn[3] << 6));
@@ -2781,6 +2784,15 @@ void tekenVoertuig(uint8_t dienst, int16_t x0, bool zwaai, uint32_t nu) {
     for (int c = 0; c < w; c++) scherm->drawPixel(x0 + c, AMBU_Y0 + r, woordLees16(ambuVak, r * 124 + c));
 }
 
+// Wat de skyline en het strand van de dag moeten weten. De maan: een ronde duurt 29,53 dagen, gerekend vanaf de nieuwe maan
+// van 6 januari 2000 om 18:14 (UTC).
+TaHemel taHemelNu(int minuut) {
+  TijdNu td = tijdNu();
+  time_t nu = time(nullptr);
+  uint8_t maan = nu > 947182440 ? (uint8_t)((uint64_t)((nu - 947182440) % 2551443) * 256 / 2551443) : 128;
+  return {minuut, zonOpMin, zonOnderMin, td.ok && td.maand == 2, inst.skylineZwart, maan, (uint8_t)(td.ok ? td.maand : 1), inst.stadAan, 0};
+}
+
 // ---------- Lifeliner vliegt over de skyline van Den Bosch (begin van een MMT-melding, sinds 5.71 met skyline en zoeklicht)
 const uint32_t HELI_VLUCHT_MS = 4000;
 int16_t heliVorigeX = -999;  // -999 = er vliegt niets
@@ -2791,7 +2803,7 @@ void tekenHeliVlucht(uint32_t t, uint32_t nu) {
   int16_t x = (int16_t)(-36 + (long)164 * t / HELI_VLUCHT_MS), y = 9 + taGolf(nu / 5) / 32;
   heliVorigeX = x;
   TijdNu td = tijdNu();
-  TaHemel hemel = {td.ok ? td.uur * 60 + td.min : -1, zonOpMin, zonOnderMin, td.ok && td.maand == 2, inst.skylineZwart};
+  TaHemel hemel = taHemelNu(td.ok ? td.uur * 60 + td.min : -1);
   auto zet = [&](int px, int py, int r, int g, int b) {  // elk punt een keer: geen geflikker
     uint32_t k;
     if (px >= x && px < x + 34 && py >= y && py < y + 17 && efVoertuig(3, px - x, py - y, nu, &k)) {
@@ -4259,6 +4271,7 @@ String bouwStatus() {
   jsGetal(o, "kt", inst.klokThema, true);
   jsGetal(o, "ks", inst.klokStijl, true);
   jsGetal(o, "ag", inst.achtergrond, true);
+  jsGetal(o, "sd", inst.stadAan, true);
   jsGetal(o, "az", inst.skylineZwart, true);
   jsVeld(o, "vg", inst.volgorde, true);
   { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) jsGetal(o, k[i], inst.uitlijn[i], true); }
@@ -4409,6 +4422,7 @@ void apiInstellingen() {
   inst.klokThema = argGetal("kt", 0, 31, inst.klokThema);
   inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
   inst.achtergrond = argGetal("ag", 0, TA_AANTAL, inst.achtergrond);
+  inst.stadAan = argGetal("sd", 0, TA_AAN_ALLES, inst.stadAan);
   inst.skylineZwart = argGetal("az", 0, 1, inst.skylineZwart);
   if (server.hasArg("vg") && indelingGeldig(server.arg("vg").c_str())) kopie(inst.volgorde, server.arg("vg").c_str(), sizeof(inst.volgorde));
   { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) inst.uitlijn[i] = argGetal(k[i], 0, 2, inst.uitlijn[i]); }
@@ -6274,7 +6288,8 @@ void loop() {
       static uint8_t vorigeThema = 0;
       uint8_t thema = !fase && !rood && inst.achtergrond ? inst.achtergrond + TA_EERSTE - 1 : 0;
       if (thema && (soort == WA_STERREN || soort == WA_ZON)) soort = WA_GEEN;  // regen, sneeuw, wolken en mist gaan eroverheen
-      themaAnim.hemel = {minuut, zonOpMin, zonOnderMin, tijdNu().maand == 2, inst.skylineZwart};  // voor de lucht boven de skyline
+      themaAnim.hemel = taHemelNu(minuut);  // voor de lucht boven de skyline en wat daar leeft
+      if (mzToon && hoesKleurGoed()) themaAnim.hemel.muziek = (uint32_t)hoesR << 16 | (uint32_t)hoesG << 8 | hoesB;
       bool muziekWissel = muziekBeurt();  // het blok met het nummer komt of gaat, of er speelt iets anders (5.52)
       static bool nieuwsKlaar = false;    // de nieuwskop is voorbij: de gewone regel komt terug (5.61)
       bool nieuwsWissel = nieuwsBeurt(nu, wissel != vorigeWissel) || nieuwsKlaar;
