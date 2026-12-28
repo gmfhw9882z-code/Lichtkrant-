@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data: blob:;connect-src 'self' ws:;form-action 'self';base-uri 'none'">
-<meta name="description" content="Speel Pong of Snake op de lichtkrant, teken een plaatje of zet er een foto op.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data: blob:;connect-src 'self';form-action 'self';base-uri 'none'">
+<meta name="description" content="Teken een plaatje voor de lichtkrant of zet er een foto op.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Lichtkrant: spelen, tekenen en foto</title>
+<title>Lichtkrant: tekenen en foto</title>
 <style>
 :root{--sq:1}
 /* Hoeken zijn squircles. Waar corner-shape nog niet bestaat (Safari, Firefox) is --sq 1: die gewone ronding wijkt nog geen halve pixel af. */
@@ -38,39 +38,11 @@ button.hoofd:active{background:var(--acc-druk)}
 .seg button{flex:1;border:0;background:transparent;padding:8px 4px;font-size:14px;border-radius:calc(8px*var(--sq));color:var(--mut);min-height:44px}
 .seg button.aan{background:var(--acc);color:var(--op-acc);font-weight:500}
 .top .seg{flex:0 1 270px}
-.instel{display:flex;align-items:center;gap:12px;margin-top:16px}.instel .t{flex:1}.instel small{display:block;color:var(--mut);font-size:14px}
-.knop{position:relative;width:52px;height:44px;flex:none}.knop input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:1}
-.knop span{position:absolute;inset:6px 0;background:#3a3f4b;border-radius:calc(9px*var(--sq));transition:background-color .2s var(--ease)}
-.knop span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:calc(8px*var(--sq));transition:transform .2s var(--ease)}
-.knop input:checked+span{background:var(--acc)}.knop input:checked+span:before{transform:translateX(20px)}
-.knop input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0;display:block}
 input[type=text]{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:11px 12px;min-height:44px;appearance:none;-webkit-appearance:none}
 #toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:#262b36;padding:12px 16px;border-radius:calc(22px*var(--sq));font-size:14px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:30;max-width:calc(100vw - 32px);text-align:center}
 #toast.zie{opacity:1;transform:translateX(-50%)}
 .alleenlezer{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* spel */
-.keus{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.keus button{padding:12px;text-align:left;display:flex;flex-direction:column;gap:8px;border-radius:calc(14px*var(--sq))}
-.keus button.aan{border-color:var(--acc);background:#2a2214}
-.keus canvas{width:100%;aspect-ratio:2/1;background:#050507;border-radius:calc(8px*var(--sq));display:block}
-.keus b{font-weight:500}
-.nu{border-color:#5a4415;background:#211c12}
-#veld{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-#veld .top{padding:8px 0}
-#stand{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1;text-align:center}
-#wie{text-align:center;min-height:22px;margin:2px 0 10px;color:var(--mut);font-size:16px}
-#pad{flex:1;min-height:0;position:relative;border-radius:calc(20px*var(--sq));background:var(--kaart);border:1px solid var(--lijn);touch-action:none;overflow:hidden}
-#pad:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#bat{position:absolute;left:50%;width:min(56%,220px);height:22%;margin-left:calc(min(56%,220px)/-2);top:39%;border-radius:calc(18px*var(--sq));background:var(--links);opacity:.9;pointer-events:none}
-#pad .hint{position:absolute;left:16px;right:16px;bottom:16px;text-align:center;color:var(--mut);font-size:14px;pointer-events:none}
-.kruis{position:absolute;inset:0;display:grid;grid-template:1fr 1fr 1fr/1fr 1fr 1fr;gap:10px;padding:16px;max-width:420px;max-height:420px;margin:auto}
-.kruis button{border-radius:calc(18px*var(--sq));display:grid;place-items:center;touch-action:none;padding:0}.kruis button svg{width:36px;height:36px}
-.kruis button.in{background:var(--acc);color:var(--op-acc)}
-.over{position:absolute;inset:0;background:rgba(0,0,0,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px;z-index:2}
-.over b{font-size:22px;font-weight:600}.over p{color:var(--mut);max-width:32ch}
-.over button.hoofd{max-width:280px}
-#melding{margin:0 0 10px;padding:10px 14px;border-radius:calc(12px*var(--sq));background:#3a1518;border:1px solid #7a2a30;font-size:16px}
 /* tekenen */
 #doek{width:100%;aspect-ratio:2/1;display:block;touch-action:none;border-radius:4px;cursor:crosshair}
 .paneel{background:#050507;border-radius:calc(12px*var(--sq));padding:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px #222;margin:8px 0}
@@ -99,9 +71,9 @@ button.rood{color:var(--fout)}
 .skelet *{visibility:hidden}
 @keyframes skelet{to{opacity:.5}}
 .laadfout{padding:12px 16px}.laadfout p{color:var(--fout)}
-.papa button,.papa .bestand,.papa .terug,.papa .instel,.papa input[type=text]{font-size:20px}
+.papa button,.papa .bestand,.papa .terug,.papa input[type=text]{font-size:20px}
 .papa .seg button,.papa .werk .knoppen button{font-size:18px;min-height:56px}
-.papa h1{font-size:28px}.papa p,.papa .mut,.papa .veld,.papa .instel small,.papa .schuif{font-size:18px}
+.papa h1{font-size:28px}.papa p,.papa .mut,.papa .veld,.papa .schuif{font-size:18px}
 .papa button.hoofd{height:64px;font-size:22px}
 .papa #fwis{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -111,37 +83,8 @@ button.rood{color:var(--fout)}
 <main>
   <div class="top">
     <a class="terug" href="/"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Terug</a>
-    <div class="seg" id="tabs"><button data-t="spel">Spelen</button><button data-t="teken">Tekenen</button><button data-t="foto">Foto</button></div>
+    <div class="seg" id="tabs"><button data-t="teken">Tekenen</button><button data-t="foto">Foto</button></div>
   </div>
-
-  <section id="t-spel" hidden>
-    <h1>Spelen op de lichtkrant</h1>
-    <p class="mut">Je telefoon is de controller. Kijk naar de lichtkrant, niet naar je telefoon.</p>
-    <div class="kaart laadfout" id="spelFout" role="alert" hidden><p id="spelFoutT"></p><button type="button" id="spelWeer">Opnieuw proberen</button></div>
-    <div class="kaart nu" id="bezig" hidden>
-      <h2 id="bezigT"></h2>
-      <div class="rij"><button id="mee" style="flex:1">Meedoen</button><button id="stopAnder" class="rood">Stop het spel</button></div>
-    </div>
-    <div class="kaart">
-      <div class="keus" id="k-soort">
-        <button data-v="0"><canvas id="vbPong" width="256" height="128"></canvas><b>Pong</b></button>
-        <button data-v="1"><canvas id="vbSnake" width="256" height="128"></canvas><b>Snake</b></button>
-      </div>
-      <div id="pongKeus">
-        <div class="veld">Met wie speel je?</div>
-        <div class="seg" id="k-spelers"><button data-v="1">Tegen de lichtkrant</button><button data-v="2">Met zijn tweeën</button></div>
-        <p class="mut" id="tweeUitleg" style="margin-top:8px">De ander opent <b>lichtkrant.local/spel</b> op zijn eigen telefoon (zelfde wifi) en tikt op Meedoen.</p>
-      </div>
-      <div id="niveauKeus">
-        <div class="veld">Hoe moeilijk?</div>
-        <div class="seg" id="k-niveau"><button data-v="0">Makkelijk</button><button data-v="1">Gewoon</button><button data-v="2">Moeilijk</button></div>
-      </div>
-      <label class="instel" id="muurKeus"><span class="t">Door de muur heen<small>Aan de ene kant eruit, aan de andere kant erin</small></span><span class="knop"><input type="checkbox" id="muur"><span></span></span></label>
-      <label class="instel"><span class="t">Geluidjes<small>&rsquo;s Nachts blijft het altijd stil</small></span><span class="knop"><input type="checkbox" id="spelGeluid"><span></span></span></label>
-      <button class="hoofd" id="start">Start Pong</button>
-    </div>
-    <p class="mut">Komt er een reanimatie, Lifeliner of GRIP binnen, dan gaat die melding voor. Het spel wacht en telt daarna weer af.</p>
-  </section>
 
   <section id="t-teken" hidden>
     <h1>Zelf tekenen</h1>
@@ -194,28 +137,12 @@ button.rood{color:var(--fout)}
   </section>
 </main>
 
-<div id="veld" hidden role="dialog" aria-label="Controller">
-  <div class="top"><button id="pauze">Terug</button><button id="stop" class="rood">Stop het spel</button></div>
-  <div id="stand">0 – 0</div>
-  <div id="wie"></div>
-  <div id="melding" hidden></div>
-  <div id="pad" tabindex="0">
-    <div id="bat"></div>
-    <div class="hint" id="hint"></div>
-    <div class="kruis" id="kruis">
-      <i></i><button data-r="u" aria-label="Omhoog"><svg class="i" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button><i></i>
-      <button data-r="l" aria-label="Links"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><i></i><button data-r="r" aria-label="Rechts"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <i></i><button data-r="d" aria-label="Omlaag"><svg class="i" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button><i></i>
-    </div>
-    <div class="over" id="over" hidden><b id="overT"></b><p id="overP"></p><button class="hoofd" id="nogeens">Nog een keer</button></div>
-  </div>
-</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-// Geopend vanaf de pagina voor papa (/papa/spel, /papa/teken, /papa/foto): grotere tekst, Terug gaat naar /papa,
+// Geopend vanaf de pagina voor papa (/papa/teken, /papa/foto): grotere tekst, Terug gaat naar /papa,
 // en wissen of overschrijven kan alleen bij tekeningen die op deze telefoon zelf zijn bewaard.
 const PAPA=location.pathname.startsWith("/papa/");
 if(PAPA){document.documentElement.classList.add("papa");document.querySelector(".terug").href="/papa"}
@@ -243,160 +170,15 @@ function seg(id,bij,cb){
   zet(bij);
 }
 
-// ---------------------------------------------------------------- tabbladen: /spel, /teken en /foto zijn dezelfde pagina
+// ---------------------------------------------------------------- tabbladen: /teken en /foto zijn dezelfde pagina
 function tab(t,schrijf){
   for(const b of $("tabs").children){b.classList.toggle("aan",b.dataset.t===t);b.setAttribute("aria-pressed",b.dataset.t===t)}
-  for(const x of["spel","teken","foto"])$("t-"+x).hidden=t!==x;
-  document.title={spel:"Spelen op de lichtkrant",teken:"Tekenen voor de lichtkrant",foto:"Foto op de lichtkrant"}[t];
+  for(const x of["teken","foto"])$("t-"+x).hidden=t!==x;
+  document.title={teken:"Tekenen voor de lichtkrant",foto:"Foto op de lichtkrant"}[t];
   if(schrijf)history.replaceState(null,"",(PAPA?"/papa/":"/")+t);
-  if(t==="spel")kijkSpel();else if(t==="teken"){maat();lijst()}else openFoto()
+  if(t==="teken"){maat();lijst()}else openFoto()
 }
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t,true)});
-
-// ---------------------------------------------------------------- spel kiezen
-const keus=Object.assign({soort:0,spelers:1,niveau:1,muur:0,geluid:1},bewaard.lees("spel",{}));
-const vraagSoort=new URLSearchParams(location.search).get("soort");  // de knop Pong of Snake op de papa-pagina
-if(vraagSoort==="0"||vraagSoort==="1")keus.soort=+vraagSoort;
-function toonKeus(){
-  $("pongKeus").hidden=keus.soort!==0;$("muurKeus").hidden=keus.soort!==1;
-  $("tweeUitleg").hidden=keus.spelers!==2;$("niveauKeus").hidden=keus.soort===0&&keus.spelers===2;
-  $("start").textContent=keus.soort?"Start Snake":"Start Pong";
-  bewaard.zet("spel",keus);
-}
-for(const k of["soort","spelers","niveau"])seg("k-"+k,keus[k],v=>{keus[k]=v;toonKeus()});
-$("muur").checked=!!keus.muur;$("spelGeluid").checked=!!keus.geluid;
-$("muur").onchange=e=>{keus.muur=+e.target.checked;toonKeus()};
-$("spelGeluid").onchange=e=>{keus.geluid=+e.target.checked;toonKeus()};
-toonKeus();
-(function voorbeelden(){  // kleine plaatjes van beide spellen, in lampjes
-  const lamp=(c,x,y,w,h,k)=>{c.fillStyle=k;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)c.fillRect(i*4+.5,j*4+.5,3,3)};
-  let c=$("vbPong").getContext("2d");
-  for(let y=1;y<32;y+=4)lamp(c,31,y,1,2,"#444");
-  lamp(c,2,9,2,8,"#3caaff");lamp(c,60,15,2,8,"#ff7828");lamp(c,41,12,2,2,"#fff");
-  c=$("vbSnake").getContext("2d");
-  lamp(c,10,20,18,2,"#1ebe46");lamp(c,28,10,2,12,"#1ebe46");lamp(c,28,8,12,2,"#1ebe46");lamp(c,40,8,2,2,"#beff3c");lamp(c,50,18,2,2,"#ff281e");
-})();
-let stand0=null;
-async function kijkSpel(stil){
-  try{
-    const j=stand0=await api("/api/spel");$("spelFout").hidden=true;
-    $("bezig").hidden=!j.aan;
-    if(j.aan)$("bezigT").textContent="Er staat al een spel aan: "+(j.soort?"Snake":j.spelers>1?"Pong voor twee":"Pong");
-  }catch(e){if(stil!==true){$("spelFoutT").textContent=e.message;$("spelFout").hidden=false}}
-}
-$("spelWeer").onclick=()=>kijkSpel();
-// Wie de keuzepagina al open heeft, ziet vanzelf dat iemand anders een spel start (speler 2), ook na een gemiste vraag.
-setInterval(()=>{if(!open&&document.visibilityState==="visible"&&!$("t-spel").hidden)kijkSpel(true)},3000);
-$("start").onclick=async e=>{
-  const b=e.currentTarget;b.disabled=true;
-  try{
-    const j=await api(`/api/spel/start?soort=${keus.soort}&spelers=${keus.soort?1:keus.spelers}&niveau=${keus.niveau}&muur=${keus.muur}&geluid=${keus.geluid}`,true);
-    openVeld(j);
-  }catch(x){fout(x)}
-  b.disabled=false;
-};
-$("mee").onclick=async()=>{try{const j=await api("/api/spel");if(j.aan)openVeld(j);else{toast("Het spel is al afgelopen.");kijkSpel()}}catch(e){fout(e)}};
-$("stopAnder").onclick=async()=>{try{await api("/api/spel/stop",true);$("bezig").hidden=true;toast("Het spel is gestopt.")}catch(e){fout(e)}};
-
-// ---------------------------------------------------------------- controller
-// Verbinding: WebSocket op poort 81 van de lichtkrant. Naar de lichtkrant: i<naam>, p<0-255> batje, r<u|d|l|r> richting, s start, k teken
-// van leven, x stop. Terug: s<speler>;<fase>;<links>;<rechts>;<score>;<record>;<nieuw>;<winnaar>;<stil>, m<0|1><melding> (1 = de melding staat nu op de lichtkrant en het spel wacht), x gestopt.
-let ws=null,spel=null,open=false,poging=0,opnieuwT,levenT,st=null,batje=128,laatstP=-1,laatstMs=0,pT=0;
-const ik=(()=>{let v=bewaard.lees("ik","");if(!v){v=Math.random().toString(36).slice(2,10);bewaard.zet("ik",v)}return v})();
-const stuur=t=>{if(ws&&ws.readyState===1)ws.send(t)};
-function openVeld(j){
-  spel=j;open=true;st=null;poging=0;batje=128;
-  $("veld").hidden=false;$("melding").hidden=true;
-  $("bat").hidden=!!j.soort;$("kruis").style.display=j.soort?"":"none";
-  $("hint").textContent=j.soort?"":"Schuif je vinger omhoog en omlaag";
-  document.documentElement.style.overflow="hidden";
-  over("Verbinden met de lichtkrant","",false);
-  verbind();$("pad").focus({preventScroll:true});
-}
-function sluitVeld(){
-  open=false;clearTimeout(opnieuwT);clearInterval(levenT);
-  if(ws){ws.onclose=null;ws.close();ws=null}
-  $("veld").hidden=true;document.documentElement.style.overflow="";
-  kijkSpel();
-}
-function verbind(){
-  clearTimeout(opnieuwT);
-  const w=ws=new WebSocket(`ws://${spel.ip||location.hostname}:${spel.poort||81}/`);
-  const teLaat=setTimeout(()=>w.close(),4000);
-  w.onopen=()=>{clearTimeout(teLaat);poging=0;w.send("i"+ik);laatstP=-1;clearInterval(levenT);levenT=setInterval(()=>stuur("k"),2000)};
-  w.onmessage=e=>bericht(String(e.data));
-  w.onclose=()=>{
-    clearTimeout(teLaat);if(ws!==w||!open)return;
-    clearInterval(levenT);
-    if(++poging>8){sluitVeld();toast("Geen verbinding meer met de lichtkrant.");return}
-    over("Even geen verbinding","Ik probeer het opnieuw.",false);
-    opnieuwT=setTimeout(async()=>{
-      // misschien is het spel intussen gestopt: dan heeft opnieuw verbinden geen zin
-      if(poging>1)try{const j=await api("/api/spel");if(!open)return;if(!j.aan){sluitVeld();toast("Het spel is gestopt.");return}spel=j}catch(e){}
-      if(open)verbind();
-    },poging<3?400:1500);
-  };
-}
-function over(t,p,knop){$("over").hidden=!t;$("overT").textContent=t;$("overP").textContent=p||"";$("nogeens").hidden=!knop}
-let meldT;
-function bericht(t){
-  if(t==="x"){sluitVeld();toast("Het spel is gestopt.");return}
-  if(t[0]==="m"){$("melding").textContent="Melding: "+t.slice(2);if(t[1]==="1")over("Even wachten","Er staat een belangrijke melding op de lichtkrant. Daarna telt het spel weer af.",false);$("melding").hidden=false;clearTimeout(meldT);meldT=setTimeout(()=>$("melding").hidden=true,12000);return}
-  if(t[0]!=="s")return;
-  const v=t.slice(1).split(";").map(Number),o=st;
-  st={wie:v[0],fase:v[1],l:v[2],r:v[3],score:v[4],record:v[5],nieuw:v[6],winnaar:v[7],stil:v[8]};
-  const pong=!spel.soort,twee=spel.spelers>1;
-  $("stand").textContent=pong?`${st.l} – ${st.r}`:st.score;
-  if(pong){
-    $("wie").textContent=st.wie<0?"Je kijkt mee: er zijn al twee spelers":st.wie?"Jij bent rechts, het oranje batje":"Jij bent links, het blauwe batje";
-    $("bat").style.background=st.wie===1?"var(--rechts)":"var(--links)";
-  }else $("wie").textContent=st.wie<0?"Je kijkt mee: iemand anders speelt":"Record: "+Math.max(st.record,st.score);
-  if(st.stil||st.fase===0)over(twee?"Wachten op de andere speler":"Even wachten",twee?"Die opent lichtkrant.local/spel op zijn eigen telefoon en tikt op Meedoen.":"",false);
-  else if(st.fase===4){
-    if(pong){const w=st.winnaar-1;over(st.wie<0?(w?"Rechts wint":"Links wint"):w===st.wie?"Gewonnen!":"Verloren",`${st.l} – ${st.r}`,st.wie>=0)}
-    else over(st.nieuw?"Nieuw record!":"Af",st.score+(st.score===1?" punt":" punten")+(st.nieuw?"":", je record is "+st.record),st.wie>=0);
-  }else over("");
-  if((!o||o.fase!==st.fase)&&pong){laatstP=-1;stuurBat()}
-}
-function stuurBat(){  // hooguit 30 keer per seconde
-  clearTimeout(pT);
-  const w=33-(performance.now()-laatstMs);
-  if(w>0){pT=setTimeout(stuurBat,w);return}
-  if(batje===laatstP)return;
-  laatstP=batje;laatstMs=performance.now();stuur("p"+batje);
-}
-function zetBat(v){$("hint").textContent="";batje=Math.max(0,Math.min(255,Math.round(v)));$("bat").style.top=batje/255*78+"%";stuurBat()}
-const pad=$("pad");
-let sx=0,sy=0,veeg=false;
-const richting=r=>{stuur("r"+r);const b=pad.querySelector(`[data-r=${r}]`);b.classList.add("in");setTimeout(()=>b.classList.remove("in"),120)};
-pad.addEventListener("pointerdown",e=>{
-  if(e.target.closest("#over"))return;
-  if(!spel||!spel.soort){try{pad.setPointerCapture(e.pointerId)}catch(x){}vinger(e);return}
-  const b=e.target.closest("[data-r]");sx=e.clientX;sy=e.clientY;veeg=!b;
-  if(b){richting(b.dataset.r);veeg=true}
-});
-function vinger(e){const r=pad.getBoundingClientRect();zetBat(((e.clientY-r.top)/r.height-.11)/.78*255)}
-pad.addEventListener("pointermove",e=>{
-  if(!spel)return;
-  if(!spel.soort){if(e.buttons||e.pointerType==="touch")vinger(e);return}
-  if(!veeg||!(e.buttons||e.pointerType==="touch"))return;
-  const dx=e.clientX-sx,dy=e.clientY-sy;
-  if(Math.max(Math.abs(dx),Math.abs(dy))<26)return;
-  richting(Math.abs(dx)>Math.abs(dy)?(dx>0?"r":"l"):(dy>0?"d":"u"));sx=e.clientX;sy=e.clientY;
-});
-pad.addEventListener("pointerup",()=>veeg=false);
-$("kruis").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b&&e.detail===0)richting(b.dataset.r)});  // toetsenbord
-addEventListener("keydown",e=>{
-  if(!open)return;
-  const r={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r",w:"u",s:"d",a:"l",d:"r"}[e.key];
-  if(!r)return;
-  e.preventDefault();
-  if(spel.soort)richting(r);else if(r==="u"||r==="d")zetBat(batje+(r==="u"?-24:24));
-});
-$("nogeens").onclick=()=>stuur("s");
-$("pauze").onclick=sluitVeld;
-$("stop").onclick=()=>{stuur("x");api("/api/spel/stop",true).catch(()=>{});sluitVeld()};
-addEventListener("visibilitychange",()=>{if(!document.hidden&&open&&ws&&ws.readyState>1)verbind()});
 
 // ---------------------------------------------------------------- tekenen
 const B=128,H=64,KOP=128;
@@ -716,7 +498,7 @@ async function openFoto(){  // staat er nog een foto op de lichtkrant, dan die l
   finally{fd.classList.remove("skelet")}
 }
 let mT;addEventListener("resize",()=>{clearTimeout(mT);mT=setTimeout(()=>{maat();toonPix()},120)});
-tab(location.pathname.includes("foto")||location.hash==="#foto"?"foto":location.pathname.includes("teken")||location.hash==="#teken"?"teken":"spel");
+tab(location.pathname.includes("foto")||location.hash==="#foto"?"foto":"teken");
 </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, spel, nieuws, muziekweek, thuiskomst, verjaardagen) op een gewone computer:
+// Test van de rekenbestanden (tijd, meldingen, buien, weercodes, muziek, nieuws, muziekweek, thuiskomst, verjaardagen) op een gewone computer:
 //   g++ -std=c++17 -Wall -I../03_Lichtkrant test.cpp -o /tmp/extra-test && /tmp/extra-test [meteoalarm.xml [nieuws.xml]]
 #include <stdio.h>
 #include <fstream>
@@ -13,7 +13,6 @@
 #include "WeerCode.h"
 #include "Muziek.h"
 #include "MuziekBeeld.h"
-#include "Spel.h"
 #include "Nieuws.h"
 #include "MuziekWeek.h"
 #include "Thuis.h"
@@ -397,79 +396,6 @@ static void testMuziekBeeld() {
   CHECK(fout == 0 && buiten == 0);
   if (fout || buiten) printf("  %d puntjes anders, %d buiten het scherm\n", fout, buiten);
 }
-// Het beeld dat stukje bij beetje is bijgewerkt, moet precies hetzelfde zijn als een beeld dat in één keer wordt getekend
-static void testSpel() {
-  int gelijkFout = 0, buiten = 0, potjes = 0, maxLang = 0, winst[2] = {0, 0};
-  uint32_t nu = 1000;
-  for (int spel = 0; spel < 60; spel++) {
-    Spel *s = new Spel;
-    Scherm *a = new Scherm;
-    bool snake = spel % 2;
-    s->begin(snake ? SP_SNAKE : SP_PONG, spel % 4 == 2 ? 2 : 1, spel % 3, spel % 4 == 3, 5, 1234 + spel * 77);
-    s->stap(a, nu, true);
-    s->start(nu);
-    uint32_t r = spel * 99 + 1, begin = nu;
-    while (s->fase != SF_KLAAR && nu - begin < 240000) {
-      nu += 20 + (r % 7 == 0 ? 25 : 0);
-      r = r * 1103515245 + 12345;
-      if (snake) { if ((r >> 16) % 9 == 0) s->richting("udlr"[(r >> 20) % 4]); }
-      else { if ((r >> 16) % 3 == 0) s->batje(0, (r >> 18) % 256); if (s->spelers == 2) s->batje(1, (r >> 10) % 256); }
-      s->stap(a, nu, false);
-      if ((r >> 8) % 11 == 0 && s->fase == SF_SPEEL) {
-        Spel *k = new Spel(*s);
-        Scherm *b = new Scherm;
-        k->stap(b, nu, true);
-        if (!gelijk(*a, *b)) gelijkFout++;
-        buiten += b->buiten;
-        delete k; delete b;
-      }
-      if ((r >> 6) % 997 == 0) { s->hervat(nu); }  // onderbroken door een melding
-    }
-    if (s->fase == SF_KLAAR) { potjes++; if (!snake && s->spelers == 1) winst[s->winnaar - 1]++; }
-    if (snake && s->score > maxLang) maxLang = s->score;
-    s->stap(a, nu, false);
-    s->start(nu);
-    CHECK(s->score == 0 && s->punt[0] == 0);
-    buiten += a->buiten;
-    delete s; delete a;
-  }
-  printf("spellen: %d potjes uitgespeeld, beste slang %d, willekeurig tegen de computer: %d gewonnen, %d verloren\n", potjes, maxLang, winst[0], winst[1]);
-  CHECK(gelijkFout == 0);
-  if (gelijkFout) printf("  %d keer een ander beeld\n", gelijkFout);
-  CHECK(potjes > 50);
-  // een speler die de bal netjes volgt moet op elk niveau kunnen winnen van 'makkelijk', en 'moeilijk' moet moeilijker zijn
-  int gew[3] = {0, 0, 0};
-  for (int niv = 0; niv < 3; niv++)
-    for (int q = 0; q < 12; q++) {
-      Spel s; Scherm *a = new Scherm;
-      s.begin(SP_PONG, 1, niv, false, 0, 5 + q * 31 + niv);
-      s.start(nu);
-      uint32_t begin = nu;
-      uint32_t r = q + 3;
-      while (s.fase != SF_KLAAR && nu - begin < 600000) {
-        nu += 20;
-        r = r * 1103515245 + 12345;
-        // de bal zoeken op het scherm (3x3 wit), zoals een mens: met een foutje
-        int by = -1; for (int y = 0; y < 62 && by < 0; y++) for (int x = 8; x < 120; x++) if (a->p[y][x] == 0xFFFF && a->p[y + 2][x + 2] == 0xFFFF) { by = y; break; }
-        if (by >= 0 && (r >> 16) % 4 == 0) s.batje(0, (by - 6 + (int)((r >> 20) % 13) - 6) * 255 / 50);
-        s.stap(a, nu, false);
-      }
-      if (s.winnaar == 1) gew[niv]++;
-      delete a;
-    }
-  printf("een redelijke speler wint van de computer: makkelijk %d/12, gewoon %d/12, moeilijk %d/12\n", gew[0], gew[1], gew[2]);
-  CHECK(gew[0] >= 9 && gew[0] >= gew[2]);
-  // Snake: achteruit mag niet, door de muur wel als dat aan staat
-  Spel s; Scherm *a = new Scherm;
-  s.begin(SP_SNAKE, 1, 1, false, 0, 9); s.start(nu); s.richting('l');
-  uint32_t t0 = nu;
-  while (s.fase != SF_KLAAR && nu - t0 < 20000) { nu += 20; s.stap(a, nu, false); }
-  CHECK(s.fase == SF_KLAAR && nu - t0 > 2400 + 20 * 100);  // rechtdoor tegen de muur
-  s.begin(SP_SNAKE, 1, 1, true, 0, 9); s.start(nu); t0 = nu;
-  while (s.fase != SF_KLAAR && nu - t0 < 20000) { nu += 20; s.stap(a, nu, false); }
-  CHECK(s.fase == SF_SPEEL);
-  delete a;
-}
 // --- 5.61: nieuwskoppen, muziekweek, thuiskomst en de kleur van de klok ---
 static void testNieuws(const char *bestand) {
   static KoppenLezer l;
@@ -843,7 +769,6 @@ int main(int argc, char **argv) {
   testCodes(argc > 1 ? argv[1] : nullptr);
   testMuziek();
   testMuziekBeeld();
-  testSpel();
   testNieuws(argc > 2 ? argv[2] : nullptr);
   testLoopBand();
   testMuziekWeek();
