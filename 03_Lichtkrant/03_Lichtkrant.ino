@@ -110,7 +110,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.76 (28 dec)"
+#define VERSIE "5.77 (28 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -196,7 +196,7 @@ struct Instellingen {
   uint8_t stadAan = TA_AAN_ALLES;      // wat er in de skyline en op het strand leeft (ThemaAnim.h, 5.79)
   bool skylineZwart = false;    // bij de skyline: zwart achter de gebouwen in plaats van de lucht (5.72)
   bool weerAnim = true;         // achtergrond volgt het weer (versie 5.2)
-  bool splitflap = true;        // een nieuwe melding klapt om als een stationsbord (versie 5.67)
+  bool rol = true;              // een nieuwe melding draait in beeld alsof het scherm een rol is (5.77, was splitflap)
   char eigenThema[4][40] = {"", "", "", ""};  // "effect,#tijd,#tijd2,#datum,naam" (versie 5.2)
   bool klokGroot = false;       // grote cijfers in rust
   char klokEigen[8] = "#ffaa3c"; // eigen klokkleur (thema 6), "#rrggbb"
@@ -557,7 +557,7 @@ void laadInstellingen() {
   inst.nieuwsAan = prefs.getBool("nk", true);
   inst.wegNa = constrain(prefs.getUChar("wd", 10), 2, 30);
   inst.overgang = constrain(prefs.getUChar("ao", 4), 0, 4);
-  inst.splitflap = prefs.getBool("sf", true);
+  inst.rol = prefs.getBool("sf", true);
   inst.schuifStand = constrain(prefs.getUChar("as", 3), 1, 5);
   inst.klokSec = constrain(prefs.getUShort("kd", 60), 10, 300);
   inst.overzichtSec = prefs.getUChar("od", 0);
@@ -702,7 +702,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("nk", inst.nieuwsAan));
   opslagCheck(prefs.putUChar("wd", inst.wegNa));
   opslagCheck(prefs.putUChar("ao", inst.overgang));
-  opslagCheck(prefs.putBool("sf", inst.splitflap));
+  opslagCheck(prefs.putBool("sf", inst.rol));
   opslagCheck(prefs.putUChar("as", inst.schuifStand));
   opslagCheck(prefs.putUShort("kd", inst.klokSec));
   opslagCheck(prefs.putUChar("od", inst.overzichtSec));
@@ -2833,13 +2833,14 @@ uint32_t overgangStart = 0;  // 0 = geen overgang bezig
 uint8_t overgangSoort = 0;
 int overgangVer = 0;
 #define OVERGANG_MS 450
-#define KLAP_MS 1400  // splitflap
+#define ROL_MS 1200   // de draaiende rol bij een melding (5.77)
 bool yukiWandelt = false;  // Yuki loopt over het beeld (Yuki.h); zij staat in dezelfde laag als de effecten
 bool yukiDroog = false;    // zolang ze met haar paraplu loopt, tekent het weer zelf geen regen
 void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart && !yukiWandelt) scherm->stopSchaduw(); }
 void stopOvergang() {
   if (!overgangStart) return;
   overgangStart = 0;
+  scherm->rolKlaar();
   scherm->houdVast(false);
   laagOpruimen();
 }
@@ -2903,7 +2904,7 @@ void laagStap(uint32_t nu) {
     scherm->toonAlles();
   }
   if (overgangStart) {
-    float e = verstreken(nu, overgangStart) / (float)(overgangSoort == 5 ? KLAP_MS : OVERGANG_MS);
+    float e = verstreken(nu, overgangStart) / (float)(overgangSoort == 5 ? ROL_MS : OVERGANG_MS);
     if (e > 1) e = 1;
     if (overgangSoort != 5) e = e * e * (3 - 2 * e);
     overgangVer = scherm->overgang(overgangSoort, e, overgangVer);
@@ -4326,7 +4327,7 @@ String bouwStatus() {
   jsVeld(o, "ti", inst.telIp, true);
   jsGetal(o, "wd", inst.wegNa, true);
   jsGetal(o, "ao", inst.overgang, true);
-  jsGetal(o, "sf", inst.splitflap, true);
+  jsGetal(o, "sf", inst.rol, true);
   jsGetal(o, "as", inst.schuifStand, true);
   jsGetal(o, "kd", inst.klokSec, true);
   jsGetal(o, "od", inst.overzichtSec, true);
@@ -4491,7 +4492,7 @@ void apiInstellingen() {
   if (inst.stilAfwezig && !stilWas) gezienNu();
   inst.wegNa = argGetal("wd", 2, 30, inst.wegNa);
   inst.overgang = argGetal("ao", 0, 4, inst.overgang);
-  inst.splitflap = argGetal("sf", 0, 1, inst.splitflap);
+  inst.rol = argGetal("sf", 0, 1, inst.rol);
   inst.schuifStand = argGetal("as", 1, 5, inst.schuifStand);
   inst.klokSec = argGetal("kd", 10, 300, inst.klokSec);
   inst.overzichtSec = argGetal("od", 0, 60, inst.overzichtSec);
@@ -6201,8 +6202,8 @@ void loop() {
     vorigBericht = bericht.start;
     bool rustig = inhoud == S_RUST || inhoud == S_BERICHT || inhoud == S_MUZIEK || inhoud == S_TEKENING || inhoud == S_KAART ||
                   (inhoud == S_MELDING && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT));
-    // splitflap (5.68): een verse gewone melding klapt om, ook als de overgangen uit staan
-    bool klap = inst.splitflap && inhoud == S_MELDING && verseMelding && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT);
+    // de rol (5.77): een verse gewone melding draait in beeld, ook als de overgangen uit staan
+    bool rollen = inst.rol && inhoud == S_MELDING && verseMelding && !huidig.crit && !huidig.update && !(inst.heli && huidig.dienst == D_MMT);
     if (inhoud == S_BERICHT && bericht.stijl) rustig = false;  // de stijl van het bericht is zelf al de overgang
     if (nieuwBeeld) {
       if (inhoud == S_NOOD || (inhoud == S_MELDING && huidig.crit)) stopEffect();
@@ -6211,9 +6212,9 @@ void loop() {
         if (welke >= 0) fxStart(welke);
         if (schaduwVers) alles = true;
       }
-      if (rustig && !eerste && (inst.overgang || klap) && !effectAan && !vuurEff.actief() && !yukiWandelt && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
+      if (rustig && !eerste && (inst.overgang || rollen) && !effectAan && !vuurEff.actief() && !yukiWandelt && vorigeInhoud != S_SPEL && scherm->startSchaduw()) {
         static uint8_t beurt = 0;
-        overgangSoort = klap ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
+        overgangSoort = rollen ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
         overgangStart = nu | 1;
         overgangVer = 0;
         scherm->houdVast(true);

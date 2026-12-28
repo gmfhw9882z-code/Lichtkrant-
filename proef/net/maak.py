@@ -65,7 +65,7 @@ def ruilIn(bestand, a, b, n=1):
     open(f'{doel}/{bestand}', 'w').write(t.replace(a, b))
 if 'beeld' in sys.argv:  # /proef/beeld = wat er nu op het scherm staat: 128x64 kleuren van 16 bits (de simulator heeft geen paneel)
     ruilIn('Scherm128.h', 'class Scherm128 : public', 'inline uint32_t *proefBeeld = nullptr;\nclass Scherm128 : public')
-    ruilIn('Scherm128.h', '    int16_t kolom = x / 64, rij = y / 32;', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    int16_t kolom = x / 64, rij = y / 32;')
+    ruilIn('Scherm128.h', '    dma_->drawPixel(px, py, kleur);', '    if (proefBeeld) woordZet16(proefBeeld, y * 128 + x, kleur);\n    dma_->drawPixel(px, py, kleur);')
     ruilIn('Scherm128.h', '    if (!vast_ && !(uitstel_ && !kleur)) dma_->fillScreen(kleur);\n', '    if (!vast_ && !(uitstel_ && !kleur)) dma_->fillScreen(kleur);\n    if (!vast_ && !(uitstel_ && !kleur) && proefBeeld) for (int i = 0; i < 4096; i++) ((volatile uint32_t *)proefBeeld)[i] = (uint32_t)kleur << 16 | kleur;\n')
     ruil('  server.on("/proef", HTTP_GET, []() {', '''  proefBeeld = woordPak(16384, false);
   server.on("/proef/beeld", HTTP_GET, []() {
@@ -95,6 +95,12 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     settimeofday(&tv, nullptr);
     server.send(200, "text/plain", "ok");
   });
+  server.on("/proef/lees", HTTP_GET, []() {  // wat paneelLees van de panelen teruglees
+    uint16_t *b = (uint16_t *)malloc(16384);
+    if (!b) { server.send(500, "text/plain", "geen geheugen"); return; }
+    for (int i = 0; i < 8192; i++) b[i] = scherm->lees(i & 127, i >> 7);
+    server.setContentLength(16384); server.send(200, "application/octet-stream", ""); server.sendContent((const char *)b, 16384); free(b);
+  });
   server.on("/proef/melding", HTTP_GET, []() { nepEcht = true; doeTest(server.arg("soort")); nepEcht = false; server.send(200, "text/plain", "ok"); });
   server.on("/proef/scherm", HTTP_GET, []() { server.setContentLength(16384); server.send(200, "application/octet-stream", ""); server.sendContent((const char *)nepBeeld, 16384); });
   server.on("/proef", HTTP_GET, []() {''')
@@ -102,8 +108,7 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     ruil('  testBezig = true;  // een test telt', '  testBezig = !nepEcht;  // een test telt')
     h = open(f'{doel}/Scherm128.h').read()
     for a, b in [('class Scherm128 :', 'extern uint16_t *nepBeeld;\nclass Scherm128 :'),
-                 ('    dma_->drawPixel(ketting * 64 + px, py, kleur);', '    nepBeeld[y * 128 + x] = kleur;\n    dma_->drawPixel(ketting * 64 + px, py, kleur);'),
-                 ('    int16_t kolom = x / 64, rij = y / 32;', '    if (x < 0 || y < 0 || x > 127 || y > 63) return;\n    int16_t kolom = x / 64, rij = y / 32;'),
+                 ('    dma_->drawPixel(px, py, kleur);', '    if (x < 0 || y < 0 || x > 127 || y > 63) return;\n    nepBeeld[y * 128 + x] = kleur;\n    dma_->drawPixel(px, py, kleur);'),
                  ('dma_->fillScreen(kleur);', '{ dma_->fillScreen(kleur); for (int i = 0; i < 8192; i++) nepBeeld[i] = kleur; }'),
                  ('dma_->clearScreen();', 'dma_->clearScreen(); memset(nepBeeld, 0, 16384);')]:
         assert h.count(a) == 1, a
@@ -111,6 +116,7 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     open(f'{doel}/Scherm128.h', 'w').write(h)
 if 'traag' in sys.argv:  # 5.62: overgangen 4 s in plaats van 0,45 s, zodat je ze kunt bekijken
     ruil('#define OVERGANG_MS 450', '#define OVERGANG_MS 4000')
+    if 'ROL_MS 1200 ' in s: ruil('#define ROL_MS 1200 ', '#define ROL_MS 12000 ')  # 5.77
 if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
     ruilIn('Thuis.h', '1200000UL', '60000UL')
     ruilIn('Thuis.h', '180000UL', '15000UL')
