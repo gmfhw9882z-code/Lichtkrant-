@@ -253,7 +253,7 @@ function toon(s){
   if(s.plek<0){zeg("Klaar. Stuur gerust nog iets.","ok");volg=0;setTimeout(()=>{if(!volg)zeg("")},4000);return}
   if(s.plek===0)zeg("Nu op de lichtkrant!","ok");
   else if(s.bezet)zeg("Even wachten: "+(WACHT[s.bezet]||WACHT[4])+". Daarna ben jij aan de beurt.","",true);
-  else zeg(s.plek===1?"Je bent de volgende.":"Er staan er "+(s.plek-1)+" voor je.","",true);
+  else zeg(!s.voor?"Komt eraan. Kijk naar de lichtkrant.":s.voor===1?"Je bent de volgende.":"Er staan er "+s.voor+" voor je.","",true);
   clearTimeout(klok);klok=setTimeout(kijk,2500);
 }
 async function kijk(){
