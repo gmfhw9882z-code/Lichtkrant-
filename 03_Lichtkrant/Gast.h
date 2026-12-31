@@ -273,8 +273,8 @@ void tekenGastQr(bool alles) {
   const uint16_t amber = scherm->color565(255, 176, 32), wt = scherm->color565(230, 230, 230);
   tekst("SCAN", 69, 8, 2, amber);
   tekst("MIJ", 75, 26, 2, amber);
-  tekst("en doe", 75, 46, 1, wt);
-  tekst("mee!", 81, 55, 1, wt);
+  tekst("zeg iets", 69, 46, 1, wt);
+  tekst("leuks!", 75, 55, 1, wt);
 }
 
 void paginaGast() {
