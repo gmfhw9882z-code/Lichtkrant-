@@ -31,7 +31,9 @@ static struct { uint32_t ip, tijd; } gastIp[8];
 
 // Mag een gast nu op het scherm?
 bool gastMag(uint32_t nu) {
-  return inst.gasten && info == I_GEEN && noodToon < 0 && !heeftHuidig && !feestTot && !(apModus && instelschermNodig()) &&
+  TijdNu t = tijdNu();  // de laatste twee minuten van het jaar zijn van het aftellen
+  if (t.ok && t.maand == 12 && t.dag == 31 && t.uur == 23 && t.min >= 58) return false;
+  return !aftelTien() && inst.gasten && info == I_GEEN && noodToon < 0 && !heeftHuidig && !feestTot && !(apModus && instelschermNodig()) &&
          !kaartNu && !otaBezig;
 }
 

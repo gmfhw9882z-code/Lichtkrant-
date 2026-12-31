@@ -308,7 +308,7 @@ bool nieuwsLoopt() { return nieuwsBand.loopt(); }
 // Moet er nu een kop langs? Alleen als de onderste regel vrij is: geen muziek, geen bui of weercode, geen storing, niet 's nachts.
 // true = de klok moet opnieuw getekend worden (de kop begint of is klaar).
 bool nieuwsBeurt(uint32_t nu, bool wisselt) {
-  bool mag = inst.nieuwsAan && nKoppen && !mzToon && !isNacht() && !geenVerbindingScherm() && verstreken(nu, koppenWanneer) < 3UL * 3600 * 1000;
+  bool mag = inst.nieuwsAan && nKoppen && !aftelNu() && !mzToon && !isNacht() && !geenVerbindingScherm() && verstreken(nu, koppenWanneer) < 3UL * 3600 * 1000;
   if (nieuwsBand.loopt()) {
     if (mag) return false;
     nieuwsBand.stop();
