@@ -48,7 +48,7 @@ ol{padding-left:24px}
 <h1>Spelen op de lichtkrant</h1>
 <p class="mut">Kijk naar de lichtkrant. Je telefoon is de bediening. Een melding van de hulpdiensten gaat altijd voor.</p>
 <div id="kies">
-  <p><label>Je naam<input id="naam" maxlength="8" autocomplete="off"></label></p>
+  <p><label>Je naam (verplicht)<input id="naam" maxlength="8" autocomplete="off"></label></p>
   <div class="spellen">
     <button data-s="0">Snake<small>alleen, voor de toplijst</small></button>
     <button data-s="1">Tetris<small>alleen, voor de toplijst</small></button>
@@ -70,7 +70,7 @@ ol{padding-left:24px}
 <script>
 const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren"];
 const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
-let mijnId;try{mijnId=localStorage.spelId||(localStorage.spelId=Math.random().toString(36).slice(2,10));$("#naam").value=localStorage.spelNaam||""}catch(e){mijnId=Math.random().toString(36).slice(2,10)}
+let mijnId;try{mijnId=localStorage.spelId||(localStorage.spelId=Math.random().toString(36).slice(2,10));$("#naam").value=(localStorage.naam||localStorage.spelNaam||"").slice(0,8)}catch(e){mijnId=Math.random().toString(36).slice(2,10)}
 if(document.referrer){const p=new URL(document.referrer).pathname;if(p==="/"||p==="/papa")$("#terug").href=p}
 let ws=null,soort=-1,ip="",st=null,namen=["",""],bord="",hartslag=0;
 const her=()=>window.squircle&&document.querySelectorAll("button,input").forEach(squircle.opnieuw);
@@ -90,7 +90,10 @@ function toonTop(t){
 }
 function kijk(){vraag("/api/spel").then(j=>{toonTop(j.top);if(j.soort>=0&&!ws)$("#fout").textContent="Nu bezig: "+NAMEN[j.soort]+(j.a?" van "+j.a:"")+". Doe mee bij een spel voor twee."}).catch(e=>$("#fout").textContent=foutTekst(e))}
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{
-  $("#fout").textContent="";try{localStorage.spelNaam=$("#naam").value}catch(e){}
+  $("#fout").textContent="";
+  const n=$("#naam").value.trim();
+  if(!/[a-z0-9]/i.test(n.normalize("NFD"))){$("#fout").textContent="Vul eerst je naam in.";$("#naam").focus();return}
+  try{if(!localStorage.naam||localStorage.naam.slice(0,8)!==n)localStorage.naam=n}catch(e){}
   try{const j=await vraag("/api/spel/start",{soort:b.dataset.s});soort=+b.dataset.s;ip=j.ip;open()}catch(e){$("#fout").textContent=foutTekst(e)}
 });
 function open(){
@@ -115,6 +118,7 @@ function ontvang(m){
   const t=m[0],r=m.slice(1);
   if(t==="x")return sluit("Het spel is gestopt.");
   if(t==="v")return sluit("Dit spel zit vol.");
+  if(t==="g")return sluit("Vul eerst je naam in.");
   if(t==="n")namen=r.split(";");
   else if(t==="b")bord=r;
   else if(t==="s"){const a=r.split(";").map(Number);st={jij:a[0],fase:a[2],beurt:a[3],win:a[4],score:a[5],punt:[a[6],a[7]],pauze:a[8]}}

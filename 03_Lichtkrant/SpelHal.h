@@ -64,6 +64,7 @@ static void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
     size_t n = s ? (size_t)(s - t - 1) : strlen(t + 1);
     memcpy(id, t + 1, n < sizeof(id) - 1 ? n : sizeof(id) - 1);
     schoonTekst(naam, String(s ? s + 1 : ""), sizeof(naam));
+    if (!naamGoed(naam)) { spelWie[i] = -1; spelWs->stuur(i, "g"); return; }  // zonder naam geen speler (5.86)
     int p = -1;
     for (int k = 0; k < spel->spelers() && p < 0; k++) if (!strcmp(spelId[k], id)) p = k;
     bool open = spel->fase == SF_WACHT || spel->fase == SF_KLAAR;
@@ -71,7 +72,6 @@ static void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
     if (p >= 0) {
       strcpy(spelId[p], id);
       for (int j = 0; j < WS_MAX; j++) if (spelWie[j] == p) spelWie[j] = -1;  // oude verbinding van dezelfde telefoon
-      if (!naam[0]) snprintf(naam, sizeof(naam), "Speler %d", p + 1);
       strcpy(spel->naam[p], naam);
       spelEr[p] = nu;
     }

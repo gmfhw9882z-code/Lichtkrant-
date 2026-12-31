@@ -328,8 +328,20 @@ void apiGastStand() {
   xSemaphoreGive(slot);
 }
 
+// Een naam is verplicht (5.86): er moet minstens een letter of cijfer in staan.
+static bool naamGoed(const char *s) {
+  for (; *s; s++)
+    if (isalnum((unsigned char)*s)) return true;
+  return false;
+}
+
 void apiGast() {
   if (!inst.gasten) { stuurFout("Het gastenportaal staat uit"); return; }
+  if (!server.hasArg("weg")) {
+    char n[24];
+    schoonTekst(n, server.arg("naam"), sizeof(n));
+    if (!naamGoed(n)) { stuurFout("Vul eerst je naam in"); return; }
+  }
   uint32_t ip = (uint32_t)server.client().remoteIP(), nu = millis();
   if (server.hasArg("stem")) {
     xSemaphoreTake(slot, portMAX_DELAY);
