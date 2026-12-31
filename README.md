@@ -4,9 +4,18 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 
 - `03_Lichtkrant/` de schets voor de Arduino IDE (board "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS").
 - `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h` (eerst eenmalig: `npm ci --prefix tools` en `pip install zopfli==0.4.3`).
+- `gast-app/` de pagina voor gasten. `maak_gast.py` pakt `index.html` in tot `03_Lichtkrant/GastPagina.h`.
 - `extra-app/` de pagina voor het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
+
+## Versie 5.82: gastenportaal
+
+- Gasten op dezelfde wifi openen `http://lichtkrant.local/gast`. Zij zetten teksten en animaties op het scherm en kunnen stemmen.
+- Een melding, noodmelding of weerwaarschuwing gaat altijd voor. Wat een gast liet zien stopt en komt daarna terug.
+- Oudjaarsavond: onder een gasttekst blijft het aftellen staan. Van 23:58 tot 00:10 wachten de gasten.
+- In de app (Bericht > Gasten): QR-code op het scherm, gasten aan of uit, een stemming starten en het gastenboek lezen.
+- Het is geen slot: wie het gewone adres kent, kan de hele app openen.
 
 ## Versie 5.77: de draaiende rol
 

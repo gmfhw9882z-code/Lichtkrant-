@@ -108,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.81 (31 dec)"
+#define VERSIE "5.82 (31 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -221,6 +221,7 @@ struct Instellingen {
   bool heli = true;             // Lifeliner-helikopter (vliegt over het scherm + in de hoek)
   bool vuurwerk = true;         // vuurwerk op 1 januari om 00:00
   bool stilAfwezig = false;     // geen geluid als je telefoon niet thuis is
+  bool gasten = true;           // gastenportaal op /gast (5.82)
   char telIp[16] = "";
   char otaPw[33] = "";          // wachtwoord voor updaten (Arduino IDE en app)
   bool autoUpdate = true;       // elke nacht zelf bijwerken vanaf GitHub (versie 5.3)
@@ -303,9 +304,18 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_VRIJ, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_VRIJ, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE, S_QR, S_STEM };
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
+void gastHost();  // Gast.h
+void gastStap(uint32_t nu);
+bool gastTekstBezig();
+bool gastQr();
+void tekenGastQr(bool alles);
+bool gastStem();
+bool gastMag(uint32_t nu);
+void tekenStem(bool alles);
+void gastAftelStrook(bool alles);
 struct Melding;
 void telMelding(const Melding &m);
 void badgesMelding(const Melding &m);  // Badges.h
@@ -603,6 +613,7 @@ void laadInstellingen() {
   inst.heli = prefs.getBool("hk", true);
   inst.vuurwerk = prefs.getBool("vw", true);
   inst.stilAfwezig = prefs.getBool("sa", false);
+  inst.gasten = prefs.getBool("ga", true);
   kopie(inst.telIp, prefs.getString("ti", "").c_str(), sizeof(inst.telIp));
   kopie(inst.otaPw, prefs.getString("op", OTA_WACHTWOORD).c_str(), sizeof(inst.otaPw));
   char sleutel[6];
@@ -746,6 +757,7 @@ void bewaarInstellingen() {
   opslagCheck(prefs.putBool("hk", inst.heli));
   opslagCheck(prefs.putBool("vw", inst.vuurwerk));
   opslagCheck(prefs.putBool("sa", inst.stilAfwezig));
+  opslagCheck(prefs.putBool("ga", inst.gasten));
   opslagTekst(prefs, "ti", inst.telIp);
   opslagTekst(prefs, "op", inst.otaPw);
   char sleutel[4];
@@ -3869,6 +3881,7 @@ void tekenRust() {
 // tekst klein (grootte 1) als dat past, anders ook schuiven.
 Opmaak opm;
 char berichtEenRegel[104];
+bool opmaakLaag = false;  // onderaan 9 rijen vrij laten voor het aftellen (gasttekst, 5.82)
 
 // Versie 5.2: in pixels gerekend, want een emoji is 8 breed en een letter 6. Zonder emoji precies als eerst.
 void maakOpmaak(const char *t, Opmaak &o) {
@@ -3876,7 +3889,7 @@ void maakOpmaak(const char *t, Opmaak &o) {
   for (uint8_t mi = 0; mi < 3; mi++) {
     uint8_t sz = maten[mi];
     if (sz == 1 && strlen(t) <= 60) break;  // korte tekst niet klein maken, maar groot laten schuiven
-    int max = (64 + sz) / (8 * sz);
+    int max = ((opmaakLaag ? 46 : 64) + sz) / (8 * sz);
     int n = 0;
     bool past = true;
     const char *p = t;
@@ -3966,7 +3979,9 @@ uint32_t vorigeRegenboog = 0;
 void tekenBericht(uint32_t nu, bool alles) {
   if (alles) {
     scherm->fillScreen(ZWART);
+    opmaakLaag = gastTekstBezig() && aftelNu() == 1;
     maakOpmaak(bericht.tekst, opm);
+    opmaakLaag = false;
   }
   if (bericht.stijl) { tekenStijl(nu, alles); return; }
   uint8_t sz = opm.sz;
@@ -4427,6 +4442,7 @@ String bouwStatus() {
   jsGetal(o, "hk", inst.heli, true);
   jsGetal(o, "vw", inst.vuurwerk, true);
   jsGetal(o, "sa", inst.stilAfwezig, true);
+  jsGetal(o, "ga", inst.gasten, true);
   jsVeld(o, "ti", inst.telIp, true);
   jsGetal(o, "wd", inst.wegNa, true);
   jsGetal(o, "ao", inst.overgang, true);
@@ -4591,6 +4607,7 @@ void apiInstellingen() {
   inst.voertuigen = argGetal("vt", 0, 1, inst.voertuigen);
   inst.heli = argGetal("hk", 0, 1, inst.heli);
   inst.vuurwerk = argGetal("vw", 0, 1, inst.vuurwerk);
+  inst.gasten = argGetal("ga", 0, 1, inst.gasten);
   bool stilWas = inst.stilAfwezig;
   inst.stilAfwezig = argGetal("sa", 0, 1, inst.stilAfwezig);
   // Net aangezet: eerst 20 minuten kijken. Alleen dan (5.54): anders zette elke andere instelling het geluid weer aan terwijl je weg bent.
@@ -4669,6 +4686,7 @@ void startBericht(const String &tekst, const char *kleur, const char *rtttl, lon
   bericht.start = millis();
   bericht.stijl = 0;
   bericht.actief = true;
+  gastHost();  // een eigen bericht gaat voor op dat van een gast
   schermOpnieuw = true;
   yukiPost();  // Yuki komt het brengen (5.69)
   speler.volume(inst.volume);
@@ -4701,6 +4719,7 @@ void apiEffectStop() { stopEffect(); stuurOk(); }
 
 void apiBerichtStop() {
   bericht.actief = false;
+  gastHost();
   speler.stop();
   schermOpnieuw = true;
   stuurOk();
@@ -5849,6 +5868,7 @@ void wifiStap() {
 #include "Yuki.h"     // huisdier Yuki (5.65)
 #include "Badges.h"   // versie 5.68: pixelmedailles
 #include "Horror.h"   // horrormomenten 's nachts (5.70)
+#include "Gast.h"     // gastenportaal (5.82)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -6006,6 +6026,7 @@ void setup() {
   const char *kopjes[] = {"If-None-Match"};
   server.collectHeaders(kopjes, 1);
   zetRoutes(server, ROUTES);
+  zetRoutes(server, ROUTES_GAST);
   extrasRoutes();  // versie 5.52
   yukiRoutes();    // versie 5.65
   horrorRoutes();  // versie 5.70
@@ -6283,10 +6304,11 @@ void loop() {
   nu = millis();  // deze kunnen net een bericht of melding gestart hebben
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot);
+  gastStap(nu);  // gasten komen na alles wat hierboven staat (5.82)
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
+                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : gastQr() ? S_QR : gastTekstBezig() ? S_BERICHT : gastStem() && gastMag(nu) && !aftelNu() ? S_STEM : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
@@ -6351,6 +6373,7 @@ void loop() {
       break;
     case S_BERICHT:
       tekenBericht(nu, alles);
+      gastAftelStrook(alles);
       break;
     case S_KAART:
       tekenKaart(nu, alles);
@@ -6360,6 +6383,12 @@ void loop() {
       break;
     case S_BADGE:
       tekenBadge(alles);
+      break;
+    case S_QR:
+      tekenGastQr(alles);
+      break;
+    case S_STEM:
+      tekenStem(alles);
       break;
     case S_FEEST:
       if (int n = aftelTien()) tekenTien(n, nu, alles || vuurEff.actief() || effectAan);

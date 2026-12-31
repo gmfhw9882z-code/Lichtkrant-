@@ -8,9 +8,9 @@ name: Bouwen
 on:
   push:
     branches: [main]
-    paths: ['03_Lichtkrant/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'extra-app/**', 'gast-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', '.github/workflows/bouw.yml']
   pull_request:
-    paths: ['03_Lichtkrant/**', 'extra-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
+    paths: ['03_Lichtkrant/**', 'extra-app/**', 'gast-app/**', 'telefoon-app/**', 'tools/**', 'extra-test/**', 'nood-test/**', '.github/workflows/bouw.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,11 @@ jobs:
         run: |
           python3 extra-app/maak_extra.py
           git diff --exit-code -- 03_Lichtkrant/Extra.h || { echo "Extra.h is niet bijgewerkt: draai python3 extra-app/maak_extra.py en commit het resultaat"; exit 1; }
+
+      - name: GastPagina.h is up to date met gast-app/index.html
+        run: |
+          python3 gast-app/maak_gast.py
+          git diff --exit-code -- 03_Lichtkrant/GastPagina.h || { echo "GastPagina.h is niet bijgewerkt: draai python3 gast-app/maak_gast.py en commit het resultaat"; exit 1; }
 
       - name: Pagina.h is up to date met telefoon-app/index.html
         run: |

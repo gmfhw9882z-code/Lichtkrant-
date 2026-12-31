@@ -1,0 +1,402 @@
+// Gast.h - het gastenportaal (5.82): bezoek opent /gast (of scant de QR-code op het scherm) en zet een tekst of animatie op de
+// lichtkrant. Gasten staan altijd achteraan: een melding, noodmelding, waarschuwing of het aftellen gaat voor. Wat dan bezig is
+// stopt meteen en komt daarna opnieuw. Gasten maken geen geluid. Staat in het hoofdbestand na Extras.h.
+#pragma once
+#include "Qr.h"
+#include "GastPagina.h"
+
+#define GAST_RIJ 5              // zoveel wensen kunnen wachten
+#define GAST_TEKST_MS 15000     // een stilstaande tekst blijft zo lang
+#define GAST_LANG_MS 25000      // een lange (schuivende) tekst zo lang
+#define GAST_PAUZE_MS 8000      // na een adempauze: eerst weer even het gewone scherm
+#define GAST_WACHT_MS 12000     // per telefoon zo lang tussen twee wensen
+#define GAST_HOST_MS 30000      // na een eigen bericht wachten de gasten even
+#define GAST_QR_MS 60000
+
+struct GastWens {
+  uint32_t nr;
+  uint8_t soort;    // 1 tekst, 2 animatie
+  uint8_t effect, emoji, stijl;
+  char kleur[8];    // "#rrggbb" of "regenb." (= regenboog)
+  char tekst[104];  // al omgezet naar de tekens van de lichtkrant
+};
+static GastWens gastRij[GAST_RIJ];
+static uint8_t gastAantal = 0;
+static GastWens gastNu;            // wat er nu speelt (soort 0 = niets)
+static Bericht gastBewaard;        // het bericht van de bewoner dat even opzij staat
+static uint32_t gastNr = 0;
+static uint32_t gastPauzeTot = 0;
+static uint32_t qrTot = 0;
+static struct { uint32_t ip, tijd; } gastIp[8];
+
+// Mag een gast nu op het scherm?
+bool gastMag(uint32_t nu) {
+  TijdNu t = tijdNu();  // de laatste twee minuten van het jaar zijn van het aftellen
+  if (t.ok && t.maand == 12 && t.dag == 31 && t.uur == 23 && t.min >= 58) return false;
+  return !aftelTien() && inst.gasten && info == I_GEEN && noodToon < 0 && !heeftHuidig && !feestTot && !(apModus && instelschermNodig()) &&
+         !kaartNu && !otaBezig;
+}
+
+// De bewoner neemt het scherm over (eigen bericht, of stoppen): de gast is weg en er komt niets terug.
+void gastHost() {
+  if (gastNu.soort == 1) gastNu.soort = 0;
+  gastPauzeTot = millis() + GAST_HOST_MS;
+}
+
+// Stop wat er speelt. terug = vooraan in de rij, zodat het daarna opnieuw komt.
+static void gastStop(bool terug) {
+  if (!gastNu.soort) return;
+  if (gastNu.soort == 1) {
+    bericht = gastBewaard;
+    schermOpnieuw = true;
+  } else if (effectAan && effectSoort == gastNu.effect) stopEffect();
+  if (terug && gastAantal < GAST_RIJ) {
+    memmove(gastRij + 1, gastRij, gastAantal * sizeof(GastWens));
+    gastRij[0] = gastNu;
+    gastAantal++;
+  }
+  gastNu.soort = 0;
+}
+
+// ---------- gastenboek: de laatste 20 teksten van gasten, in het blijvende geheugen
+#define BOEK_MAX 20
+struct BoekRegel { uint32_t tijd; char tekst[104]; };
+
+static void boekSchrijf(const char *tekst) {
+  BoekRegel r;
+  memset(&r, 0, sizeof(r));
+  r.tijd = tijdGeldig() ? (uint32_t)time(nullptr) : 0;
+  kopie(r.tekst, tekst, sizeof(r.tekst));
+  Preferences p;
+  p.begin("gast", false);
+  uint32_t n = p.getUInt("n", 0);
+  char k[5];
+  snprintf(k, sizeof(k), "g%u", (unsigned)(n % BOEK_MAX));
+  opslagCheck(p.putBytes(k, &r, sizeof(r)));
+  p.putUInt("n", n + 1);
+  p.end();
+}
+
+void apiGastBoek() {  // nieuwste eerst
+  Preferences p;
+  String o = "{\"b\":[";
+  p.begin("gast", true);
+  uint32_t n = p.getUInt("n", 0);
+  for (uint32_t i = 0; i < n && i < BOEK_MAX; i++) {
+    BoekRegel r;
+    char k[5], uit[320];
+    snprintf(k, sizeof(k), "g%u", (unsigned)((n - 1 - i) % BOEK_MAX));
+    if (p.getBytes(k, &r, sizeof(r)) != sizeof(r)) continue;
+    r.tekst[sizeof(r.tekst) - 1] = 0;
+    internNaarUtf8(r.tekst, uit, sizeof(uit));
+    if (o[o.length() - 1] == '}') o += ',';
+    o += '{';
+    jsGetal(o, "t", r.tijd, false);
+    jsVeld(o, "m", uit, true);
+    o += '}';
+  }
+  p.end();
+  o += "]}";
+  stuurJson(o);
+}
+void apiGastBoekWis() {
+  Preferences p;
+  p.begin("gast", false);
+  p.clear();
+  p.end();
+  stuurOk();
+}
+
+// ---------- stemmen: de bewoner stelt een vraag met twee antwoorden, gasten kiezen op hun telefoon
+#define STEMMERS 40
+static struct {
+  uint32_t id;  // 0 = geen stemming
+  bool open;
+  char vraag[44], a[11], b[11];
+  uint16_t na, nb;
+  uint32_t ip[STEMMERS];
+  uint8_t keus[STEMMERS], n;
+} stem;
+static uint32_t stemTot = 0, stemVolgende = 0;
+
+static void stemToon(uint32_t ms) {
+  stemTot = (millis() + ms) | 1;
+  stemVolgende = millis() + 120000;
+  schermOpnieuw = true;
+}
+bool gastStem() { return stemTot != 0; }
+
+static void stemStap(uint32_t nu) {
+  if (stemTot && (int32_t)(nu - stemTot) >= 0) stemTot = 0;
+  if (stem.id && stem.open && !stemTot && (int32_t)(nu - stemVolgende) >= 0) stemToon(12000);
+}
+
+void tekenStem(bool alles) {
+  if (!alles) return;
+  scherm->fillScreen(ZWART);
+  const uint16_t wit = scherm->color565(230, 230, 230), amber = scherm->color565(255, 176, 32), blauw = scherm->color565(70, 180, 255),
+                 grijs = scherm->color565(40, 40, 48);
+  // de vraag over hooguit twee regels van 21 tekens, liefst gebroken op een spatie
+  char r1[22], r2[22] = "";
+  size_t l = strlen(stem.vraag), knip = l;
+  if (l > 21) {
+    knip = 21;
+    for (size_t i = 21; i > 8; i--)
+      if (stem.vraag[i] == ' ') { knip = i; break; }
+    kopie(r2, stem.vraag + knip + (stem.vraag[knip] == ' '), sizeof(r2));
+  }
+  kopie(r1, stem.vraag, knip + 1);
+  if (r2[0]) { inMidden(r1, 0, 1, wit); inMidden(r2, 9, 1, wit); }
+  else inMidden(r1, 4, 1, wit);
+  int som = stem.na + stem.nb;
+  for (int i = 0; i < 2; i++) {
+    int y = i ? 43 : 21, n = i ? stem.nb : stem.na;
+    uint16_t k = i ? blauw : amber;
+    char aantal[8];
+    snprintf(aantal, sizeof(aantal), "%d", n);
+    tekst(i ? stem.b : stem.a, 1, y, 1, k);
+    tekst(aantal, 127 - tekstBreedte(aantal, 1), y, 1, wit);
+    scherm->fillRect(1, y + 10, 126, 8, grijs);
+    if (n) scherm->fillRect(1, y + 10, 126 * n / som, 8, k);
+  }
+}
+
+static void stemJson(String &o, uint32_t ip) {
+  if (!stem.id) return;
+  int mijn = -1;
+  for (int i = 0; i < stem.n; i++)
+    if (stem.ip[i] == ip) mijn = stem.keus[i];
+  char uit[140];
+  o += ",\"s\":{";
+  jsGetal(o, "id", stem.id, false);
+  jsGetal(o, "open", stem.open, true);
+  internNaarUtf8(stem.vraag, uit, sizeof(uit));
+  jsVeld(o, "q", uit, true);
+  jsVeld(o, "a", stem.a, true);
+  jsVeld(o, "b", stem.b, true);
+  jsGetal(o, "na", stem.na, true);
+  jsGetal(o, "nb", stem.nb, true);
+  jsGetal(o, "mijn", mijn, true);
+  o += '}';
+}
+
+static bool stemGeef(uint32_t ip, int keus) {
+  if (!stem.id || !stem.open) return false;
+  int i = 0;
+  while (i < stem.n && stem.ip[i] != ip) i++;
+  if (i == stem.n) {
+    if (stem.n >= STEMMERS) return false;
+    stem.ip[stem.n++] = ip;
+  } else if (stem.keus[i] == keus) return true;
+  else if (stem.keus[i]) stem.nb--;
+  else stem.na--;
+  stem.keus[i] = keus;
+  if (keus) stem.nb++;
+  else stem.na++;
+  stemToon(8000);
+  return true;
+}
+
+void apiStemStart() {
+  String q = server.arg("vraag"), a = server.arg("a"), b = server.arg("b");
+  q.trim(); a.trim(); b.trim();
+  if (!q.length()) { stuurFout("Typ eerst een vraag"); return; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  uint32_t id = stem.id + 1;
+  memset(&stem, 0, sizeof(stem));
+  stem.id = id;
+  stem.open = true;
+  schoonTekst(stem.vraag, q, sizeof(stem.vraag));
+  schoonTekst(stem.a, a.length() ? a : String("Ja"), sizeof(stem.a));
+  schoonTekst(stem.b, b.length() ? b : String("Nee"), sizeof(stem.b));
+  stemToon(20000);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiStemStop() {  // eerste keer: sluiten en de uitslag tonen
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (stem.id && stem.open) { stem.open = false; stemToon(30000); }
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+
+// Elke ronde van loop(), binnen het slot en voordat bepaald wordt wat er op het scherm komt.
+void gastStap(uint32_t nu) {
+  if (qrTot && (int32_t)(nu - qrTot) >= 0) qrTot = 0;
+  stemStap(nu);
+  if (!gastMag(nu)) { gastStop(true); return; }
+  if (gastNu.soort == 1 && (!bericht.actief || verstreken(nu, bericht.start) >= bericht.duurMs)) {
+    gastStop(false);
+    gastPauzeTot = nu + GAST_PAUZE_MS;
+  }
+  if (gastNu.soort == 2 && (!effectAan || effectSoort != gastNu.effect)) {
+    gastNu.soort = 0;
+    gastPauzeTot = nu + 2000;
+  }
+  if (gastNu.soort || !gastAantal || qrTot || (int32_t)(nu - gastPauzeTot) < 0) return;
+  if (gastRij[0].soort == 2) {
+    if (effectAan) return;  // er speelt al een effect van de bewoner
+    gastNu = gastRij[0];
+    if (!startEffect(gastNu.effect, gastNu.emoji, 1)) { gastNu.soort = 0; gastPauzeTot = nu + 3000; return; }  // later nog eens
+  } else {
+    gastNu = gastRij[0];
+    gastBewaard = bericht;
+    kopie(bericht.tekst, gastNu.tekst, sizeof(bericht.tekst));
+    bericht.regenboog = !strcmp(gastNu.kleur, "regenb.");
+    kopie(bericht.kleur, bericht.regenboog ? "regenboog" : gastNu.kleur, sizeof(bericht.kleur));
+    bericht.k565 = kleurVanHex(bericht.kleur);
+    bericht.duurMs = strlen(gastNu.tekst) > 36 ? GAST_LANG_MS : GAST_TEKST_MS;
+    bericht.start = nu;
+    bericht.stijl = aftelNu() ? 0 : gastNu.stijl;  // tijdens het aftellen geen stijl die het hele scherm gebruikt
+    bericht.actief = true;
+    schermOpnieuw = true;
+  }
+  gastAantal--;
+  memmove(gastRij, gastRij + 1, gastAantal * sizeof(GastWens));
+}
+
+bool gastTekstBezig() { return gastNu.soort == 1; }
+bool gastQr() { return qrTot != 0; }
+
+// De QR-code links (zwart op wit, 2 ledjes per vakje) en de uitleg rechts.
+void tekenGastQr(bool alles) {
+  if (!alles) return;
+  char adres[34];
+  if (WiFi.status() == WL_CONNECTED) snprintf(adres, sizeof(adres), "http://%s/gast", WiFi.localIP().toString().c_str());
+  else kopie(adres, "http://192.168.4.1/gast", sizeof(adres));
+  uint32_t q[QR_MAAT];
+  if (!qrMaak(adres, q)) return;
+  scherm->fillScreen(ZWART);
+  const uint16_t wit = scherm->color565(170, 170, 170);
+  scherm->fillRect(0, 3, 58, 58, wit);
+  for (int y = 0; y < QR_MAAT; y++)
+    for (int x = 0; x < QR_MAAT; x++)
+      if (q[y] >> x & 1) scherm->fillRect(4 + 2 * x, 7 + 2 * y, 2, 2, ZWART);
+  const uint16_t amber = scherm->color565(255, 176, 32), wt = scherm->color565(230, 230, 230);
+  tekst("SCAN", 69, 8, 2, amber);
+  tekst("MIJ", 75, 26, 2, amber);
+  tekst("zeg iets", 69, 46, 1, wt);
+  tekst("leuks!", 75, 55, 1, wt);
+}
+
+// Onder een gasttekst blijft op oudjaarsavond het aftellen staan.
+void gastAftelStrook(bool alles) {
+  static char vorige[24] = "";
+  if (!gastTekstBezig() || aftelNu() != 1) return;
+  if (!alles && !strcmp(vorige, aftelTekst)) return;
+  kopie(vorige, aftelTekst, sizeof(vorige));
+  scherm->fillRect(0, 55, 128, 9, ZWART);
+  inMidden(aftelTekst, 56, 1, scherm->color565(255, 176, 32));
+}
+
+void paginaGast() {
+  server.sendHeader("Content-Encoding", "gzip");
+  server.sendHeader("Cache-Control", "max-age=60");
+  stuurPagina((const uint8_t *)GAST_GZ, GAST_GZ_LEN);
+}
+
+static void gastAntwoord(uint32_t nr, uint32_t ip) {
+  String o = "{\"ok\":1";
+  int voor = -1;  // -1 = klaar, 0 = nu in beeld, anders de plek in de rij
+  if (nr && gastNu.soort && gastNu.nr == nr) voor = 0;
+  for (int i = 0; i < gastAantal; i++)
+    if (gastRij[i].nr == nr) voor = i + 1;
+  jsGetal(o, "aan", inst.gasten, true);
+  jsGetal(o, "bezet", !gastMag(millis()), true);
+  jsGetal(o, "nr", nr, true);
+  jsGetal(o, "plek", voor, true);
+  if (inst.gasten) stemJson(o, ip);
+  o += '}';
+  stuurJson(o);
+}
+
+void apiGastStand() {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  gastAntwoord(strtoul(server.arg("nr").c_str(), nullptr, 10), (uint32_t)server.client().remoteIP());
+  xSemaphoreGive(slot);
+}
+
+void apiGast() {
+  if (!inst.gasten) { stuurFout("Het gastenportaal staat uit"); return; }
+  uint32_t ip = (uint32_t)server.client().remoteIP(), nu = millis();
+  if (server.hasArg("stem")) {
+    xSemaphoreTake(slot, portMAX_DELAY);
+    bool ok = stemGeef(ip, server.arg("stem") == "1");
+    if (ok) gastAntwoord(0, ip);
+    xSemaphoreGive(slot);
+    if (!ok) stuurFout("De stemming is gesloten");
+    return;
+  }
+  GastWens w;
+  memset(&w, 0, sizeof(w));
+  w.emoji = 255;
+  if (server.hasArg("effect")) {
+    int e = argGetal("effect", 0, EF_AANTAL - 1, 0);
+    if (e == EF_PIEMEL || e == EF_EIGEN) { stuurFout("Die animatie is niet voor gasten"); return; }
+    int emo = server.hasArg("emoji") && server.arg("emoji").length() ? server.arg("emoji").toInt() : 255;
+    w.soort = 2;
+    w.effect = e;
+    w.emoji = emo >= 0 && emo < EMOJI_AANTAL ? emo : 255;
+  } else {
+    String t = server.arg("tekst");
+    t.trim();
+    String naam = server.arg("naam");
+    naam.trim();
+    if (t.length() && naam.length()) t += " - " + naam.substring(0, 16);
+    utf8NaarIntern(t.c_str(), t.length(), w.tekst, sizeof(w.tekst));
+    if (!w.tekst[0]) { stuurFout("Typ eerst een tekst"); return; }
+    w.soort = 1;
+    w.stijl = argGetal("stijl", 0, BS_AANTAL - 1, 0);
+    String k = server.arg("kleur");
+    bool hex = k.length() == 7 && k[0] == '#';
+    for (int i = 1; hex && i < 7; i++) hex = isxdigit((unsigned char)k[i]);
+    kopie(w.kleur, k == "regenboog" ? "regenb." : hex ? k.c_str() : "#ffffff", sizeof(w.kleur));
+  }
+  // niet te snel achter elkaar vanaf dezelfde telefoon
+  int plek = 0;
+  for (int i = 0; i < 8; i++) {
+    if (gastIp[i].ip == ip) { plek = i; break; }
+    if (nu - gastIp[i].tijd > nu - gastIp[plek].tijd) plek = i;
+  }
+  if (gastIp[plek].ip == ip && nu - gastIp[plek].tijd < GAST_WACHT_MS) { stuurFout("Wacht even en probeer het dan opnieuw"); return; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (gastAantal >= GAST_RIJ) {
+    xSemaphoreGive(slot);
+    stuurFout("De rij is vol. Probeer het over een minuut");
+    return;
+  }
+  gastIp[plek] = {ip, nu};
+  w.nr = ++gastNr;
+  gastRij[gastAantal++] = w;
+  gastAntwoord(w.nr, ip);
+  xSemaphoreGive(slot);
+  if (w.soort == 1) boekSchrijf(w.tekst);  // buiten het slot: schrijven duurt even
+}
+
+// Knoppen in de gewone app
+void apiGastQr() {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  qrTot = server.arg("uit") == "1" ? 0 : (millis() + GAST_QR_MS) | 1;
+  schermOpnieuw = true;
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+void apiGastLeeg() {
+  xSemaphoreTake(slot, portMAX_DELAY);
+  gastAantal = 0;
+  gastStop(false);
+  xSemaphoreGive(slot);
+  stuurOk();
+}
+
+const Route ROUTES_GAST[] = {
+  {"/gast", HTTP_GET, paginaGast, nullptr},
+  {"/api/gast", HTTP_GET, apiGastStand, nullptr},
+  {"/api/gast", HTTP_POST, apiGast, nullptr},
+  {"/api/gast/qr", HTTP_POST, apiGastQr, nullptr},
+  {"/api/gast/leeg", HTTP_POST, apiGastLeeg, nullptr},
+  {"/api/gast/boek", HTTP_GET, apiGastBoek, nullptr},
+  {"/api/gast/boek/wis", HTTP_POST, apiGastBoekWis, nullptr},
+  {"/api/stem/start", HTTP_POST, apiStemStart, nullptr},
+  {"/api/stem/stop", HTTP_POST, apiStemStop, nullptr},
+};
