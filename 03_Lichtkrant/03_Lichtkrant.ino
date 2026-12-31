@@ -92,7 +92,6 @@
 #include "ThemaAnim.h"
 #include "Indeling.h"
 #include "Vrij.h"  // versie 5.64: bewegende klokthema's
-#include "Blus.h"      // versie 5.71: blusanimatie bij een brandmelding
 #include "Buien.h"     // versie 5.52: buienalarm (Buienradar)
 #include "WeerCode.h"  // versie 5.52: code geel, oranje en rood van het KNMI
 #include "Muziek.h"    // versie 5.52: het nummer dat op Spotify speelt
@@ -109,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.80 (28 dec)"
+#define VERSIE "5.81 (31 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -352,6 +351,10 @@ extern bool mzToon, mzStaat;
 // versie 5.61, staan in Extras2.h
 void welkomKijk(bool er);
 bool nieuwsLoopt();
+int aftelNu();  // 0 = niet, 1 = minuten, 2 = de laatste minuut (5.81)
+int aftelTien();  // de laatste 10 seconden: 10..1, anders 0
+void tekenTien(int n, uint32_t nu, bool alles);
+void yukiFeest(int16_t x0, uint32_t ms, bool alles);
 bool nieuwsBeurt(uint32_t nu, bool wisselt);
 void nieuwsRegel(int16_t y, uint16_t kleur, int rand, bool strook);
 bool nieuwsStap(uint32_t nu);
@@ -1916,6 +1919,15 @@ void laadTellingen() {
   if (prefs.getBytesLength("v") == sizeof(vandaagT)) prefs.getBytes("v", &vandaagT, sizeof(vandaagT));
   if (prefs.getBytesLength("j") == sizeof(jaarT)) prefs.getBytes("j", &jaarT, sizeof(jaarT));
   prefs.end();
+  // 5.81 (op verzoek): het record "RECORD: .. A1 .. MMT" begint een keer opnieuw; de jaartellers blijven staan.
+  prefs.begin("tel", false);
+  if (!prefs.getBool("rec581", false)) {
+    jaarT.recA1 = jaarT.recMmt = 0;
+    jaarT.recA1Dag = jaarT.recMmtDag = 0;
+    prefs.putBytes("j", &jaarT, sizeof(jaarT));
+    prefs.putBool("rec581", true);  // pas daarna: valt de stroom ertussen weg, dan gebeurt het nog een keer
+  }
+  prefs.end();
 }
 void bewaarTellingen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -2206,6 +2218,10 @@ int telEenheden(const char *e) {
 }
 
 // Elke minuut: verjaardag (08:00, 12:00, 18:00), dagoverzicht (22:00), vuurwerk (1 januari 00:00).
+#define VUURWERK_MS 600000UL  // nieuwjaar: 10 minuten (5.81)
+extern bool showAan;
+extern const char *vuurRegel1, *vuurRegel2;
+void stopVuurwerk();
 uint32_t feestTot = 0;
 bool nieuwjaar = false;  // het vuurwerk van 1 januari loopt, of wacht tot een melding van het scherm is
 int laatsteExtraMinuut = -1;
@@ -2224,7 +2240,10 @@ void controleerExtra() {
     startBericht(b, "#ffaa3c", "", 60);
   }
   if (t.maand == 1 && t.dag == 1 && t.uur == 0 && t.min == 0 && t.sec < 50 && inst.vuurwerk) {
-    feestTot = millis() + 60000;
+    feestTot = millis() + VUURWERK_MS;
+    showAan = false;  // een feestshow die nog liep, maakt plaats
+    vuurRegel1 = vuurRegel2 = nullptr;
+    stopVuurwerk();
     nieuwjaar = true;
     schermOpnieuw = true;
   }
@@ -2904,7 +2923,7 @@ void stopVuurwerk() {
   laagOpruimen();
 }
 void tekenVuurwerk(uint32_t nu, bool alles) {
-  const int VH = 34;
+  const int VH = vuurRegel2 ? 34 : 28;  // nieuwjaar: tekst links, Yuki rechts (5.81)
   if (!vuurEff.actief()) {
     if (!vuurEff.begin(EF_VUURWERK, 255, 0, VH)) return;
     alles = true;
@@ -2914,11 +2933,19 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
     scherm->fillScreen(ZWART);
     TijdNu t = tijdNu();
     char j[24];
-    if (t.ok) snprintf(j, sizeof(j), "%d", t.jaar); else j[0] = 0;  // klok nog niet gezet: liever geen jaar dan een verkeerd jaar (5.56.1)
+    if (t.ok) snprintf(j, sizeof(j), "%d", t.jaar + (t.maand == 12)); else j[0] = 0;  // in december: het jaar dat komt (5.81)
+     // klok nog niet gezet: liever geen jaar dan een verkeerd jaar (5.56.1)
     if (vuurRegel1) kopie(j, vuurRegel1, sizeof(j));
-    inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
-    inMidden(vuurRegel2 ? vuurRegel2 : "GELUKKIG NIEUWJAAR", 55, 1, WIT);
+    if (vuurRegel2) {  // feestshow
+      inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
+      inMidden(vuurRegel2, 55, 1, WIT);
+    } else {
+      tekst(j, (68 - tekstBreedte(j, 2)) / 2, 29, 2, GEEL);
+      tekst("GELUKKIG", (68 - tekstBreedte("GELUKKIG", 1)) / 2, 45, 1, WIT);
+      tekst("NIEUWJAAR", (68 - tekstBreedte("NIEUWJAAR", 1)) / 2, 55, 1, WIT);
+    }
   }
+  if (!vuurRegel2) yukiFeest(68, nu, alles);
 }
 
 void stopEffect() {
@@ -3175,13 +3202,6 @@ void tekenMelding(uint32_t nu, bool alles) {
   int16_t etaW = etaTxt[0] ? tekstBreedte(etaTxt, 1) : 0;
   int16_t ehBreed = etaW ? 124 - etaW - 4 : 124;
   // de overgang naar een nieuwe melding zit in laagStap() (5.62); A0 en een UPDATE verschijnen meteen
-  bool blusGroot = false;
-  uint8_t blus = m.dienst == D_BRW && inst.voertuigen ? blusSoort(m.omschrijving, &blusGroot) : BL_GEEN;
-  bool blusNu = blus && millis() - huidigStart < BLUS_MS;
-  {
-    static bool vorigeBlus = false;
-    if (blusNu != vorigeBlus) { vorigeBlus = blusNu; alles = true; }
-  }
   int phaseVan = (vanTxt[0] && afstTxt[0] && !inst.striping) ? (int)((nu / 4000) % 2) : 0;
   {
     static int vorigeFase = 0;
@@ -3203,7 +3223,7 @@ void tekenMelding(uint32_t nu, bool alles) {
     int16_t xRechts = xPrio;
     if (rechts[0]) { xRechts = xPrio - 6 - tekstBreedte(rechts, 1); tekst(rechts, xRechts, 2, 1, GRIJS); }
     scherm->drawFastHLine(2, 11, 124, k);
-    if (!blusNu) scherm->drawFastHLine(2, 41, 124, k);
+    scherm->drawFastHLine(2, 41, 124, k);
     if (afstTxt[0] && !inst.striping) {
       const char *bt = phaseVan ? vanTxt : afstTxt;
       int16_t xa = xRechts - 5 - tekstBreedte(bt, 1);
@@ -3219,24 +3239,6 @@ void tekenMelding(uint32_t nu, bool alles) {
       tekenStriping(m.dienst, STRIP_X, 2, w, 7);
     }
   }
-  // Blusanimatie (5.71): de eerste 30 seconden van een brandmelding, zolang de voertuigen aan staan.
-  // Plaats, eenheden en omschrijving blijven leesbaar boven het vak; een nieuwe melding begint meteen opnieuw.
-  if (blusNu) {
-    static char regel[280];
-    snprintf(regel, sizeof(regel), "%s%s%s%s", m.update ? "UPDATE: " : "", m.omschrijving, m.eenheden[0] ? " - " : "", m.eenheden);
-    schuif(m.plaats, 2, 124, 13, 2, WIT, nu, !alles);
-    schuif(regel, 2, ehBreed, 28, 1, WIT, nu, !alles);  // 5.74: de aanrijtijd staat vast rechts, net als op de eenhedenregel
-    if (alles && etaW) tekst(etaTxt, 126 - etaW, 28, 1, GRIJS);
-    static uint32_t vorigBlus = 0;
-    if (alles || nu - vorigBlus >= 50) {
-      vorigBlus = nu;
-      uint32_t t = millis() - huidigStart;
-      blusTeken(blus, blusGroot || m.grip, t,
-                [](int c, int r, uint32_t ms, uint32_t *k) { return efVoertuig(1, c, r, ms, k); },
-                [](int x, int y, uint32_t k) { scherm->drawPixel(x, 64 - BLUS_H + y, rgb(k >> 16, (k >> 8) & 255, k & 255)); });
-      if (t >= BLUS_UIT_MS + 500) tekst("GEBLUST!", 40, 40, 1, scherm->color565(60, 255, 90));
-    }
-  } else {
   static char ehTekst[150];
   if (m.eenheden[0]) {
     kopie(ehTekst, m.eenheden, sizeof(ehTekst));
@@ -3275,7 +3277,6 @@ void tekenMelding(uint32_t nu, bool alles) {
   if (m.vws) zwaai = false;  // voorwaardenscheppend: geen spoed naar een patiënt
   if (ambu && m.dienst == D_MMT && inst.radar && metAfstand && 126 - (vrij + 3) >= 26) tekenRadar(112, 52, 10, afstGr, k, nu);
   else if (ambu) tekenVoertuig(m.dienst, vrij + 3, zwaai, nu);
-  }
   // grote melding (GRIP of 4 eenheden of meer): rood/blauw knipperende rand, de eerste 30 seconden (5.19)
   static bool randStond = false;
   bool randNu = groot && !m.crit && millis() - huidigStart < 30000;
@@ -3680,9 +3681,52 @@ void tekenDeco(uint8_t deco, bool groot, int16_t yMidden, int16_t dik) {
   }
 }
 
+// Aftellen naar nieuwjaar (5.81), in plaats van de onderste regel. Alleen loop() gebruikt dit.
+char aftelTekst[24];
+int16_t onderY = 52;  // waar de onderste regel nu staat
+int aftelNu() {
+  TijdNu t = tijdNu();
+  return t.ok ? aftelNieuwjaar(t.jaar, t.maand, t.dag, t.uur, t.min, t.sec, aftelTekst, sizeof(aftelTekst)) : 0;
+}
+int aftelTien() {
+  if (aftelNu() != 2) return 0;
+  TijdNu t = tijdNu();
+  int nog = 60 - t.sec;
+  return nog >= 1 && nog <= 10 ? nog : 0;
+}
+// De laatste 10 seconden: het getal zo groot als het past, met Yuki en haar feesthoedje ernaast.
+void tekenTien(int n, uint32_t nu, bool alles) {
+  static int vorig = 0;
+  if (alles) { stopEffect(); stopVuurwerk(); scherm->fillScreen(ZWART); vorig = 0; }
+  if (n != vorig) {
+    vorig = n;
+    char s[4];
+    snprintf(s, sizeof(s), "%d", n);
+    uint8_t sz = n >= 10 ? 6 : 9;  // "10" is 66 punten breed, een cijfer 45 bij 63
+    scherm->fillRect(0, 0, 68, 64, ZWART);
+    tekst(s, (68 - (tekstBreedte(s, sz) - sz)) / 2, (64 - 7 * sz) / 2, sz, n <= 3 ? ROOD : GEEL);
+  }
+  yukiFeest(68, nu, alles);
+}
+// Alleen de tekens die veranderen rollen, zoals bij de klok.
+void aftelRegel(int16_t y, uint16_t kleur) {
+  int16_t off;
+  bool rolt = rolStap(rolOnder, aftelTekst, 1, off) && strlen(rolOnder.oud) == strlen(aftelTekst);
+  int16_t x = uitlijnX(tekstBreedte(aftelTekst, 1), inst.uitlijn[3]);
+  for (int i = 0; aftelTekst[i]; i++, x += 6) {
+    if (rolt && rolOnder.oud[i] != aftelTekst[i]) {
+      scherm->rolKlem(x, y, x + 4, y + 6);
+      scherm->drawChar(x, y - off, rolOnder.oud[i], kleur, kleur, 1);
+      scherm->drawChar(x, y + 8 - off, aftelTekst[i], kleur, kleur, 1);
+      scherm->geenRolKlem();
+    } else scherm->drawChar(x, y, aftelTekst[i], kleur, kleur, 1);
+  }
+  if (rolt) { rolActief = true; rolBand(y, y + 7); }
+}
+
 // (5.19-5.23) Elke minuut 20 s de laatste 5 meldingen; sinds 5.24 uit.
 int rustFase() {  // 5.62: alleen als je het zelf aanzet (od), standaard staat het uit (5.24)
-  if (!inst.overzichtSec || !logN) return 0;
+  if (!inst.overzichtSec || !logN || aftelNu()) return 0;
   return (millis() / 1000) % (inst.klokSec + inst.overzichtSec) >= inst.klokSec;
 }
 void tekenLaatste() {
@@ -3725,11 +3769,12 @@ void tekenRust() {
   bool metWeer = inst.weerAan && weer.geldig && verstreken(millis(), weer.wanneer) < 2UL * 3600 * 1000;
   bool g = inst.klokGroot;
   Vrij v = vrijLees(inst.vrij);
-  if (mzToon && !geenVerbindingScherm()) v.aan = 0;  // bij het Spotify-blok onder de klok ligt de indeling vast
+  int aftel = aftelNu();
+  bool blok = mzToon && !geenVerbindingScherm() && !aftel;  // Spotify onder de klok (5.57): de klok staat dan net zo hoog als met weer
+  if (blok) v.aan = 0;  // bij het Spotify-blok onder de klok ligt de indeling vast
   if (v.aan) g = v.ks == 4;
   scherm->dimAchter(inst.achterDim);
   // de gewone volgorde zonder weer: precies de indeling van eerst
-  bool blok = mzToon && !geenVerbindingScherm();  // Spotify onder de klok (5.57): de klok staat dan net zo hoog als met weer
   uint32_t wisselNr = millis() / RUST_WISSEL_MS;
   int naast = metWeer && !g && !v.aan ? inst.weerPlek : 0;  // bij grote cijfers is er geen plek naast de klok
   bool weerRij = metWeer && !naast;
@@ -3783,7 +3828,9 @@ void tekenRust() {
   uint16_t kDring = 0;
   bool dringend = false;
   mzStaat = false;
-  if (geenVerbindingScherm()) rolRegel(rolOnder, geenWifiScherm() ? "GEEN WIFI" : "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
+  onderY = yOnder;
+  if (aftel == 2 || (aftel && !geenVerbindingScherm())) aftelRegel(yOnder, aftel == 2 && !rood ? rgb(255, 210, 0) : kDatum);
+  else if (geenVerbindingScherm()) rolRegel(rolOnder, geenWifiScherm() ? "GEEN WIFI" : "GEEN VERBINDING", yOnder, rood ? kDatum : ROOD, false);
   else if (blok) {  // het nummer dat op Spotify speelt; iets dringends komt af en toe op de regel van de artiest
     rolOnder.huidig[0] = rolOnder.oud[0] = 0;
     char dr[24];
@@ -4100,7 +4147,7 @@ void regelHelderheid() {
     doel = (uint8_t)(doel * stroomFactor + 0.5f);
     if (doel < 2) doel = 2;
   }
-  if (inst.nachtUit && !felScherm && !effectAan && isNacht()) doel = 0;  // scherm uit 's nachts
+  if (inst.nachtUit && !felScherm && !effectAan && isNacht() && !aftelNu()) doel = 0;  // scherm uit 's nachts
   if (doel != gezetteHelderheid) {
     scherm->setBrightness8(doel);
     gezetteHelderheid = doel;
@@ -6229,20 +6276,24 @@ void loop() {
   controleerDuur();
   // Staat er om middernacht net een melding op het scherm, dan gaat die voor. Het vuurwerk was dan voorbij voor je het zag; nu begint het
   // zodra de meldingen klaar zijn (tot 01:00). Het geheugen van het vuurwerk is zolang vrij (5.56.1).
-  if (nieuwjaar && feestTot && !showAan && heeftHuidig && tijdNu().uur == 0) { feestTot = millis() + 60000; stopVuurwerk(); }
+  if (nieuwjaar && feestTot && !showAan && heeftHuidig && tijdNu().uur == 0) {
+    if ((int32_t)(feestTot - millis()) < 60000) feestTot = millis() + 60000;  // na de melding nog minstens een minuut
+    stopVuurwerk();
+  }
   nu = millis();  // deze kunnen net een bericht of melding gestart hebben
   bool instelNu = apModus && instelschermNodig();
   extrasStap(nu, info == I_GEEN && noodToon < 0 && !heeftHuidig && !instelNu && !feestTot);
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : feestTot ? S_FEEST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
+                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
   if (inhoud != vorigeInhoud) rolReset = true;  // rustscherm komt terug: de klok rolt dan niet
   // Een nieuw beeld schuift, lost op of veegt in (5.62). Niet bij alarm of een effect: dat moet meteen zichtbaar zijn.
-  yukiStap(nu, inhoud);    // Yuki komt langs, of moet weg (5.77)
+  if (aftelNu() == 2) yukiStop();  // de laatste minuut staat er niets voor (5.81)
+  else yukiStap(nu, inhoud);       // Yuki komt langs, of moet weg (5.77)
   horrorStap(nu, inhoud);  // 5.70: 's nachts af en toe iets engs; een melding gaat altijd voor
   alles = alles || schermOpnieuw;
   schermOpnieuw = false;
@@ -6311,7 +6362,8 @@ void loop() {
       tekenBadge(alles);
       break;
     case S_FEEST:
-      if (showAan) tekenShow(nu, alles);
+      if (int n = aftelTien()) tekenTien(n, nu, alles || vuurEff.actief() || effectAan);
+      else if (showAan) tekenShow(nu, alles);
       else tekenVuurwerk(nu, alles);
       break;
     case S_MUZIEK:
@@ -6353,6 +6405,10 @@ void loop() {
       nieuwsKlaar = false;
       if (nieuwsLoopt() && !alles) wissel = vorigeWissel;  // zolang de kop loopt, wisselt er niets
       if (klokKleurStap(nu)) nieuwsWissel = true;
+      static char vorigeAftel[24] = "";
+      if (!aftelNu()) aftelTekst[0] = 0;
+      bool tik = strcmp(vorigeAftel, aftelTekst);  // het aftellen is een stapje verder (5.81)
+      kopie(vorigeAftel, aftelTekst, sizeof(vorigeAftel));
       // in het overzicht (fase 1) staat niets dat om de 6 s of met het weer verandert: dan niet opnieuw tekenen (geen geflikker)
       if (alles || minuut != vorigeMinuut || gv != vorigeGeenVerbinding || geenWifiScherm() != vorigeGeenWifi || (!fase && (wissel != vorigeWissel || weerVersie != vorigeWeer)) ||
           rood != vorigeRood || thema != vorigeThema || soort != vorigeAnim || sterkte != vorigeSterkte || fase != vorigeFase || muziekWissel || nieuwsWissel) {
@@ -6374,8 +6430,9 @@ void loop() {
         vorigeRood = rood;
         vorigeAnim = soort;
         vorigeSterkte = sterkte;
-      } else if (bool dp = inst.knipper && (millis() / 500 & 1); !fase && (rolActief || dp != dpUit)) {  // letters rollen: elke ronde alleen de strook opnieuw tekenen tot ze stilstaan
+      } else if (bool dp = inst.knipper && (millis() / 500 & 1); !fase && (rolActief || dp != dpUit || tik)) {  // letters rollen: elke ronde alleen de strook opnieuw tekenen tot ze stilstaan
         if (dp != dpUit) { dpUit = dp; rolBand(klokY, klokY + klokH - 1); }
+        if (tik) rolBand(onderY, onderY + 6);
         rolBandAan = true;
         tekenRust();
         rolBandAan = false;

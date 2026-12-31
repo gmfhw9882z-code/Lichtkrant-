@@ -898,6 +898,7 @@ bool horrorMag(Inhoud in) {
 
 // Elke ronde van loop(), met wat er op het scherm komt
 void horrorStap(uint32_t nu, Inhoud in) {
+  if (aftelNu()) { if (horrorLoopt()) stopEffect(); return; }  // niets engs tijdens het aftellen (5.81)
   if (horrorLoopt()) {
     if (!horrorMag(in) || (!inst.horror && hz.telt)) {
       if (hz.telt && hz.gedaan && verstreken(nu, hz.start) < 3000) { hz.gedaan--; horrorBewaar(); }  // bijna niets gezien: telt niet

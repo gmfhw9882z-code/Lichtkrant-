@@ -383,6 +383,29 @@ void yukiTeken(uint32_t nu) {
   yukiVerf(x0, x1);
 }
 
+// Yuki met haar feesthoedje als vast onderdeel van het beeld: bij de laatste 10 seconden en het nieuwjaarsvuurwerk (5.81).
+// x0 = linkerkant van haar vak van 60 bij 64. Ze zwaait en zit om de beurt; er wordt alleen getekend als haar plaatje verandert.
+void yukiFeest(int16_t x0, uint32_t ms, bool alles) {
+  static int vorig = -1;
+  static YukiLezer l;
+  int beeld = ms % 2600 < 1400 ? yukiBeeld(YB_WAVING, 4, 140, 280, ms % 2600) : yukiStil(ms);
+  if (beeld == vorig && !alles) return;
+  vorig = beeld;
+  int kx = YUKI_KRUIN[beeld][0], ky = YUKI_KRUIN[beeld][1];
+  l.begin(beeld);
+  for (int y = 0; y < 64; y++) {
+    l.regel(y);
+    for (int i = 0; i < YB_W; i++) {
+      uint16_t k = ZWART;
+      int h = ky - y;
+      if (h >= 0 && h <= 9 && (h == 9 ? i == kx : abs(i - kx) <= (8 - h) / 2))  // puntmuts met strepen en een pluim
+        k = h == 9 ? rgb(255, 255, 255) : h % 3 == 1 ? rgb(255, 210, 0) : rgb(220, 40, 200);
+      else if (uint8_t c = l.rij[i]) k = rgb(YUKI_PAL[c - 1][0], YUKI_PAL[c - 1][1], YUKI_PAL[c - 1][2]);
+      scherm->drawPixel(x0 + i, y, k);
+    }
+  }
+}
+
 // ===================================================================== app
 // POST /api/yuki  doe=stand&v=0..3 (hoe vaak), doe=post&v=0..1 (brief bij berichten), doe=stel&k=<instelling>&v=<waarde>, doe=loop (nu even langs)
 void apiYuki() {
