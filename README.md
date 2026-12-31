@@ -9,6 +9,11 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.85: gasten wachten minder
+
+- Staat er niemand voor een gast, dan verschijnt de tekst of animatie meteen.
+- "Je bent de volgende" verschijnt alleen als er echt iets voor de gast staat.
+
 ## Versie 5.84: spelletjes
 
 - `http://lichtkrant.local/spel`: Snake, Tetris, kruisje rondje en kamertje verhuren. De telefoon is de bediening.

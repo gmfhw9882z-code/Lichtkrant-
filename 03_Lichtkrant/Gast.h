@@ -26,6 +26,7 @@ static GastWens gastNu;            // wat er nu speelt (soort 0 = niets)
 static Bericht gastBewaard;        // het bericht van de bewoner dat even opzij staat
 static uint32_t gastNr = 0;
 static uint32_t gastPauzeTot = 0;
+static uint32_t gastHostTot = 0;    // net een bericht van de bewoner: gasten wachten even
 static uint32_t qrTot = 0;
 static struct { uint32_t ip, tijd; } gastIp[8];
 
@@ -47,7 +48,7 @@ bool gastMag(uint32_t nu) { return gastReden() == GR_VRIJ; }
 // De bewoner neemt het scherm over (eigen bericht, of stoppen): de gast is weg en er komt niets terug.
 void gastHost() {
   if (gastNu.soort == 1) gastNu.soort = 0;
-  gastPauzeTot = millis() + GAST_HOST_MS;
+  gastPauzeTot = gastHostTot = millis() + GAST_HOST_MS;
   spelStoppen();
 }
 
@@ -235,11 +236,11 @@ void gastStap(uint32_t nu) {
   if (!gastMag(nu)) { gastStop(true); return; }
   if (gastNu.soort == 1 && (!bericht.actief || verstreken(nu, bericht.start) >= bericht.duurMs)) {
     gastStop(false);
-    gastPauzeTot = nu + GAST_PAUZE_MS;
+    gastPauzeTot = gastAantal ? nu + GAST_PAUZE_MS : nu;  // staat er niemand te wachten, dan mag de volgende meteen (5.85)
   }
   if (gastNu.soort == 2 && (!effectAan || effectSoort != gastNu.effect)) {
     gastNu.soort = 0;
-    gastPauzeTot = nu + 2000;
+    gastPauzeTot = gastAantal ? nu + 2000 : nu;
   }
   if (gastNu.soort || !gastAantal || qrTot || (int32_t)(nu - gastPauzeTot) < 0) return;
   if (gastRij[0].soort == 2) {
@@ -311,7 +312,9 @@ static void gastAntwoord(uint32_t nr, uint32_t ip) {
     if (gastRij[i].nr == nr) voor = i + 1;
   jsGetal(o, "aan", inst.gasten, true);
   int reden = gastReden();
-  jsGetal(o, "bezet", reden ? reden : qrTot ? GR_BEZET : GR_VRIJ, true);
+  bool baas = !gastNu.soort && (int32_t)(gastHostTot - millis()) > 0;
+  jsGetal(o, "bezet", reden ? reden : qrTot || baas ? GR_BEZET : GR_VRIJ, true);
+  jsGetal(o, "voor", voor > 0 ? voor - 1 + (gastNu.soort ? 1 : 0) : 0, true);  // hoeveel er echt voor je zijn
   jsGetal(o, "nr", nr, true);
   jsGetal(o, "plek", voor, true);
   if (inst.gasten) stemJson(o, ip);
