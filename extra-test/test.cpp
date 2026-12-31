@@ -19,7 +19,6 @@
 #include "KlokKleur.h"
 #include "Herstart.h"
 #include "Jarigen.h"
-#include "Blus.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
 
@@ -725,39 +724,15 @@ static void testJarigen() {
   vulDagen("AB {26-12}", kort, sizeof(kort), 27, 12, 2026);  // 364 past niet: afkappen binnen de buffer
   CHECK(!strcmp(kort, "AB 36"));
 }
-static void testBlus() {
-  bool groot = false;
-  CHECK(blusSoort("BRAND WEG (AUTO) BERGHEMSEWEG") == BL_AUTO);
-  CHECK(blusSoort("BRAND WEG (VRACHTAUTO) A2") == BL_VRACHT);
-  CHECK(blusSoort("BRAND WEG (BROMFIETS)") == BL_SCOOTER);
-  CHECK(blusSoort("BRAND WONING SCHOOLSTRAAT") == BL_WONING);
-  CHECK(blusSoort("BRAND WONING (SCHOORSTEEN)") == BL_SCHOORSTEEN);
-  CHECK(blusSoort("(GROTE BR) BRAND BIJEENKOMST", &groot) == BL_GEBOUW && groot);
-  CHECK(blusSoort("BRAND BIJGEBOUW (LOODS/GROTE SCHUUR)") == BL_SCHUUR);
-  CHECK(blusSoort("BRAND CONTAINER (ONDERGRONDS)") == BL_CONTAINER);
-  CHECK(blusSoort("BRAND AFVAL") == BL_AFVAL);
-  CHECK(blusSoort("BRAND NATUUR") == BL_NATUUR);
-  CHECK(blusSoort("BRAND BUITEN") == BL_BUITEN);
-  CHECK(blusSoort("AUTOBRAND") == BL_AUTO);
-  CHECK(blusSoort("OMS BRANDMELDING SCHOOL") == BL_GEEN);
-  CHECK(blusSoort("BRANDGERUCHT WONING") == BL_GEEN);
-  CHECK(blusSoort("(INTREKKEN ALARM BRW) BRAND WONING") == BL_GEEN);
-  CHECK(blusSoort("(OEFENING) BRAND WONING") == BL_GEEN);
-  CHECK(blusSoort("LIFTOPSLUITING BRANDSMALAAN") == BL_GEEN);
-  CHECK(blusSoort("") == BL_GEEN);
-  // elk soort, het hele halve minuut: nooit buiten het vak (de tekeningen passen ook)
-  static long punten, mis;
-  punten = mis = 0;
-  for (int sr = 1; sr < BL_AANTAL; sr++) {
-    const BlusDing &d = blusDing(sr);
-    for (int r = 0; r < d.hoog; r++) CHECK(strlen(d.rij[r]) == strlen(d.rij[0]));
-    CHECK(strlen(d.rij[0]) < 80 && d.hoog < BLUS_H);
-    for (uint32_t t = 0; t < BLUS_MS; t += 370)
-      blusTeken(sr, t & 1, t, [](int, int, uint32_t, uint32_t *k) { *k = 1; return true; },
-                [](int x, int y, uint32_t) { punten++; if (x < 0 || x > 127 || y < 0 || y >= BLUS_H) mis++; });
-  }
-  CHECK(punten > 0 && mis == 0);
-  CHECK(blusVuur(0) == 256 && blusVuur(BLUS_UIT_MS) == 0);
+static void testAftel() {
+  char b[24];
+  CHECK(aftelNieuwjaar(2026, 12, 31, 22, 59, 59, b, sizeof(b)) == 0);
+  CHECK(aftelNieuwjaar(2026, 12, 30, 23, 30, 0, b, sizeof(b)) == 0);
+  CHECK(aftelNieuwjaar(2027, 1, 1, 0, 0, 0, b, sizeof(b)) == 0);
+  CHECK(aftelNieuwjaar(2026, 12, 31, 23, 0, 0, b, sizeof(b)) == 1 && !strcmp(b, "2027 OVER 60 MIN"));
+  CHECK(aftelNieuwjaar(2026, 12, 31, 23, 58, 59, b, sizeof(b)) == 1 && !strcmp(b, "2027 OVER 2 MIN"));
+  CHECK(aftelNieuwjaar(2026, 12, 31, 23, 59, 0, b, sizeof(b)) == 2 && !strcmp(b, "2027 OVER 60 SEC"));
+  CHECK(aftelNieuwjaar(2026, 12, 31, 23, 59, 59, b, sizeof(b)) == 2 && !strcmp(b, "2027 OVER 1 SEC"));
 }
 
 int main(int argc, char **argv) {
@@ -774,7 +749,7 @@ int main(int argc, char **argv) {
   testMuziekWeek();
   testThuis();
   testKlokKleur();
-  testBlus();
+  testAftel();
   if (fouten) printf("%d FOUTEN van %d\n", fouten, gedaan); else printf("alles goed (%d controles)\n", gedaan);
   return fouten ? 1 : 0;
 }

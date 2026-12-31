@@ -1,6 +1,7 @@
 // Tijd.h - kleine tijdsommen (gewone C++, ook te testen op een computer: extra-test/test.cpp). Versie 5.54.
 #pragma once
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,4 +29,15 @@ inline int minutenSinds(int nuMin, const char *hhmm) {
   else if (d >= 720) d -= 1440;
   if (d >= 0) return d;
   return d >= -5 ? 0 : d + 1440;
+}
+
+// Aftellen naar nieuwjaar (5.81): op 31 december vanaf 23:00 in minuten, de laatste minuut in seconden.
+// Geeft 0 = niet aftellen, 1 = minuten, 2 = seconden; de regel staat dan in 'uit' (minstens 24 tekens).
+inline int aftelNieuwjaar(int jaar, int maand, int dag, int uur, int min, int sec, char *uit, size_t n) {
+  if (maand != 12 || dag != 31 || uur != 23) return 0;
+  int nog = 3600 - min * 60 - sec;
+  if (nog < 1) nog = 1;  // schrikkelseconde
+  if (nog > 60) snprintf(uit, n, "%d OVER %d MIN", jaar + 1, (nog + 59) / 60);
+  else snprintf(uit, n, "%d OVER %d SEC", jaar + 1, nog);
+  return nog > 60 ? 1 : 2;
 }
