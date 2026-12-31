@@ -1,5 +1,5 @@
 // Spel.h - de spelletjes op de lichtkrant (5.84, 5.87): Snake, Tetris, kruisje rondje, kamertje verhuren, vier op een rij, reactietest,
-// Flappy Yuki, kleurenreeks, galgje en zeeslag. Je telefoon is de bediening (/spel).
+// Flappy Yuki, kleurenreeks, galgje, zeeslag en (5.88) Snake met twee. Je telefoon is de bediening (/spel).
 // Alleen rekenen en tekenen, geen netwerk: te testen op de computer (extra-test/test.cpp). G is het scherm: drawPixel, fillRect,
 // drawChar en color565. Snake en Tetris tekenen alleen de vakjes die veranderen, zodat het beeld niet knippert.
 #pragma once
@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum SpelSoort : uint8_t { SP_SNAKE, SP_TETRIS, SP_KRUISJE, SP_KAMER, SP_VIER, SP_REACTIE, SP_YUKI, SP_KLEUR, SP_GALG, SP_ZEE, SP_AANTAL };
+enum SpelSoort : uint8_t { SP_SNAKE, SP_TETRIS, SP_KRUISJE, SP_KAMER, SP_VIER, SP_REACTIE, SP_YUKI, SP_KLEUR, SP_GALG, SP_ZEE, SP_DUEL, SP_AANTAL };
 enum SpelFase : uint8_t { SF_WACHT, SF_TEL, SF_SPEEL, SF_KLAAR };
 
 #define SNK_B 32
@@ -19,6 +19,7 @@ enum SpelFase : uint8_t { SF_WACHT, SF_TEL, SF_SPEEL, SF_KLAAR };
 #define GALG_MAX 10      // letters in een galgje-woord
 #define REACTIE_TOT 3    // wie het eerst 3 rondes wint
 #define ZEE_B 8
+#define DUEL_MAX 224     // Snake met twee (5.88): zo lang kan elke slang worden
 
 struct SpelTop { char naam[SPEL_NAAM]; uint16_t score; };
 
@@ -49,23 +50,29 @@ class Spel {
   void start(uint32_t nu) {
     if (soort == SP_GALG) kiezer_ ^= 1;  // de volgende keer kiest de ander het woord
     herstel();
-    fase = spelers() == 1 ? SF_TEL : SF_SPEEL;
+    fase = spelers() == 1 || soort == SP_DUEL ? SF_TEL : SF_SPEEL;
     if (soort == SP_REACTIE) nieuweRonde(nu);
     telMs_ = vorige_ = nu;
     versie++;
   }
   // na een onderbreking (melding): eerst weer aftellen
   void hervat(uint32_t nu) {
-    if (spelers() == 1 && (fase == SF_SPEEL || fase == SF_TEL)) { fase = SF_TEL; telMs_ = nu; versie++; }
+    if ((spelers() == 1 || soort == SP_DUEL) && (fase == SF_SPEEL || fase == SF_TEL)) { fase = SF_TEL; telMs_ = nu; versie++; }
     if (soort == SP_REACTIE && fase == SF_SPEEL) nieuweRonde(nu);
     if (soort == SP_KLEUR) { toonStap_ = -1; volgtMs_ = nu; }  // de reeks opnieuw laten zien
     vorige_ = nu;
   }
 
   // Bediening van Snake en Tetris: l, r, u, d, a (a = blok in één keer laten vallen)
-  void toets(char c) {
+  void toets(char c, uint8_t speler = 0) {
     if (fase != SF_SPEEL && fase != SF_TEL) return;
-    if (soort == SP_SNAKE) {
+    if (soort == SP_DUEL) {
+      int8_t r = c == 'u' ? 0 : c == 'r' ? 1 : c == 'd' ? 2 : c == 'l' ? 3 : -1;
+      if (r < 0 || speler > 1) return;
+      Slang &s = slang_[speler];
+      int8_t laatst = s.n ? s.bocht[s.n - 1] : s.richting;
+      if (r != laatst && r != (laatst + 2) % 4 && s.n < 2) s.bocht[s.n++] = r;
+    } else if (soort == SP_SNAKE) {
       int8_t r = c == 'u' ? 0 : c == 'r' ? 1 : c == 'd' ? 2 : c == 'l' ? 3 : -1;
       if (r < 0) return;
       int8_t laatst = nBocht_ ? bocht_[nBocht_ - 1] : richting_;
@@ -196,6 +203,9 @@ class Spel {
         vorige_ = nu;
         if (soort == SP_SNAKE) kruip(); else zak();
       }
+    } else if (fase == SF_SPEEL && soort == SP_DUEL) {
+      if (nu - vorige_ > 2000) vorige_ = nu;
+      if (nu - vorige_ >= 160) { vorige_ = nu; kruipDuel(); }
     }
     teken(g, nu, alles);
   }
@@ -208,6 +218,8 @@ class Spel {
   uint16_t lijf_[SNK_B * SNK_H];
   uint16_t kop_ = 0, lang_ = 0, eten_ = 0, groei_ = 0;
   int8_t richting_ = 1, bocht_[3], nBocht_ = 0;
+  // Snake met twee: elke slang krijgt een helft van lijf_
+  struct Slang { uint16_t kop, lang, groei; int8_t richting, bocht[2], n; } slang_[2];
   // Tetris
   uint8_t blok_ = 0, volgend_ = 0;
   int8_t bx_ = 3, by_ = 0, br_ = 0;
@@ -263,6 +275,51 @@ class Spel {
     woord_[0] = 0; gebruikt_ = 0; fouten_ = 0;
     if (soort == SP_GALG) beurt = kiezer_;
     if (soort == SP_ZEE) legSchepen();
+    if (soort == SP_DUEL) legDuel();
+  }
+  // ---------- Snake met twee: rood begint links, blauw rechts. Muur, eigen lijf of de ander raken = af.
+  uint16_t duelVak(int p, uint16_t i) const { return lijf_[p * DUEL_MAX + (slang_[p].kop + DUEL_MAX - i) % DUEL_MAX]; }  // 0 = kop
+  bool duelBezet(uint16_t v, int p, uint16_t tot) const {
+    for (uint16_t i = 0; i < tot; i++) if (duelVak(p, i) == v) return true;
+    return false;
+  }
+  void legDuel() {
+    for (int p = 0; p < 2; p++) {
+      slang_[p] = {3, 4, 0, (int8_t)(p ? 3 : 1), {0, 0}, 0};
+      for (int i = 0; i < 4; i++) lijf_[p * DUEL_MAX + i] = p ? 10 * SNK_B + 27 - i : 3 * SNK_B + 4 + i;
+    }
+    legDuelEten();
+  }
+  void legDuelEten() {
+    uint16_t v = kans(SNK_B * SNK_H);
+    for (int i = 0; i < SNK_B * SNK_H && (duelBezet(v, 0, slang_[0].lang) || duelBezet(v, 1, slang_[1].lang)); i++) v = (v + 1) % (SNK_B * SNK_H);
+    eten_ = v;
+  }
+  void kruipDuel() {
+    uint16_t doel[2];
+    bool af[2] = {false, false};
+    for (int p = 0; p < 2; p++) {
+      Slang &s = slang_[p];
+      if (s.n) { s.richting = s.bocht[0]; s.bocht[0] = s.bocht[1]; s.n--; }
+      int x = duelVak(p, 0) % SNK_B, y = duelVak(p, 0) / SNK_B;
+      if (s.richting == 0) y--; else if (s.richting == 1) x++; else if (s.richting == 2) y++; else x--;
+      af[p] = x < 0 || y < 0 || x >= SNK_B || y >= SNK_H;
+      doel[p] = af[p] ? 0xFFFF : y * SNK_B + x;
+    }
+    for (int p = 0; p < 2; p++)
+      for (int q = 0; q < 2; q++)  // het laatste vakje van een staart schuift net weg
+        if (!af[p] && duelBezet(doel[p], q, slang_[q].groei ? slang_[q].lang : slang_[q].lang - 1)) af[p] = true;
+    if (doel[0] == doel[1]) af[0] = af[1] = true;  // kop tegen kop
+    if (af[0] || af[1]) { klaar(af[0] && af[1] ? 3 : af[0] ? 2 : 1); return; }
+    bool gegeten = false;
+    for (int p = 0; p < 2; p++) {
+      Slang &s = slang_[p];
+      if (s.groei && s.lang < DUEL_MAX) { s.groei--; s.lang++; }
+      s.kop = (s.kop + 1) % DUEL_MAX;
+      lijf_[p * DUEL_MAX + s.kop] = doel[p];
+      if (doel[p] == eten_) { s.groei += 3; punt[p]++; gegeten = true; }
+    }
+    if (gegeten) { versie++; legDuelEten(); }
   }
   // ---------- vier op een rij
   bool vierOpRij(int x, int y) const {
@@ -440,7 +497,7 @@ class Spel {
   template <class G> static void midden(G *g, const char *s, int y, int sz, uint16_t k) { woord(g, s, (128 - ((int)strlen(s) * 6 - 1) * sz) / 2, y, sz, k); }
   template <class G> static uint16_t spelerKleur(G *g, int p) { return p ? g->color565(50, 170, 255) : g->color565(255, 60, 60); }
   template <class G> void teken(G *g, uint32_t nu, bool alles) {
-    static const char *const NAMEN[SP_AANTAL] = {"SNAKE", "TETRIS", "KRUISJE", "KAMERTJE", "4 OP RIJ", "REACTIE", "YUKI", "KLEUREN", "GALGJE", "ZEESLAG"};
+    static const char *const NAMEN[SP_AANTAL] = {"SNAKE", "TETRIS", "KRUISJE", "KAMERTJE", "4 OP RIJ", "REACTIE", "YUKI", "KLEUREN", "GALGJE", "ZEESLAG", "SLANGEN"};
     const uint16_t wit = g->color565(230, 230, 230), grijs = g->color565(110, 110, 110), geel = g->color565(255, 190, 0), groen = g->color565(40, 220, 90);
     int8_t tel = fase == SF_TEL ? 3 - (int)((nu - telMs_) / 800) : 0;
     if (fase == SF_TEL && tel < 1) tel = 1;
@@ -467,7 +524,7 @@ class Spel {
       if (spelers() == 2) {
         if (winnaar == 3) midden(g, "GELIJK", 8, 3, geel);
         else { midden(g, naam[winnaar - 1], 6, 2, spelerKleur(g, winnaar - 1)); midden(g, "WINT!", 26, 3, geel); }
-        if (soort == SP_KAMER || soort == SP_REACTIE) { snprintf(b, sizeof(b), "%d - %d", punt[0], punt[1]); midden(g, b, 54, 1, wit); }
+        if (soort == SP_KAMER || soort == SP_REACTIE || soort == SP_DUEL) { snprintf(b, sizeof(b), "%d - %d", punt[0], punt[1]); midden(g, b, 54, 1, wit); }
         if (soort == SP_GALG) { snprintf(b, sizeof(b), "Woord: %s", woord_); midden(g, b, 54, 1, wit); }
         return;
       }
@@ -487,11 +544,42 @@ class Spel {
     else if (soort == SP_REACTIE) tekenReactie(g, opnieuw);
     else if (soort == SP_GALG) tekenGalg(g, opnieuw);
     else if (soort == SP_ZEE) tekenZee(g, opnieuw);
+    else if (soort == SP_DUEL) tekenDuel(g, opnieuw, tel);
     else tekenBord(g, opnieuw);
   }
   template <class G> void aftellen(G *g, int8_t tel, int x, int y) {
     char t[2] = {(char)('0' + tel), 0};
     woord(g, t, x, y, 3, g->color565(255, 190, 0));
+  }
+  template <class G> void tekenDuel(G *g, bool opnieuw, int8_t tel) {
+    const uint16_t K[6] = {0, g->color565(200, 35, 30), g->color565(255, 130, 120), g->color565(30, 110, 220), g->color565(140, 210, 255), g->color565(255, 200, 0)};
+    if (opnieuw) {
+      g->fillRect(0, 0, 128, 64, 0);
+      g->fillRect(0, 7, 128, 1, g->color565(70, 70, 70));
+      memset(oud_, 0, sizeof(oud_));
+      tekstSom_ = 0;
+    }
+    uint32_t som = 1 + punt[0] + 256u * punt[1];
+    if (tekstSom_ != som) {
+      tekstSom_ = som;
+      char b[24];
+      g->fillRect(0, 0, 128, 7, 0);
+      snprintf(b, sizeof(b), "%s %d", naam[0], punt[0]);
+      woord(g, b, 1, 0, 1, spelerKleur(g, 0));
+      snprintf(b, sizeof(b), "%d %s", punt[1], naam[1]);
+      woord(g, b, 128 - (int)strlen(b) * 6, 0, 1, spelerKleur(g, 1));
+    }
+    uint8_t nieuw[SNK_B * SNK_H];
+    memset(nieuw, 0, sizeof(nieuw));
+    for (int p = 0; p < 2; p++)
+      for (uint16_t i = 0; i < slang_[p].lang; i++) nieuw[duelVak(p, i)] = 1 + 2 * p + !i;
+    nieuw[eten_] = 5;
+    for (int v = 0; v < SNK_B * SNK_H; v++)
+      if (nieuw[v] != oud_[v]) {
+        oud_[v] = nieuw[v];
+        g->fillRect((v % SNK_B) * 4, 8 + (v / SNK_B) * 4, 4, 4, K[nieuw[v]]);
+      }
+    if (tel > 0 && opnieuw) aftellen(g, tel, 56, 25);  // tussen de twee slangen in; na het aftellen wordt alles opnieuw getekend
   }
   template <class G> void tekenSnake(G *g, bool opnieuw, int8_t tel) {
     const uint16_t K[4] = {0, g->color565(30, 190, 70), g->color565(190, 255, 60), g->color565(255, 40, 30)};

@@ -64,6 +64,7 @@ ol{padding-left:24px}
   <p><label>Je naam (verplicht)<input id="naam" maxlength="8" autocomplete="off"></label></p>
   <div class="spellen">
     <button data-s="0">Snake<small>alleen, voor de toplijst</small></button>
+    <button data-s="10">Snake met twee<small>twee spelers</small></button>
     <button data-s="1">Tetris<small>alleen, voor de toplijst</small></button>
     <button data-s="2">Kruisje rondje<small>twee spelers</small></button>
     <button data-s="3">Kamertje verhuren<small>twee spelers</small></button>
@@ -93,8 +94,8 @@ ol{padding-left:24px}
   <div class="onder"><button id="stop">Stop het spel</button></div>
 </div>
 <script>
-const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren","Vier op een rij","Reactietest","Flappy Yuki","Kleurenreeks","Galgje","Zeeslag"];
-const VAK=["snake","tetris","kruis","kamer","vier","tikken","yuki","kleur","galg","zee"],ALLEEN=[0,1,6,7];
+const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren","Vier op een rij","Reactietest","Flappy Yuki","Kleurenreeks","Galgje","Zeeslag","Snake met twee"];
+const VAK=["snake","tetris","kruis","kamer","vier","tikken","yuki","kleur","galg","zee","snake"],ALLEEN=[0,1,6,7];
 const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
 let mijnId;try{mijnId=localStorage.spelId||(localStorage.spelId=Math.random().toString(36).slice(2,10));$("#naam").value=(localStorage.naam||localStorage.spelNaam||"").slice(0,8)}catch(e){mijnId=Math.random().toString(36).slice(2,10)}
 if(document.referrer){const p=new URL(document.referrer).pathname;if(p==="/"||p==="/papa")$("#terug").href=p}
@@ -125,7 +126,7 @@ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{
 function open(){
   st=null;bord="";namen=["",""];
   $("#kies").hidden=true;$("#spel").hidden=false;
-  VAK.forEach((n,i)=>$("#"+n).hidden=i!==soort);
+  VAK.forEach(n=>$("#"+n).hidden=true);$("#"+VAK[soort]).hidden=false;
   $("#status").textContent="Verbinden...";$("#weer").hidden=true;her();verbind();
 }
 function verbind(){
@@ -156,6 +157,7 @@ function teken(){
   if(st.pauze)z="Even wachten: "+(WACHT[st.pauze]||WACHT[4])+".";
   else if(st.fase===0)z=twee?"Wachten op de tweede speler...":"Klaar voor de start...";
   else if(st.fase===3)z=twee?(st.win===3?"Gelijk spel!":st.win===mij+1?"Jij wint!":(namen[st.win-1]||"De ander")+" wint."):"Af! Score: "+st.score;
+  else if(soort===10)z="Jij bent "+(mij?"blauw":"rood")+(st.fase===1?". Kijk naar de lichtkrant...":" ("+st.punt[0]+" - "+st.punt[1]+")");
   else if(soort===5)z="Tik zodra de lichtkrant groen wordt ("+st.punt[0]+" - "+st.punt[1]+")";
   else if(soort===8&&bord===",")z=st.beurt===mij?"Kies een geheim woord":(namen[st.beurt]||"De ander")+" kiest een woord...";
   else if(soort===7&&st.fase===2)z=(bord==="1"?"Tik de kleuren na. ":"Kijk goed. ")+"Score: "+st.score;
