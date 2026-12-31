@@ -738,8 +738,8 @@ static void testAftel() {
 
 // ---------- spelletjes (5.84)
 static void testSpel() {
-  Scherm g;
-  Spel s;
+  static Scherm g;
+  static Spel s;
   s.begin(SP_KRUISJE, 7); s.start(1000);
   uint8_t a = s.beurt;
   CHECK(!s.zet(a ^ 1, 0));  // niet aan de beurt
@@ -765,6 +765,40 @@ static void testSpel() {
     s.begin(SP_TETRIS, z); s.start(0);
     uint32_t t = 0;
     for (int i = 0; i < 4000 && s.fase != SF_KLAAR; i++) { t += 100; s.toets("lrudad"[(i * z) % 6]); s.stap(&g, t, i % 97 == 0); }
+    CHECK(s.fase == SF_KLAAR);
+  }
+  // vier op een rij: vier in dezelfde kolom
+  s.begin(SP_VIER, 5); s.start(0); a = s.beurt;
+  for (int i = 0; i < 3; i++) { CHECK(s.zet(a, 0)); CHECK(s.zet(a ^ 1, 1)); }
+  CHECK(s.zet(a, 0) && s.fase == SF_KLAAR && s.winnaar == a + 1);
+  // reactietest: te vroeg geeft de ander een punt
+  s.begin(SP_REACTIE, 5); s.start(0);
+  CHECK(s.zet(0, 0, 100) && s.punt[1] == 1);
+  for (uint32_t t = 100; t < 60000 && s.fase != SF_KLAAR; t += 20) { s.stap(&g, t, false); s.zet(1, 0, t); }
+  CHECK(s.fase == SF_KLAAR && s.winnaar == 1);  // steeds te vroeg: de ander wint
+  // galgje
+  s.begin(SP_GALG, 5); s.start(0);
+  uint8_t k = s.beurt;
+  CHECK(!s.woordIn(k ^ 1, "kat") && s.woordIn(k, "kat"));
+  char bt[110]; s.bordTekst(bt, k ^ 1); CHECK(!strcmp(bt, "___,"));
+  CHECK(s.zet(k ^ 1, 'K' - 'A') && s.zet(k ^ 1, 'A' - 'A') && s.zet(k ^ 1, 'T' - 'A') && s.winnaar == (k ^ 1) + 1);
+  s.start(0); CHECK(s.beurt != k && s.woordIn(s.beurt, "abcdefghijklmnop"));
+  for (int c = 25; c > 15; c--) s.zet(s.beurt, c);
+  CHECK(s.fase == SF_KLAAR);
+  // zeeslag: 12 vakjes schip per speler, altijd een winnaar
+  for (int z = 1; z < 50; z++) {
+    s.begin(SP_ZEE, z); s.start(0);
+    s.bordTekst(bt, 0); int schip = 0; for (int i = 0; i < 64; i++) schip += (bt[i] - '0') % 4 == 1; CHECK(schip == 12);
+    for (int i = 0; i < 200 && s.fase != SF_KLAAR; i++) for (int n = 0; n < 64; n++) if (s.zet(s.beurt, n)) break;
+    CHECK(s.fase == SF_KLAAR);
+  }
+  // Flappy Yuki en kleurenreeks eindigen, ook met drukken en tussendoor opnieuw tekenen
+  for (int z = 1; z < 60; z++) {
+    s.begin(SP_YUKI, z); s.start(0);
+    for (uint32_t t = 0; t < 200000 && s.fase != SF_KLAAR; t += 20) { if (t % (300 + z * 7) < 20) s.toets('u'); s.stap(&g, t, t % 5000 == 0); }
+    CHECK(s.fase == SF_KLAAR);
+    s.begin(SP_KLEUR, z); s.start(0);
+    for (uint32_t t = 0; t < 400000 && s.fase != SF_KLAAR; t += 20) { if (t % 400 == 0) s.zet(0, (t / 400 + z) % 4, t); s.stap(&g, t, t % 5000 == 0); }
     CHECK(s.fase == SF_KLAAR);
   }
 }

@@ -14,7 +14,8 @@ static uint32_t spelInvoer, spelSinds, spelLeeg, spelEr[2];
 static uint16_t spelVersie;
 static uint8_t spelPauze, spelFaseWas;
 static bool spelWeg = false;
-static const char *const SPEL_NAMEN[SP_AANTAL] = {"Snake", "Tetris", "Kruisje rondje", "Kamertje verhuren"};
+static const char *const SPEL_NAMEN[SP_AANTAL] = {"Snake", "Tetris", "Kruisje rondje", "Kamertje verhuren", "Vier op een rij",
+                                                 "Reactietest", "Flappy Yuki", "Kleurenreeks", "Galgje", "Zeeslag"};
 
 static int spelReden() {
   if (noodToon >= 0 || heeftHuidig) return GR_MELDING;
@@ -38,7 +39,7 @@ static void spelStuur(int i) {
   snprintf(b, sizeof(b), "n%s;%s", spel->naam[0], spel->naam[1]);
   spelWs->stuur(i, b);
   b[0] = 'b';
-  spel->bordTekst(b + 1);
+  spel->bordTekst(b + 1, spelWie[i]);
   if (b[1]) spelWs->stuur(i, b);
 }
 static void spelIedereen() {
@@ -87,7 +88,8 @@ static void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
   if (t[0] == 'x') spelWeg = true;
   else if (spelPauze) return;
   else if (t[0] == 'r') spel->toets(t[1]);
-  else if (t[0] == 'z') spel->zet(wie, atoi(t + 1));
+  else if (t[0] == 'z') spel->zet(wie, atoi(t + 1), nu);
+  else if (t[0] == 'w') spel->woordIn(wie, t + 1);
   else if (t[0] == 's' && spel->fase == SF_KLAAR && (spel->spelers() < 2 || (spelErIs(0) && spelErIs(1)))) spel->start(nu);
 }
 static void stopSpel() {
@@ -147,9 +149,9 @@ void apiSpelStand() {
   jsVeld(o, "a", spel ? spel->naam[0] : "", true);
   jsVeld(o, "b", spel ? spel->naam[1] : "", true);
   o += ",\"top\":[";
-  for (int s = 0; s < 2; s++) {
-    SpelTop top[3];
-    spelTopLees(s, top);
+  for (int s = 0; s < SP_AANTAL; s++) {
+    SpelTop top[3] = {};
+    if (Spel::alleen(s)) spelTopLees(s, top);
     o += s ? ",[" : "[";
     for (int i = 0; i < 3 && top[i].score; i++) {
       o += i ? ",{" : "{";

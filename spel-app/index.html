@@ -39,6 +39,19 @@ button:disabled{opacity:.45}
 #kamer rect.g1{fill:#5c2020;stroke:none}#kamer rect.g2{fill:#12406a;stroke:none}
 #kamer rect{fill:none}
 ol{padding-left:24px}
+.schijven{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#141e6e;padding:6px;border-radius:calc(10px*var(--sq))}
+.schijven button{aspect-ratio:1;min-height:0;padding:0;border-radius:50%;corner-shape:round;background:#000;border:0;opacity:1}
+.schijven button.p1,.kleur1{background:#ff5a5a}.schijven button.p2{background:#3caaff}
+.tik{width:100%;min-height:240px;font-size:44px;font-weight:700;touch-action:none}
+.kleuren{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kleuren button{min-height:130px;border:0}
+.kleuren button:active{filter:brightness(1.6)}
+#woord{font-size:30px;font-weight:700;letter-spacing:6px;text-align:center}
+.letters{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.letters button{padding:0}
+.zee{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.zee button,.zee i{aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:6px;background:#0d2650;opacity:1;display:block;font-style:normal;text-align:center;font-size:14px}
+.zee.klein{max-width:220px}
+.zee .s1{background:#8a8f9c}.zee .m{background:#44506b}.zee .r{background:#ff3b30}
 [hidden]{display:none!important}
 .onder{display:flex;gap:10px;margin-top:20px}.onder button{flex:1}
 </style>
@@ -54,6 +67,12 @@ ol{padding-left:24px}
     <button data-s="1">Tetris<small>alleen, voor de toplijst</small></button>
     <button data-s="2">Kruisje rondje<small>twee spelers</small></button>
     <button data-s="3">Kamertje verhuren<small>twee spelers</small></button>
+    <button data-s="4">Vier op een rij<small>twee spelers</small></button>
+    <button data-s="5">Reactietest<small>twee spelers</small></button>
+    <button data-s="6">Flappy Yuki<small>alleen, voor de toplijst</small></button>
+    <button data-s="7">Kleurenreeks<small>alleen, voor de toplijst</small></button>
+    <button data-s="8">Galgje<small>twee spelers</small></button>
+    <button data-s="9">Zeeslag<small>twee spelers</small></button>
   </div>
   <p id="fout" role="alert" style="color:#ff6b6b"></p>
   <div id="top"></div>
@@ -64,11 +83,18 @@ ol{padding-left:24px}
   <div class="pijlen" id="tetris" hidden><button data-t="l" aria-label="Links">&#9664;</button><button data-t="u" aria-label="Draaien">&#8635;</button><button data-t="r" aria-label="Rechts">&#9654;</button><button data-t="d" aria-label="Zakken" style="grid-column:2">&#9660;</button><button data-t="a">Laat vallen</button></div>
   <div class="vakken" id="kruis" hidden></div>
   <div id="kamer" hidden><svg viewBox="-20 -20 440 440" role="group" aria-label="Bord"></svg></div>
+  <div id="vier" hidden><div class="schijven"></div></div>
+  <div id="tikken" hidden><button class="tik">TIK</button></div>
+  <div id="yuki" hidden><button class="tik">SPRING</button></div>
+  <div id="kleur" class="kleuren" hidden></div>
+  <div id="galg" hidden><p id="woord"></p><form id="woordForm"><label>Jouw geheime woord<input id="geheim" maxlength="10" autocomplete="off"></label><button class="hoofd">Kies dit woord</button></form><div class="letters"></div></div>
+  <div id="zee" hidden><h2>Schiet op de zee van de ander</h2><div class="zee" id="schiet"></div><h2>Jouw schepen</h2><div class="zee klein" id="eigen"></div></div>
   <button class="hoofd" id="weer" hidden style="margin-top:16px">Nog een keer</button>
   <div class="onder"><button id="stop">Stop het spel</button></div>
 </div>
 <script>
-const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren"];
+const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren","Vier op een rij","Reactietest","Flappy Yuki","Kleurenreeks","Galgje","Zeeslag"];
+const VAK=["snake","tetris","kruis","kamer","vier","tikken","yuki","kleur","galg","zee"],ALLEEN=[0,1,6,7];
 const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
 let mijnId;try{mijnId=localStorage.spelId||(localStorage.spelId=Math.random().toString(36).slice(2,10));$("#naam").value=(localStorage.naam||localStorage.spelNaam||"").slice(0,8)}catch(e){mijnId=Math.random().toString(36).slice(2,10)}
 if(document.referrer){const p=new URL(document.referrer).pathname;if(p==="/"||p==="/papa")$("#terug").href=p}
@@ -99,7 +125,7 @@ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{
 function open(){
   st=null;bord="";namen=["",""];
   $("#kies").hidden=true;$("#spel").hidden=false;
-  ["snake","tetris","kruis","kamer"].forEach((n,i)=>$("#"+n).hidden=i!==soort);
+  VAK.forEach((n,i)=>$("#"+n).hidden=i!==soort);
   $("#status").textContent="Verbinden...";$("#weer").hidden=true;her();verbind();
 }
 function verbind(){
@@ -125,11 +151,14 @@ function ontvang(m){
   if(st)teken();
 }
 function teken(){
-  const twee=soort>1,mij=st.jij;
+  const twee=!ALLEEN.includes(soort),mij=st.jij;
   let z;
   if(st.pauze)z="Even wachten: "+(WACHT[st.pauze]||WACHT[4])+".";
   else if(st.fase===0)z=twee?"Wachten op de tweede speler...":"Klaar voor de start...";
   else if(st.fase===3)z=twee?(st.win===3?"Gelijk spel!":st.win===mij+1?"Jij wint!":(namen[st.win-1]||"De ander")+" wint."):"Af! Score: "+st.score;
+  else if(soort===5)z="Tik zodra de lichtkrant groen wordt ("+st.punt[0]+" - "+st.punt[1]+")";
+  else if(soort===8&&bord===",")z=st.beurt===mij?"Kies een geheim woord":(namen[st.beurt]||"De ander")+" kiest een woord...";
+  else if(soort===7&&st.fase===2)z=(bord==="1"?"Tik de kleuren na. ":"Kijk goed. ")+"Score: "+st.score;
   else if(twee)z=(st.beurt===mij?"Jij bent aan de beurt":(namen[st.beurt]||"De ander")+" is aan de beurt")+(soort===3?" ("+st.punt[0]+" - "+st.punt[1]+")":"");
   else z=st.fase===1?"Kijk naar de lichtkrant...":"Score: "+st.score;
   $("#status").textContent=z;
@@ -137,6 +166,19 @@ function teken(){
   $("#weer").hidden=st.fase!==3;
   const mag=st.fase===2&&!st.pauze&&st.beurt===mij;
   if(soort===2)[...$("#kruis").children].forEach((b,i)=>{const v=+bord[i]||0;b.textContent=v===1?"X":v===2?"O":"";b.className=v?"p"+v:"";b.disabled=!mag||!!v;b.setAttribute("aria-label","Vak "+(i+1)+(v?" "+b.textContent:" leeg"))});
+  if(soort===4)[...$(".schijven").children].forEach((b,i)=>{const v=+bord[i]||0;b.className=v?"p"+v:"";b.disabled=!mag||!!+bord[i%7];b.setAttribute("aria-label","Kolom "+(i%7+1))});
+  if(soort===5)$("#tikken button").disabled=st.fase!==2||!!st.pauze;
+  if(soort===8){
+    const [w,g]=bord.split(","),kies=st.fase===2&&!w&&st.beurt===mij;
+    $("#woordForm").hidden=!kies;$("#woord").textContent=w||"";
+    [...$(".letters").children].forEach((b,i)=>{b.disabled=!mag||!w||(g||"").includes(b.textContent)});
+    $(".letters").hidden=!w;
+  }
+  if(soort===9)for(let i=0;i<64;i++){
+    const v=(bord.charCodeAt(i)-48)||0,zee=v%4,schot=v>>2,b=$("#schiet").children[i],e=$("#eigen").children[i];
+    b.className=schot===2?"r":schot===1?"m":"";b.disabled=!mag||!!schot;b.textContent=schot===1?"\u00b7":schot===2?"X":"";
+    e.className=zee===1?"s1":zee===2?"m":zee===3?"r":"";e.textContent=zee===3?"X":zee===2?"\u00b7":"";
+  }
   if(soort===3){lijnen.forEach((l,i)=>{l.setAttribute("class","l"+(+bord[i]?" g"+bord[i]:""))});hokjes.forEach((h,i)=>h.setAttribute("class",+bord[40+i]?"g"+bord[40+i]:""))}
 }
 for(let i=0;i<9;i++){const b=document.createElement("button");b.onclick=()=>stuur("z"+i);$("#kruis").append(b)}
@@ -150,8 +192,15 @@ for(let i=0;i<40;i++){
   const r=maak("line",Object.assign({class:"raak",role:"button","aria-label":"Lijn "+(i+1)},a));r.onclick=()=>stuur("z"+i);
 }
 for(let y=0;y<5;y++)for(let x=0;x<5;x++)maak("circle",{cx:x*100,cy:y*100,r:7,fill:"#f4f4f6"});
+const knop=(vak,tekst,druk)=>{const b=document.createElement("button");b.type="button";b.textContent=tekst;b.onclick=druk;$(vak).append(b);return b};
+for(let i=0;i<42;i++)knop(".schijven","",()=>stuur("z"+i%7));
+for(let i=0;i<26;i++)knop(".letters",String.fromCharCode(65+i),()=>stuur("z"+i));
+for(let i=0;i<64;i++){knop("#schiet","",()=>stuur("z"+i)).setAttribute("aria-label","Schiet op vak "+(i+1));$("#eigen").append(document.createElement("i"))}
+["#ff3b30","#28c85a","#2864ff","#ffd000"].forEach((k,i)=>{const b=knop("#kleur","",()=>stuur("z"+i));b.style.background=k;b.setAttribute("aria-label",["Rood","Groen","Blauw","Geel"][i])});
+for(const s of["#tikken button","#yuki button"]){const b=$(s);b.onpointerdown=e=>{e.preventDefault();stuur("z0")};b.onclick=e=>{if(!e.detail)stuur("z0")}}
+$("#woordForm").onsubmit=e=>{e.preventDefault();const w=$("#geheim").value.normalize("NFD").replace(/[^a-zA-Z]/g,"");if(w.length<2)return $("#geheim").focus();stuur("w"+w);$("#geheim").value=""};
 document.querySelectorAll("[data-t]").forEach(b=>{b.onpointerdown=e=>{e.preventDefault();stuur("r"+b.dataset.t)};b.onclick=e=>{if(!e.detail)stuur("r"+b.dataset.t)}});
-onkeydown=e=>{const k={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"," ":"a"}[e.key];if(k&&ws&&soort<2){e.preventDefault();stuur("r"+k)}};
+onkeydown=e=>{const k={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"," ":"a"}[e.key];if(k&&ws&&(soort<2||soort===6)){e.preventDefault();stuur("r"+k)}};
 $("#weer").onclick=()=>stuur("s");
 $("#stop").onclick=()=>{stuur("x");sluit("")};
 kijk();
