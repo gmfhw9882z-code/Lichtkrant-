@@ -9,7 +9,9 @@
 <link rel="icon" href="data:,">
 <style>
 :root{color-scheme:dark;--bg:#000;--kaart:#101013;--kaart2:#1a1a1f;--lijn:#27272e;--rand:#5d5d68;--tekst:#f4f4f6;--mut:#a2a2ad;--acc:#ffb020;--op-acc:#1a1000;--ok:#3ad07a;--fout:#ff5a5a;--sq:1}
-@supports (corner-shape:squircle){:root{--sq:1.8}*,::before,::after{corner-shape:squircle}}
+@supports (corner-shape:squircle){:root{--sq:1.8}}
+*,::before,::after{corner-shape:squircle}
+.rond{corner-shape:round}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
@@ -18,7 +20,7 @@ main{max-width:560px;margin:0 auto;padding:16px}
 h1{font-size:28px;line-height:1.15;margin:8px 0 4px;letter-spacing:-.02em}
 h2{font-size:17px;font-weight:600;margin:28px 0 12px}
 p{margin:0}.mut{color:var(--mut);font-size:14px}
-.paneel{background:#050507;border-radius:calc(14px*var(--sq));padding:8px;box-shadow:inset 0 0 0 1px #222;margin:16px 0 12px}
+.paneel{background:#050507;border-radius:calc(14px*var(--sq));padding:8px;border:1px solid #222;margin:12px 0}
 .paneel canvas{display:block;width:100%;aspect-ratio:2/1}
 label.veld{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 input,textarea{width:100%;font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(12px*var(--sq));padding:12px;outline:0}
@@ -29,10 +31,13 @@ button{font:inherit;color:var(--tekst);background:var(--kaart2);border:1px solid
 button:active{transform:scale(.97)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.5}
-.rol{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}.rol::-webkit-scrollbar{display:none}
-.rol button{flex:none}
-#emoji button{width:44px;padding:0;font-size:22px}
-#kleuren button{width:44px;padding:0;display:grid;place-items:center}
+.rol{display:grid;gap:8px;padding:4px 0}
+#emoji{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}#emoji button{padding:0;font-size:22px}
+#kleuren{grid-template-columns:repeat(4,1fr)}#kleuren button{padding:0;display:grid;place-items:center}
+#stijlen{grid-template-columns:repeat(3,1fr)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:16px 0 4px;padding:4px;background:var(--kaart);border:1px solid var(--lijn);border-radius:calc(14px*var(--sq))}
+.tabs button{border:0;background:none;color:var(--mut);font-weight:600}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--op-acc)}
 #kleuren i{width:22px;height:22px;border-radius:50%;corner-shape:round}
 button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .hoofd{width:100%;min-height:54px;margin-top:16px;background:var(--acc);color:var(--op-acc);border:0;font-weight:600}
@@ -43,7 +48,8 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
 .stem b{display:block;font-size:19px;margin:2px 0 12px}.stem div{display:grid;gap:8px}
 .stem button{display:flex;justify-content:space-between;min-height:52px;background:linear-gradient(90deg,#ffb02040 var(--p,0%),var(--kaart2) var(--p,0%))}
 .stem button+button{background:linear-gradient(90deg,#46b4ff40 var(--p,0%),var(--kaart2) var(--p,0%))}
-#melding{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(16px*var(--sq));padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 32px #000c}
+#melding{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;background:var(--kaart2);border:1px solid var(--rand);border-radius:calc(16px*var(--sq));padding:14px 16px;display:flex;gap:12px;align-items:center}
+#melding span{flex:1}#melding button{flex:none}
 #melding i{width:10px;height:10px;border-radius:50%;corner-shape:round;background:var(--acc);flex:none}
 #melding.ok i{background:var(--ok)}#melding.fout i{background:var(--fout)}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
@@ -56,11 +62,18 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
   <p id="uit" class="mut" role="alert" style="color:var(--fout);margin-top:12px" hidden></p>
   <section id="stem" class="stem" aria-live="polite" hidden><p class="mut" id="stemKop"></p><b id="stemVraag"></b><div><button type="button" data-k="0"></button><button type="button" data-k="1"></button></div></section>
 
+  <div id="alles">
+  <div class="tabs" role="tablist" aria-label="Wat wil je sturen?">
+    <button type="button" role="tab" id="tabT" aria-controls="vakT" aria-selected="true">Tekst</button>
+    <button type="button" role="tab" id="tabA" aria-controls="vakA" aria-selected="false">Animatie</button>
+  </div>
+  <div id="vakT" role="tabpanel" aria-labelledby="tabT">
   <div class="paneel"><canvas id="voorbeeld" width="640" height="320" role="img" aria-label="Voorbeeld van je tekst op de lichtkrant"></canvas></div>
   <form id="vorm">
     <label class="veld" for="tekst">Je tekst</label>
     <textarea id="tekst" maxlength="60" placeholder="Gelukkig nieuwjaar!"></textarea>
     <div class="teller" id="teller">0 / 60</div>
+    <button class="hoofd" id="stuur" style="margin:8px 0 16px">Zet op de lichtkrant</button>
     <div class="rol" id="emoji" role="group" aria-label="Plaatje toevoegen"></div>
     <label class="veld" id="kl">Kleur</label>
     <div class="rol" id="kleuren" role="group" aria-labelledby="kl"></div>
@@ -68,13 +81,15 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
     <div class="rol" id="stijlen" role="group" aria-labelledby="sl"></div>
     <label class="veld" for="naam">Je naam (mag leeg)</label>
     <input id="naam" maxlength="16" autocomplete="given-name">
-    <button class="hoofd" id="stuur">Zet op de lichtkrant</button>
   </form>
-
-  <h2>Animaties</h2>
+  </div>
+  <div id="vakA" role="tabpanel" aria-labelledby="tabA" hidden>
+  <p class="mut" style="margin:12px 0">Tik op een animatie. Hij speelt één keer.</p>
   <div class="vak" id="anims"></div>
+  </div>
+  </div>
 </main>
-<div id="melding" role="status" hidden><i></i><span></span></div>
+<div id="melding" role="status" hidden><i class="rond"></i><span></span><button type="button" id="weg" hidden>Annuleer</button></div>
 <script>
 const $=s=>document.querySelector(s);
 const el=(t,o={})=>Object.assign(document.createElement(t),o);
@@ -84,38 +99,89 @@ const STIJL=["Gewoon","Typen","Golven","Branden","Pixels"];
 // nummer van het effect, naam, soort beweging voor het plaatje op de knop
 const ANIM=[[0,"Vuurwerk","knal"],[1,"Confetti","val"],[2,"Ballonnen","stijg"],[9,"Hartjes","hart"],[10,"Regenboog","boog"],[5,"Disco","disco"],[22,"Stuiteren","spring"],[3,"Plaatjesregen","plaatjes"],[4,"Sterren","twinkel"],[7,"Sneeuw","sneeuw"],[13,"Glitter","twinkel"],[6,"Bubbels","bubbel"],[11,"Optocht","rij"],[12,"Helikopter","heli"],[14,"Raket","raket"],[15,"Ufo","ufo"],[16,"Vissen","zwem"],[17,"Vlinders","vlinder"],[18,"Kringen","ring"],[19,"Matrix","matrix"],[20,"Vuur","vuur"]];
 let kleur=KLEUR[1][0],stijl=0;
+const her=e=>window.squircle&&squircle.opnieuw(e);  // hoeken opnieuw tekenen (iPhone), na een andere rand of achtergrond
 
 function keuze(vak,lijst,maak,kies){
   lijst.forEach((w,i)=>{const b=el("button",{type:"button"});maak(b,w,i);b.setAttribute("aria-pressed",i===0);
-    b.onclick=()=>{vak.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));kies(w,i)};vak.append(b)});
+    b.onclick=()=>{vak.querySelectorAll("button").forEach(x=>{x.setAttribute("aria-pressed",x===b);her(x)});kies(w,i)};vak.append(b)});
 }
-keuze($("#kleuren"),[KLEUR[1],KLEUR[0],...KLEUR.slice(2)],(b,[k,n])=>{const i=el("i");i.style.background=k==="regenboog"?"conic-gradient(red,#fd0,#3d5,#4cf,#a4f,red)":k;b.append(i);b.setAttribute("aria-label",n)},([k])=>{kleur=k;teken()});
-keuze($("#stijlen"),STIJL,(b,n)=>b.textContent=n,(n,i)=>stijl=i);
+keuze($("#kleuren"),[KLEUR[1],KLEUR[0],...KLEUR.slice(2)],(b,[k,n])=>{const i=el("i",{className:"rond"});i.style.background=k==="regenboog"?"conic-gradient(red,#fd0,#3d5,#4cf,#a4f,red)":k;b.append(i);b.setAttribute("aria-label",n)},([k])=>{kleur=k;begin()});
+keuze($("#stijlen"),STIJL,(b,n)=>b.textContent=n,(n,i)=>{stijl=i;begin()});
 for(const p of PLAATJES){const b=el("button",{type:"button",textContent:p});b.setAttribute("aria-label","Voeg "+p+" toe");
-  b.onclick=()=>{const t=$("#tekst");if(t.value.length+p.length<=60){t.value+=p;teken()}};$("#emoji").append(b)}
+  b.onclick=()=>{const t=$("#tekst");if(t.value.length+p.length<=60){t.value+=p;begin()}};$("#emoji").append(b)}
 
-// ---------- voorbeeld: tekst op 128 x 64 punten
-const klein=el("canvas",{width:128,height:64}),kc=klein.getContext("2d",{willReadFrequently:true});
-const vc=$("#voorbeeld").getContext("2d");
-function teken(){
-  const t=$("#tekst").value;$("#teller").textContent=t.length+" / 60";
-  kc.clearRect(0,0,128,64);kc.textAlign="center";kc.textBaseline="middle";kc.font="bold 15px monospace";
-  const regels=[""];
-  for(const w of (t.trim()||"Jouw tekst").split(/\s+/)){const r=regels[regels.length-1],n=r?r+" "+w:w;
-    if(kc.measureText(n).width<=126||!r)regels[regels.length-1]=n;else regels.push(w)}
-  const r=regels.slice(0,4);
-  r.forEach((s,i)=>{const y=32+(i-(r.length-1)/2)*15;
-    if(kleur==="regenboog"){const g=kc.createLinearGradient(8,0,120,0);["#f33","#fd0","#3d5","#4cf","#a4f"].forEach((c,j)=>g.addColorStop(j/4,c));kc.fillStyle=g}else kc.fillStyle=kleur;
-    kc.fillText(s,64,y,126)});
-  const d=kc.getImageData(0,0,128,64).data;
-  vc.fillStyle="#050507";vc.fillRect(0,0,640,320);
-  for(let y=0;y<64;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,a=d[i+3];
-    vc.fillStyle=a>100?`rgb(${d[i]},${d[i+1]},${d[i+2]})`:"#141418";vc.fillRect(x*5+1,y*5+1,3,3)}
+// ---------- voorbeeld: dezelfde letters, maten en bewegingen als op de lichtkrant (128 x 64 punten)
+const FONT="000000000000005f00000007000700147f147f14242a7f2a12231308646236495620500008070300001c2241000041221c002a1c7f1c2a08083e080800807030000808080808000060600020100804023e5149453e00427f400072494949462141494d331814127f1027454545393c4a49493141211109073649494936464949291e0000140000004034000000081422411414141414004122140802015909063e415d594e7c1211127c7f494949363e414141227f4141413e7f494949417f090909013e414151737f0808087f00417f41002040413f017f081422417f404040407f021c027f7f0408107f3e4141413e7f090909063e4151215e7f09192946264949493203017f01033f4040403f1f2040201f3f4038403f631408146303047804036159494d43007f4141410204081020004141417f04020102044040404040000307080020545478407f284444383844444428384444287f385454541800087e090218a4a49c787f0804047800447d40002040403d007f1028440000417f40007c047804787c080404783844444438fc1824241818242418fc7c08040408485454542404043f44243c4040207c1c2040201c3c4030403c44281028444c9090907c4464544c440008364100000077000000413608000201020402";
+const PAL={"R":"#e61923","r":"#96000f","O":"#ff7800","Y":"#ffc800","N":"#964b14","G":"#28c832","g":"#00781e","B":"#2864ff","b":"#6ebeff","W":"#ebebeb","S":"#8c8c9b","P":"#ff64b4","V":"#aa46ff"};
+const PIX=[[".RR.RR.","RRRRRRR","RRRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."],[".YYYYY.","YYYYYYY","YY.Y.YY","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."],[".YYYYY.","YYYYYYY","Y..Y..Y","bYYYYYb","b.....b","YY...YY",".YYYYY."],[".YYYYY.","RYRYRYR","RRRYRRR","YRYYYRY","Y.YYY.Y","YY...YY",".YYYYY."],[".YYYYY.","YYYYYYY","BBBBBBB","YBBYBBY","Y.YYY.Y","YY...YY",".YYYYY."],[".YYYYY.","YYYYYYY","YY.Y..Y","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."],["..Y....","..YY...",".YYY...","BYYYYYY","BYYYYY.","BYYYYYY","BYYYYY."],[".P..V.Y","...Y...","Y.G..B.","..OO..P",".OOO...","OOO.G..","OO....."],[".Y.Y.Y.",".W.W.W.","PPPPPPP","WPWPWPW","NNNNNNN","NNNNNNN","SSSSSSS"],[".R...R.","..R.R..","BBBRBBB","BBBRBBB","RRRRRRR","BBBRBBB","BBBRBBB"],["...Y...","...Y...","YYYYYYY",".YYYYY.","..YYY..",".YY.YY.",".Y...Y."],["...R...","..RR...","..ROR.R",".RROORR","RROYYOR","ROYYYOR",".ROYOR."],["NNNNNNN","YRYYYRY",".YYYRY.",".YRYYY.","..YRY..","...Y...","......."],[".WW.WW.","WWWWWWW","WW...WW",".W...W.","WWW.WWW","WWWWWWW",".WW.WW."],["NN...NN","NWWWWWN","NW.W.WN",".WWWWW.",".WW.WW.","..WPW..","...P..."],["..VVVVV","..V...V","..V...V","..V...V","VVV.VVV","VVV.VVV","......."],["..YYY..",".YY....","YY.....","YY.....","YY.....",".YY....","..YYY.."],["..RRR..",".ROOOR.","ROYYYOR","OYG.GYO","YGB.BGY","GB...BG","B.....B"],["Y..Y..Y",".Y...Y.","..OOO..","YYOOOYY","..OOO..",".Y...Y.","Y..Y..Y"],["...b...",".b.b.b.","..bbb..","bbbWbbb","..bbb..",".b.b.b.","...b..."],["....YY.","...YY..","..YY...",".YYYYY.","...YY..","..YY...",".YY...."],[".B.R...","YYYYYY.","YYRYYbY","YRRRYbY","YYRYYYY","YYYYYYY",".S...S."],["SSSSSB.","RRRRRR.","RRRRRbb","RRRRRbR","WWWWWWW","RRRRRRR",".S...S."],["..BR...",".WWWWW.",".WbWbW.","WWWWWWW","BBBBRRR","WWWWWWW",".S...S."],["SSSSSSS","...S...","..YYYY.","Y.YYbbY","YYYYYYY","..YYYY.",".SSSSS."],["...Y...","..YYY..",".YYYYY.",".YYYYY.",".YYYYY.","YYYYYYY","...O..."]];
+const vc=$("#voorbeeld").getContext("2d"),uit=el("canvas",{width:640,height:320}),uc=uit.getContext("2d");
+uc.fillStyle="#050507";uc.fillRect(0,0,640,320);uc.fillStyle="#141418";
+for(let y=0;y<64;y++)for(let x=0;x<128;x++)uc.fillRect(x*5+1,y*5+1,3,3);
+const punt=(x,y,k)=>{if(x>=0&&x<128&&y>=0&&y<64){vc.fillStyle=k;vc.fillRect(x*5+.5,y*5+.5,4,4)}};
+// tekst naar tekens: een nummer voor een plaatje, anders een letter zonder accent
+function tekens(t){
+  const uitk=[];
+  for(const c of t.replace(/\uFE0F/g,"")){
+    const p=PLAATJES.indexOf(c);if(p>=0){uitk.push(p);continue}
+    for(const d of c.normalize("NFD")){const n=d.charCodeAt(0);if(d==="\n"||n>31&&n<127)uitk.push(d);else if(n<0x300||n>0x36F)uitk.push("?")}
+  }
+  return uitk;
 }
-$("#tekst").oninput=teken;teken();
-
+const breed=(r,sz)=>r.reduce((s,c)=>s+(typeof c==="number"?8:6)*sz,0)-sz;
+function opmaak(l){
+  for(const sz of [3,2]){
+    const max=Math.floor((64+sz)/(8*sz)),regels=[[]];let past=true,woord=[];
+    for(const c of [...l," "]){
+      if(c!==" "&&c!=="\n"){woord.push(c);continue}
+      if(woord.length){
+        if(breed(woord,sz)>128||woord.length>21){past=false;break}
+        const r=regels[regels.length-1],samen=r.length?[...r," ",...woord]:woord;
+        if(samen.length<=21&&breed(samen,sz)<=128)regels[regels.length-1]=samen;else regels.push(woord);
+        woord=[];
+      }
+      if(c==="\n")regels.push([]);
+    }
+    while(regels.length&&!regels[regels.length-1].length)regels.pop();
+    if(past&&regels.length&&regels.length<=max)return{sz,regels};
+  }
+  return{sz:2,regels:[l.map(c=>c==="\n"?" ":c)],schuif:true};
+}
+function letter(c,x,y,sz,k){
+  const blok=(i,j,kl)=>{for(let a=0;a<sz;a++)for(let b=0;b<sz;b++)punt(x+i*sz+a,y+j*sz+b,kl)};
+  if(typeof c==="number"){PIX[c].forEach((r,j)=>[...r].forEach((p,i)=>PAL[p]&&blok(i,j,PAL[p])));return}
+  const n=(c.charCodeAt(0)-32)*10;
+  for(let i=0;i<5;i++){const b=parseInt(FONT.substr(n+i*2,2),16);for(let j=0;j<8;j++)if(b>>j&1)blok(i,j,typeof k==="function"?k(y+j*sz):k)}
+}
+let start=0,opm;
+function begin(){
+  const t=$("#tekst").value;$("#teller").textContent=t.length+" / 60";
+  opm=opmaak(tekens(t.trim()||"Jouw tekst"));start=performance.now();teken();
+}
+function teken(){
+  const nu=performance.now()-start,{sz,regels,schuif}=opm,totaal=regels.reduce((s,r)=>s+r.length,0);
+  vc.drawImage(uit,0,0);
+  const h=regels.length*8*sz-sz,y0=schuif?25:Math.floor((64-h)/2);
+  const tot=stijl===1&&!schuif?Math.floor(nu%(totaal*85+2500)/85):999;
+  let idx=0;
+  regels.forEach((r,n)=>{
+    let x=schuif?128-Math.floor(nu/30%(breed(r,sz)+144)):Math.floor((128-breed(r,sz))/2);
+    for(const c of r){
+      if(idx>=tot)break;
+      let y=y0+n*8*sz,k=kleur;
+      if(kleur==="regenboog")k=`hsl(${(idx*25+nu/12)%360} 100% 55%)`;
+      if(stijl===2)y+=Math.round(Math.sin(nu/250+idx*.75)*3);
+      if(stijl===3)k=p=>["#ff2800","#ff7800","#ffdc28"][p<y+3*sz?0:p<y+5*sz?1:2];
+      letter(c,x,y,sz,k);
+      x+=(typeof c==="number"?8:6)*sz;idx++;
+    }
+  });
+  if(stijl===3)for(let x=0;x<128;x++){const v=1+Math.floor(h2(x,Math.floor(nu/90))*(y0+h<=52?8:3));for(let j=0;j<v;j++)punt(x,63-j,j<2?"#ffbe00":j<5?"#ff6e00":"#d22000")}
+  if(stijl===4){const f=1-(nu%4000)/1800;if(f>0){vc.fillStyle="#141418";for(let y=0;y<64;y++)for(let x=0;x<128;x++)if(h2(x,y)<f*f)vc.fillRect(x*5,y*5,5,5)}}
+}
+$("#tekst").oninput=begin;
 // ---------- plaatjes op de knoppen: 24 x 12 punten
 const KL=["#f33","#fb0","#3d5","#48f","#c4f","#fff","#f70","#f5b"];
+function h2(a,b){return h(a,b)}
 const h=(a,b)=>((Math.sin(a*91.7+b*47.3)*4375.5)%1+1)%1;
 function beeld(c,soort,t){
   const p=(x,y,k)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<24&&y>=0&&y<12){c.fillStyle=k;c.fillRect(x*4,y*4,3,3)}};
@@ -146,12 +212,22 @@ function beeld(c,soort,t){
 }
 const knoppen=ANIM.map(([nr,naam,soort])=>{const b=el("button",{type:"button"}),c=el("canvas",{width:96,height:48});c.setAttribute("aria-hidden","true");b.append(c,el("span",{textContent:naam}));b.onclick=()=>stuur({effect:nr},naam);$("#anims").append(b);return [c.getContext("2d"),soort]});
 const stil=matchMedia("(prefers-reduced-motion:reduce)").matches;
-function lus(){const t=stil?1.3:performance.now()/1000;knoppen.forEach(([c,s])=>beeld(c,s,t));if(!stil)setTimeout(()=>requestAnimationFrame(lus),90)}
-lus();
+function lus(){
+  const t=stil?1.3:performance.now()/1000;
+  if(!$("#vakA").hidden)knoppen.forEach(([c,s])=>beeld(c,s,t));
+  if(!$("#vakT").hidden&&(stijl||opm.schuif||kleur==="regenboog")&&!stil)teken();
+  if(!stil)setTimeout(()=>requestAnimationFrame(lus),90)
+}
+begin();lus();
+for(const [t,v] of [["#tabT","#vakT"],["#tabA","#vakA"]])$(t).onclick=()=>{
+  for(const [a,b] of [["#tabT","#vakT"],["#tabA","#vakA"]]){$(a).setAttribute("aria-selected",a===t);$(b).hidden=b!==v;her($(a))}
+  if(stil)knoppen.forEach(([c,s])=>beeld(c,s,1.3));
+};
 
 // ---------- versturen en volgen
 let volg=0,klok=0;
-function zeg(t,soort){const m=$("#melding");m.hidden=!t;m.className=soort||"";m.querySelector("span").textContent=t}
+function zeg(t,soort,kan){const m=$("#melding");m.hidden=!t;m.className=soort||"";m.querySelector("span").textContent=t;$("#weg").hidden=!kan;if(t)her(m)}
+const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
 async function vraag(data){
   const ac=new AbortController(),w=setTimeout(()=>ac.abort(),9000);
   try{
@@ -165,23 +241,28 @@ function stemToon(s){
   $("#stemVraag").textContent=v.q;
   $("#stem").querySelectorAll("button").forEach((b,i)=>{const n=i?v.nb:v.na,som=v.na+v.nb;
     b.replaceChildren(el("span",{textContent:i?v.b:v.a}),el("span",{textContent:n}));
-    b.style.setProperty("--p",(som?n*100/som:0)+"%");b.setAttribute("aria-pressed",v.mijn===i);b.disabled=!v.open});
+    b.style.setProperty("--p",(som?n*100/som:0)+"%");b.setAttribute("aria-pressed",v.mijn===i);b.disabled=!v.open;her(b)});
 }
 $("#stem").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
   try{const s=await vraag({stem:b.dataset.k});if(s.ok)stemToon(s);else zeg(s.fout,"fout")}catch(e){zeg("Geen verbinding. Zit je op dezelfde wifi?","fout")}});
-function stand(s){$("#uit").hidden=!!s.aan;$("#uit").textContent="Het gastenportaal staat nu uit.";stemToon(s)}
+function stand(s){$("#uit").hidden=!!s.aan;$("#uit").textContent="Het gastenportaal staat nu uit. Vraag de bewoner om het aan te zetten.";$("#alles").hidden=!s.aan;stemToon(s)}
 function toon(s){
   stand(s);
   if(s.plek<0){zeg("Klaar. Stuur gerust nog iets.","ok");volg=0;setTimeout(()=>{if(!volg)zeg("")},4000);return}
   if(s.plek===0)zeg("Nu op de lichtkrant!","ok");
-  else if(s.bezet)zeg("Even wachten: eerst een melding. Daarna ben jij aan de beurt.");
-  else zeg(s.plek===1?"Je bent de volgende.":"Er staan er "+(s.plek-1)+" voor je.");
+  else if(s.bezet)zeg("Even wachten: "+(WACHT[s.bezet]||WACHT[4])+". Daarna ben jij aan de beurt.","",true);
+  else zeg(s.plek===1?"Je bent de volgende.":"Er staan er "+(s.plek-1)+" voor je.","",true);
   clearTimeout(klok);klok=setTimeout(kijk,2500);
 }
 async function kijk(){
   if(!volg)return;
   try{toon(await vraag())}catch(e){zeg("Geen verbinding. Zit je op dezelfde wifi?","fout");klok=setTimeout(kijk,4000)}
 }
+$("#weg").onclick=async()=>{
+  const nr=volg;clearTimeout(klok);volg=0;
+  try{await vraag({weg:nr});zeg("Geannuleerd.","ok");setTimeout(()=>{if(!volg)zeg("")},3000)}
+  catch(e){volg=nr;zeg("Geen verbinding. Probeer het opnieuw.","fout",true);klok=setTimeout(kijk,4000)}
+};
 let bezig=false;
 async function stuur(data){
   if(bezig)return;bezig=true;clearTimeout(klok);zeg("Versturen...");
@@ -196,6 +277,40 @@ $("#vorm").onsubmit=e=>{e.preventDefault();const t=$("#tekst").value.trim();
   stuur({tekst:t,naam:$("#naam").value.trim(),kleur,stijl})};
 const kijkStand=()=>{if(!document.hidden&&!volg)vraag().then(stand).catch(()=>{})};
 kijkStand();setInterval(kijkStand,8000);
+</script>
+<script>
+/* Squircle-hoeken overal. Chrome en Edge doen het met corner-shape in CSS; voor Safari en Firefox tekent dit script dezelfde vorm.
+   CSS: *,::before,::after{corner-shape:squircle}  .rond{corner-shape:round}   Echte cirkels (50%) blijven rond.
+   Een schaduw op het element zelf valt in Safari weg: zet die als filter:drop-shadow op de ouder. */
+if (!CSS.supports("corner-shape", "squircle")) {
+  const N = 12, bocht = Array.from({ length: N + 1 }, (_, i) => { const a = i / N * Math.PI / 2; return [1 - Math.sqrt(Math.cos(a)), 1 - Math.sqrt(Math.sin(a))]; }); // superellipse met macht 4
+  const pad = (w, h, r, d = 0) => { const p = [], z = (x, y) => p.push((x + d).toFixed(2) + " " + (y + d).toFixed(2));
+    for (const [a, b] of bocht) z(a * r[0], b * r[0]);                             // van links naar boven
+    for (const [a, b] of bocht) z(w - b * r[1], a * r[1]);
+    for (const [a, b] of bocht) z(w - a * r[2], h - b * r[2]);
+    for (const [a, b] of bocht) z(b * r[3], h - a * r[3]);
+    return "M" + p.join("L") + "Z"; };
+  const vorm = el => { const oud = el.style.transition; el.style.transition = "none"; teken(el); void el.offsetWidth; el.style.transition = oud; }; // zonder dit leest een kleur die nog onderweg is als doorzichtig (Firefox)
+  const teken = el => {
+    el.style.borderRadius = el.style.clipPath = el.style.borderColor = el.style.backgroundImage = el.style.backgroundSize = el.style.backgroundRepeat = el.style.backgroundOrigin = el.style.backgroundPosition = "";
+    const w = el.offsetWidth, h = el.offsetHeight, c = getComputedStyle(el); if (!w || !h) return;
+    let r = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(k => parseFloat(c["border" + k + "Radius"]) || 0);
+    if (!r.some(Boolean)) return el.classList.remove("sq");
+    const f = Math.min(1, w / Math.max(r[0] + r[1], r[2] + r[3], 1), h / Math.max(r[0] + r[3], r[1] + r[2], 1)); r = r.map(x => x * f);
+    const rand = parseFloat(c.borderTopWidth) || 0, kleur = c.borderTopColor;
+    if (rand && c.borderTopStyle === "solid") { // rand als getekende lijn, anders knipt de vorm hem in de hoeken weg
+      const lijn = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><path d='${pad(w - rand, h - rand, r.map(x => Math.max(0, x - rand / 2)), rand / 2)}' fill='none' stroke='${kleur}' stroke-width='${rand}'/></svg>`, oud = c.backgroundImage;
+      const s = el.style, heeft = oud !== "none"; s.backgroundSize = "100% 100%" + (heeft ? "," + c.backgroundSize : ""); s.backgroundPosition = "0 0" + (heeft ? "," + c.backgroundPosition : ""); s.backgroundRepeat = "no-repeat" + (heeft ? "," + c.backgroundRepeat : ""); s.backgroundOrigin = "border-box" + (heeft ? ",padding-box" : "");
+      s.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(lijn)}")` + (heeft ? "," + oud : ""); s.borderColor = "transparent";
+    }
+    el.style.clipPath = `path("${pad(w, h, r)}")`; el.style.borderRadius = "0"; el.classList.add("sq");
+  };
+  const st = document.createElement("style"); st.textContent = ".sq:focus-visible{outline:3px solid currentColor!important;outline-offset:-6px!important}"; document.head.append(st);
+  const kijk = new ResizeObserver(l => l.forEach(e => vorm(e.target)));
+  const zoek = d => { for (const el of d.querySelectorAll("*")) { const c = getComputedStyle(el); if (el.closest("svg,.rond") || c.clipPath !== "none" || c.borderTopLeftRadius === "50%" || (!parseFloat(c.borderTopLeftRadius) && !parseFloat(c.borderBottomLeftRadius))) continue; kijk.observe(el, { box: "border-box" }); } };
+  zoek(document); window.squircle = zoek; zoek.opnieuw = vorm; // roep squircle(element) aan voor later toegevoegde delen; verandert een randkleur of achtergrond later: squircle.opnieuw(el)
+  addEventListener("change", e => { if (e.target.matches?.(".sq")) vorm(e.target); });
+}
 </script>
 </body>
 </html>
