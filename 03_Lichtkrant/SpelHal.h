@@ -15,7 +15,7 @@ static uint16_t spelVersie;
 static uint8_t spelPauze, spelFaseWas;
 static bool spelWeg = false;
 static const char *const SPEL_NAMEN[SP_AANTAL] = {"Snake", "Tetris", "Kruisje rondje", "Kamertje verhuren", "Vier op een rij",
-                                                 "Reactietest", "Flappy Yuki", "Kleurenreeks", "Galgje", "Zeeslag"};
+                                                 "Reactietest", "Flappy Yuki", "Kleurenreeks", "Galgje", "Zeeslag", "Snake met twee"};
 
 static int spelReden() {
   if (noodToon >= 0 || heeftHuidig) return GR_MELDING;
@@ -87,7 +87,7 @@ static void spelBericht(int i, const char *t) {  // van een telefoon (in loop)
   spelInvoer = nu;
   if (t[0] == 'x') spelWeg = true;
   else if (spelPauze) return;
-  else if (t[0] == 'r') spel->toets(t[1]);
+  else if (t[0] == 'r') spel->toets(t[1], wie);
   else if (t[0] == 'z') spel->zet(wie, atoi(t + 1), nu);
   else if (t[0] == 'w') spel->woordIn(wie, t + 1);
   else if (t[0] == 's' && spel->fase == SF_KLAAR && (spel->spelers() < 2 || (spelErIs(0) && spelErIs(1)))) spel->start(nu);

@@ -740,6 +740,16 @@ static void testAftel() {
 static void testSpel() {
   static Scherm g;
   static Spel s;
+  // Snake met twee (5.88): wie niet stuurt, botst; willekeurig sturen eindigt altijd
+  s.begin(SP_DUEL, 5); s.start(0);
+  for (uint32_t x = 0; x < 30000 && s.fase != SF_KLAAR; x += 20) s.stap(&g, x, false);
+  CHECK(s.fase == SF_KLAAR && s.winnaar >= 1 && s.winnaar <= 3);
+  for (int z = 1; z < 400; z++) {
+    s.begin(SP_DUEL, z); s.start(0);
+    uint32_t x = 0, r = z;
+    for (int i = 0; i < 20000 && s.fase != SF_KLAAR; i++) { x += 70; r = r * 1103515245u + 12345; if (i % 3 == 0) s.toets("urdl"[(r >> 16) % 4], (r >> 20) & 1); s.stap(&g, x, i % 101 == 0); }
+    CHECK(s.fase == SF_KLAAR);
+  }
   s.begin(SP_KRUISJE, 7); s.start(1000);
   uint8_t a = s.beurt;
   CHECK(!s.zet(a ^ 1, 0));  // niet aan de beurt

@@ -35,8 +35,12 @@ button:disabled{opacity:.5}
 #emoji{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}#emoji button{padding:0;font-size:22px}
 #kleuren{grid-template-columns:repeat(4,1fr)}#kleuren button{padding:0;display:grid;place-items:center}
 #stijlen{grid-template-columns:repeat(3,1fr)}
+.kies{display:block;padding:14px;margin-top:12px;text-align:center;font-weight:600;border:1px dashed var(--rand);border-radius:calc(14px*var(--sq));cursor:pointer}
+.kies:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.kies input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.keus{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .naarspel{display:block;margin-top:16px;padding:14px;text-align:center;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:calc(14px*var(--sq));text-decoration:none}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:16px 0 4px;padding:4px;background:var(--kaart);border:1px solid var(--lijn);border-radius:calc(14px*var(--sq))}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:16px 0 4px;padding:4px;background:var(--kaart);border:1px solid var(--lijn);border-radius:calc(14px*var(--sq))}
 .tabs button{border:0;background:none;color:var(--mut);font-weight:600}
 .tabs button[aria-selected=true]{background:var(--acc);color:var(--op-acc)}
 #kleuren i{width:22px;height:22px;border-radius:50%;corner-shape:round}
@@ -59,7 +63,7 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
 <body>
 <main>
   <h1>Zet iets op de lichtkrant</h1>
-  <p class="mut">Typ een tekst of tik op een animatie. Meldingen van de hulpdiensten gaan altijd voor.</p>
+  <p class="mut">Typ een tekst, kies een foto of tik op een animatie. Meldingen van de hulpdiensten gaan altijd voor.</p>
   <p id="uit" class="mut" role="alert" style="color:var(--fout);margin-top:12px" hidden></p>
 
   <div id="alles">
@@ -71,6 +75,7 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
   <div class="tabs" role="tablist" aria-label="Wat wil je sturen?">
     <button type="button" role="tab" id="tabT" aria-controls="vakT" aria-selected="true">Tekst</button>
     <button type="button" role="tab" id="tabA" aria-controls="vakA" aria-selected="false">Animatie</button>
+    <button type="button" role="tab" id="tabF" aria-controls="vakF" aria-selected="false">Foto</button>
   </div>
   <div id="vakT" role="tabpanel" aria-labelledby="tabT">
   <div class="paneel"><canvas id="voorbeeld" width="640" height="320" role="img" aria-label="Voorbeeld van je tekst op de lichtkrant"></canvas></div>
@@ -85,6 +90,12 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
     <label class="veld" id="sl">Hoe het verschijnt</label>
     <div class="rol" id="stijlen" role="group" aria-labelledby="sl"></div>
   </form>
+  </div>
+  <div id="vakF" role="tabpanel" aria-labelledby="tabF" hidden>
+  <div class="paneel"><canvas id="fvoor" width="128" height="64" role="img" aria-label="Voorbeeld van je foto op de lichtkrant"></canvas></div>
+  <label class="kies"><span id="fkies">Kies een foto</span><input type="file" id="fbestand" accept="image/*"></label>
+  <div class="keus" id="fvorm" role="group" aria-label="Hoe de foto past" hidden></div>
+  <button type="button" class="hoofd" id="fstuur" disabled>Zet op de lichtkrant</button>
   </div>
   <div id="vakA" role="tabpanel" aria-labelledby="tabA" hidden>
   <p class="mut" style="margin:12px 0">Tik op een animatie. Hij speelt één keer.</p>
@@ -222,8 +233,9 @@ function lus(){
   if(!stil)setTimeout(()=>requestAnimationFrame(lus),90)
 }
 begin();lus();
-for(const [t,v] of [["#tabT","#vakT"],["#tabA","#vakA"]])$(t).onclick=()=>{
-  for(const [a,b] of [["#tabT","#vakT"],["#tabA","#vakA"]]){$(a).setAttribute("aria-selected",a===t);$(b).hidden=b!==v;her($(a))}
+const TABS=[["#tabT","#vakT"],["#tabA","#vakA"],["#tabF","#vakF"]];
+for(const [t,v] of TABS)$(t).onclick=()=>{
+  for(const [a,b] of TABS){$(a).setAttribute("aria-selected",a===t);$(b).hidden=b!==v;her($(a))}
   if(stil)knoppen.forEach(([c,s])=>beeld(c,s,1.3));
 };
 
@@ -237,14 +249,43 @@ function mijnNaam(){
 }
 $(".naarspel").onclick=e=>{if(!mijnNaam())e.preventDefault()};
 
+// ---------- foto: de telefoon maakt hem 128 x 64, twee bytes per lampje (RGB565, laagste byte eerst)
+let foto=null,heel=false,pakket=null;
+const fc=$("#fvoor").getContext("2d");
+function fotoMaak(){
+  if(!foto)return;
+  const N=4,c=el("canvas",{width:128*N,height:64*N}),x=c.getContext("2d",{willReadFrequently:true});
+  const s=(heel?Math.min:Math.max)(c.width/foto.width,c.height/foto.height),w=foto.width*s,h=foto.height*s;
+  x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);x.drawImage(foto,(c.width-w)/2,(c.height-h)/2,w,h);
+  const d=x.getImageData(0,0,c.width,c.height).data,uitF=fc.createImageData(128,64);
+  pakket=new Uint8Array(128*64*2);
+  for(let py=0;py<64;py++)for(let px=0;px<128;px++){
+    let r=0,g=0,b=0;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const p=((py*N+j)*c.width+px*N+i)*4;r+=d[p];g+=d[p+1];b+=d[p+2]}
+    r=Math.round(r/N/N*31/255);g=Math.round(g/N/N*63/255);b=Math.round(b/N/N*31/255);
+    const n=py*128+px,v=r<<11|g<<5|b;pakket[n*2]=v&255;pakket[n*2+1]=v>>8;
+    uitF.data.set([r*255/31,g*255/63,b*255/31,255],n*4);
+  }
+  fc.putImageData(uitF,0,0);
+}
+keuze($("#fvorm"),["Vul het scherm","Hele foto"],(b,n)=>b.textContent=n,(n,i)=>{heel=i===1;fotoMaak()});
+$("#fbestand").onchange=async e=>{
+  const bestand=e.target.files[0];e.target.value="";if(!bestand)return;
+  try{foto=await createImageBitmap(bestand)}catch(x){zeg("Deze foto kan ik niet openen. Kies een andere.","fout");return}
+  fotoMaak();$("#fvorm").hidden=false;$("#fstuur").disabled=false;$("#fkies").textContent="Andere foto";her($("#fstuur"));
+};
+$("#fstuur").onclick=()=>{if(pakket)stuur({foto:pakket})};
+
 // ---------- versturen en volgen
 let volg=0,klok=0;
 function zeg(t,soort,kan){const m=$("#melding");m.hidden=!t;m.className=soort||"";m.querySelector("span").textContent=t;$("#weg").hidden=!kan;if(t)her(m)}
 const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet","er wordt een spel gespeeld"];
 async function vraag(data){
-  const ac=new AbortController(),w=setTimeout(()=>ac.abort(),9000);
+  const ac=new AbortController(),w=setTimeout(()=>ac.abort(),data&&data.foto?20000:9000);
   try{
-    const r=await fetch("/api/gast"+(data?"":"?nr="+volg),data?{method:"POST",body:new URLSearchParams(data),signal:ac.signal}:{signal:ac.signal});
+    let pad="/api/gast"+(data?"":"?nr="+volg),body=data&&new URLSearchParams(data);
+    if(data&&data.foto){pad="/api/gast/foto?naam="+encodeURIComponent(data.naam);body=new FormData();body.append("f",new Blob([data.foto]),"f")}
+    const r=await fetch(pad,data?{method:"POST",body,signal:ac.signal}:{signal:ac.signal});
     return await r.json();
   }finally{clearTimeout(w)}
 }

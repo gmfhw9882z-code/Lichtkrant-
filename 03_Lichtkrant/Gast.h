@@ -15,7 +15,7 @@
 
 struct GastWens {
   uint32_t nr, ip;
-  uint8_t soort;    // 1 tekst, 2 animatie
+  uint8_t soort;    // 1 tekst, 2 animatie, 3 foto (5.88)
   uint8_t effect, emoji, stijl;
   char kleur[8];    // "#rrggbb" of "regenb." (= regenboog)
   char tekst[104];  // al omgezet naar de tekens van de lichtkrant
@@ -34,6 +34,45 @@ static struct { uint32_t ip, tijd; } gastIp[8];
 enum { GR_VRIJ, GR_MELDING, GR_NIEUWJAAR, GR_WEER, GR_BEZET, GR_SPEL };
 bool spelBezig();  // SpelHal.h
 void spelStoppen();
+bool tekenFoto();  // Extras2.h
+
+// ---------- foto's van gasten (5.88). Ze staan in de partitie "coredump": de bewaarde foto en de tekeningen van de bewoner blijven
+// staan, en het kost geen werkgeheugen. De eerste sector blijft leeg, dan ziet de ESP32 er geen crashverslag in. Er is plaats voor
+// een foto tegelijk. Een crash schrijft er overheen; dat mag, de rij is dan toch weg.
+#define TK_GASTFOTO (TK_VAKKEN + 1)
+#define GF_PIX 4096UL
+#define GF_LANG (128UL * 64 * 2)
+static size_t gfBinnen = 0;
+static const char *gfFout = nullptr;
+static char gastFotoNaam[24];
+static decltype(tekening) gastTekening;  // wat de bewoner liet zien voordat de foto kwam
+
+static const esp_partition_t *gfDeel() {
+  static const esp_partition_t *p = nullptr;
+  if (!p) p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr);
+  return p && p->size >= GF_PIX + GF_LANG ? p : nullptr;
+}
+static bool gfKlaarstaan() {  // wacht er al een foto, of is hij in beeld?
+  if (gastNu.soort == 3) return true;
+  for (int i = 0; i < gastAantal; i++)
+    if (gastRij[i].soort == 3) return true;
+  return false;
+}
+bool gastFotoBezig() { return gastNu.soort == 3; }
+void tekenGastFoto() {
+  uint16_t rij[128];
+  for (int y = 0; y < 64; y++) {
+    if (esp_partition_read(gfDeel(), GF_PIX + y * sizeof(rij), rij, sizeof(rij)) != ESP_OK) return;
+    for (int x = 0; x < 128; x++) if (rij[x]) scherm->drawPixel(x, y, rij[x]);
+  }
+  int b = tekstBreedte(gastFotoNaam, 1);
+  scherm->fillRect(0, 55, b + 3, 9, ZWART);
+  tekst(gastFotoNaam, 1, 56, 1, scherm->color565(230, 230, 230));
+}
+static void gastFotoWeg() {  // het scherm teruggeven, behalve als de bewoner intussen zelf iets liet zien
+  if (tekening.actief && tekening.vak == TK_GASTFOTO) { tekening = gastTekening; schermOpnieuw = true; }
+}
+
 static int gastReden() {
   if (noodToon >= 0 || heeftHuidig) return GR_MELDING;
   TijdNu t = tijdNu();  // de laatste twee minuten van het jaar zijn van het aftellen
@@ -48,6 +87,7 @@ bool gastMag(uint32_t nu) { return gastReden() == GR_VRIJ; }
 // De bewoner neemt het scherm over (eigen bericht, of stoppen): de gast is weg en er komt niets terug.
 void gastHost() {
   if (gastNu.soort == 1) gastNu.soort = 0;
+  if (gastNu.soort == 3) { gastFotoWeg(); gastNu.soort = 0; }
   gastPauzeTot = gastHostTot = millis() + GAST_HOST_MS;
   spelStoppen();
 }
@@ -58,7 +98,8 @@ static void gastStop(bool terug) {
   if (gastNu.soort == 1) {
     bericht = gastBewaard;
     schermOpnieuw = true;
-  } else if (effectAan && effectSoort == gastNu.effect) stopEffect();
+  } else if (gastNu.soort == 3) gastFotoWeg();
+  else if (effectAan && effectSoort == gastNu.effect) stopEffect();
   if (terug && gastAantal < GAST_RIJ) {
     memmove(gastRij + 1, gastRij, gastAantal * sizeof(GastWens));
     gastRij[0] = gastNu;
@@ -242,11 +283,20 @@ void gastStap(uint32_t nu) {
     gastNu.soort = 0;
     gastPauzeTot = gastAantal ? nu + 2000 : nu;
   }
+  if (gastNu.soort == 3 && (!tekening.actief || tekening.vak != TK_GASTFOTO)) {
+    if (tekening.vak == TK_GASTFOTO) { tekening = gastTekening; schermOpnieuw = true; }  // tijd om: terug naar wat er stond
+    gastNu.soort = 0;
+    gastPauzeTot = gastAantal ? nu + GAST_PAUZE_MS : nu;
+  }
   if (gastNu.soort || !gastAantal || qrTot || (int32_t)(nu - gastPauzeTot) < 0) return;
   if (gastRij[0].soort == 2) {
     if (effectAan) return;  // er speelt al een effect van de bewoner
     gastNu = gastRij[0];
     if (!startEffect(gastNu.effect, gastNu.emoji, 1)) { gastNu.soort = 0; gastPauzeTot = nu + 3000; return; }  // later nog eens
+  } else if (gastRij[0].soort == 3) {
+    gastNu = gastRij[0];
+    gastTekening = tekening;
+    startTekening(TK_GASTFOTO, GAST_TEKST_MS / 1000);
   } else {
     gastNu = gastRij[0];
     gastBewaard = bericht;
@@ -291,7 +341,7 @@ void tekenGastQr(bool alles) {
 // Onder een gasttekst blijft op oudjaarsavond het aftellen staan.
 void gastAftelStrook(bool alles) {
   static char vorige[24] = "";
-  if (!gastTekstBezig() || aftelNu() != 1) return;
+  if ((!gastTekstBezig() && !gastFotoBezig()) || aftelNu() != 1) return;
   if (!alles && !strcmp(vorige, aftelTekst)) return;
   kopie(vorige, aftelTekst, sizeof(vorige));
   scherm->fillRect(0, 55, 128, 9, ZWART);
@@ -333,6 +383,64 @@ static bool naamGoed(const char *s) {
   for (; *s; s++)
     if (isalnum((unsigned char)*s)) return true;
   return false;
+}
+
+// niet te snel achter elkaar vanaf dezelfde telefoon: geeft de plek in gastIp, of -1 als het nog te vroeg is
+static int gastIpPlek(uint32_t ip, uint32_t nu) {
+  int plek = 0;
+  for (int i = 0; i < 8; i++) {
+    if (gastIp[i].ip == ip) { plek = i; break; }
+    if (nu - gastIp[i].tijd > nu - gastIp[plek].tijd) plek = i;
+  }
+  return gastIp[plek].ip == ip && nu - gastIp[plek].tijd < GAST_WACHT_MS ? -1 : plek;
+}
+
+// POST /api/gast/foto?naam=..: 128x64 puntjes van twee bytes, door de telefoon op maat gemaakt. Meteen naar het flashgeheugen.
+void gastFotoDeel() {
+  HTTPUpload &u = server.upload();
+  const esp_partition_t *p = gfDeel();
+  if (u.status == UPLOAD_FILE_START) {
+    gfBinnen = 0;
+    gfFout = !inst.gasten ? "Het gastenportaal staat uit" : !p ? "Foto's kunnen niet op deze lichtkrant"
+             : gfKlaarstaan() ? "Er staat al een foto klaar. Probeer het zo weer" : nullptr;
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (gfFout) return;
+    size_t n = u.currentSize;
+    if (gfBinnen + n > GF_LANG) { gfFout = "Die foto is te groot"; return; }
+    for (size_t s = (gfBinnen + 4095) / 4096; s * 4096 < gfBinnen + n; s++)  // elke sector wissen vlak voor hij aan de beurt is
+      if (esp_partition_erase_range(p, GF_PIX + s * 4096, 4096) != ESP_OK) { gfFout = "Opslaan mislukt"; return; }
+    if (n && esp_partition_write(p, GF_PIX + gfBinnen, u.buf, n) != ESP_OK) { gfFout = "Opslaan mislukt"; return; }
+    gfBinnen += n;
+  } else if (u.status == UPLOAD_FILE_ABORTED) gfFout = "Afgebroken";
+}
+void apiGastFoto() {
+  uint32_t ip = (uint32_t)server.client().remoteIP(), nu = millis();
+  const char *fout = gfFout ? gfFout : gfBinnen != GF_LANG ? "Geen goede foto" : nullptr;
+  gfFout = nullptr;
+  gfBinnen = 0;
+  GastWens w;
+  memset(&w, 0, sizeof(w));
+  w.ip = ip;
+  w.soort = 3;
+  String naam = server.arg("naam");
+  naam.trim();
+  schoonTekst(w.tekst, naam.substring(0, 16), sizeof(w.kleur) * 3);
+  int plek = gastIpPlek(ip, nu);
+  if (!fout && !naamGoed(w.tekst)) fout = "Vul eerst je naam in";
+  if (!fout && plek < 0) fout = "Wacht even en probeer het dan opnieuw";
+  if (fout) { stuurFout(fout); return; }
+  xSemaphoreTake(slot, portMAX_DELAY);
+  if (gastAantal >= GAST_RIJ) {
+    xSemaphoreGive(slot);
+    stuurFout("De rij is vol. Probeer het over een minuut");
+    return;
+  }
+  gastIp[plek] = {ip, nu};
+  w.nr = ++gastNr;
+  kopie(gastFotoNaam, w.tekst, sizeof(gastFotoNaam));
+  gastRij[gastAantal++] = w;
+  gastAntwoord(w.nr, ip);
+  xSemaphoreGive(slot);
 }
 
 void apiGast() {
@@ -391,13 +499,8 @@ void apiGast() {
     for (int i = 1; hex && i < 7; i++) hex = isxdigit((unsigned char)k[i]);
     kopie(w.kleur, k == "regenboog" ? "regenb." : hex ? k.c_str() : "#ffffff", sizeof(w.kleur));
   }
-  // niet te snel achter elkaar vanaf dezelfde telefoon
-  int plek = 0;
-  for (int i = 0; i < 8; i++) {
-    if (gastIp[i].ip == ip) { plek = i; break; }
-    if (nu - gastIp[i].tijd > nu - gastIp[plek].tijd) plek = i;
-  }
-  if (gastIp[plek].ip == ip && nu - gastIp[plek].tijd < GAST_WACHT_MS) { stuurFout("Wacht even en probeer het dan opnieuw"); return; }
+  int plek = gastIpPlek(ip, nu);
+  if (plek < 0) { stuurFout("Wacht even en probeer het dan opnieuw"); return; }
   xSemaphoreTake(slot, portMAX_DELAY);
   if (gastAantal >= GAST_RIJ) {
     xSemaphoreGive(slot);
@@ -432,6 +535,7 @@ const Route ROUTES_GAST[] = {
   {"/gast", HTTP_GET, paginaGast, nullptr},
   {"/api/gast", HTTP_GET, apiGastStand, nullptr},
   {"/api/gast", HTTP_POST, apiGast, nullptr},
+  {"/api/gast/foto", HTTP_POST, apiGastFoto, gastFotoDeel},
   {"/api/gast/qr", HTTP_POST, apiGastQr, nullptr},
   {"/api/gast/leeg", HTTP_POST, apiGastLeeg, nullptr},
   {"/api/gast/boek", HTTP_GET, apiGastBoek, nullptr},

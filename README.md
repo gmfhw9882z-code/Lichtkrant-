@@ -9,6 +9,13 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.88: foto's van gasten en Snake met twee
+
+- Een gast kiest een foto op `/gast`. De foto staat 15 seconden op de lichtkrant, met de naam van de gast.
+- Je eigen bewaarde foto en tekeningen blijven staan.
+- Er kan een foto van een gast tegelijk klaarstaan.
+- Snake met twee: rood tegen blauw. Wie de muur of een slang raakt, verliest.
+
 ## Versie 5.87: zes spelletjes erbij
 
 - Vier op een rij, reactietest, Flappy Yuki, kleurenreeks, galgje en zeeslag.

@@ -1004,6 +1004,7 @@ void startTekening(int vak, long sec) {
 void tekenTekening(bool alles) {
   if (!alles) return;
   scherm->fillScreen(ZWART);
+  if (tekening.vak == TK_VAKKEN + 1) { tekenGastFoto(); return; }  // foto van een gast (Gast.h)
   if (tekening.vak == TK_FOTO) {
     if (!tekenFoto()) { tekening.actief = false; schermOpnieuw = true; }
     return;
