@@ -30,13 +30,16 @@ static uint32_t qrTot = 0;
 static struct { uint32_t ip, tijd; } gastIp[8];
 
 // Waarom mag een gast nu niet op het scherm? 0 = het mag. De gastenpagina zegt de reden erbij.
-enum { GR_VRIJ, GR_MELDING, GR_NIEUWJAAR, GR_WEER, GR_BEZET };
+enum { GR_VRIJ, GR_MELDING, GR_NIEUWJAAR, GR_WEER, GR_BEZET, GR_SPEL };
+bool spelBezig();  // SpelHal.h
+void spelStoppen();
 static int gastReden() {
   if (noodToon >= 0 || heeftHuidig) return GR_MELDING;
   TijdNu t = tijdNu();  // de laatste twee minuten van het jaar zijn van het aftellen
   if (feestTot || aftelTien() || (t.ok && t.maand == 12 && t.dag == 31 && t.uur == 23 && t.min >= 58)) return GR_NIEUWJAAR;
   if (kaartNu) return GR_WEER;
   if (!inst.gasten || info != I_GEEN || (apModus && instelschermNodig()) || otaBezig) return GR_BEZET;
+  if (spelBezig()) return GR_SPEL;
   return GR_VRIJ;
 }
 bool gastMag(uint32_t nu) { return gastReden() == GR_VRIJ; }
@@ -45,6 +48,7 @@ bool gastMag(uint32_t nu) { return gastReden() == GR_VRIJ; }
 void gastHost() {
   if (gastNu.soort == 1) gastNu.soort = 0;
   gastPauzeTot = millis() + GAST_HOST_MS;
+  spelStoppen();
 }
 
 // Stop wat er speelt. terug = vooraan in de rij, zodat het daarna opnieuw komt.

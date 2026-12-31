@@ -108,7 +108,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.83 (31 dec)"
+#define VERSIE "5.84 (31 dec)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -304,7 +304,10 @@ struct Opmaak {
   char r[8][22];
   bool schuif = false;
 };
-enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_VRIJ, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE, S_QR, S_STEM };
+enum Inhoud { S_RUST, S_MELDING, S_BERICHT, S_INSTELMODUS, S_INFO, S_FEEST, S_NOOD, S_EFFECT, S_VRIJ, S_KAART, S_TEKENING, S_MUZIEK, S_YUKI, S_BADGE, S_QR, S_STEM, S_SPEL };
+void spelLus();  // SpelHal.h
+bool spelZichtbaar();
+void tekenSpel(uint32_t nu, bool alles);
 
 // Staan verderop in dit bestand (de Arduino IDE regelt dit ook zelf, maar zo is het duidelijk)
 void gastHost();  // Gast.h
@@ -5869,6 +5872,7 @@ void wifiStap() {
 #include "Badges.h"   // versie 5.68: pixelmedailles
 #include "Horror.h"   // horrormomenten 's nachts (5.70)
 #include "Gast.h"     // gastenportaal (5.82)
+#include "SpelHal.h"  // spelletjes (5.84)
 
 // Logfilter (13 dec 02:45): core 4.0 drukt "esp_task_wdt_reset: task not found" af via de ROM-printf,
 // BINNEN een kritieke sectie (interrupts uit) en wachtend op de seriële poort: elke regel legt een kern ~5 ms
@@ -6027,6 +6031,7 @@ void setup() {
   server.collectHeaders(kopjes, 1);
   zetRoutes(server, ROUTES);
   zetRoutes(server, ROUTES_GAST);
+  zetRoutes(server, ROUTES_SPEL);
   extrasRoutes();  // versie 5.52
   yukiRoutes();    // versie 5.65
   horrorRoutes();  // versie 5.70
@@ -6262,6 +6267,7 @@ void loop() {
   rtcPad = 100;
   if (!tlsKrap()) server.handleClient();  // 5.57: een telefoon en een beveiligde verbinding tegelijk haalden het geheugen bijna leeg
   rtcPad = 0;
+  spelLus();  // berichten van de telefoons tijdens een spel (5.84)
   uint32_t m2 = millis(); meetDeel(1, m2 - m1);
   rtcLus = 3;
   speelPiep();  // geluid dat de feed-taak heeft aangevraagd
@@ -6308,7 +6314,7 @@ void loop() {
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : gastQr() ? S_QR : gastTekstBezig() ? S_BERICHT : gastStem() && gastMag(nu) && !aftelNu() ? S_STEM : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
+                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : gastQr() ? S_QR : spelZichtbaar() ? S_SPEL : gastTekstBezig() ? S_BERICHT : gastStem() && gastMag(nu) && !aftelNu() ? S_STEM : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
@@ -6341,7 +6347,7 @@ void loop() {
         if (welke >= 0) fxStart(welke);
         if (schaduwVers) alles = true;
       }
-      if (rustig && !eerste && (inst.overgang || rollen) && !effectAan && !vuurEff.actief() && !yukiWandelt && scherm->startSchaduw()) {
+      if (rustig && !eerste && (inst.overgang || rollen) && !effectAan && !vuurEff.actief() && !yukiWandelt && vorigeInhoud != S_SPEL && inhoud != S_SPEL && scherm->startSchaduw()) {
         static uint8_t beurt = 0;
         overgangSoort = rollen ? 5 : inst.overgang == 4 ? 1 + beurt++ % 3 : inst.overgang;
         overgangStart = nu | 1;
@@ -6386,6 +6392,9 @@ void loop() {
       break;
     case S_QR:
       tekenGastQr(alles);
+      break;
+    case S_SPEL:
+      tekenSpel(nu, alles);
       break;
     case S_STEM:
       tekenStem(alles);

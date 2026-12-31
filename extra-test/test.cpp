@@ -19,6 +19,7 @@
 #include "KlokKleur.h"
 #include "Herstart.h"
 #include "Jarigen.h"
+#include "Spel.h"
 static int fouten = 0, gedaan = 0;
 #define CHECK(c) do { gedaan++; if (!(c)) { printf("FOUT regel %d: %s\n", __LINE__, #c); fouten++; } } while (0)
 
@@ -735,6 +736,38 @@ static void testAftel() {
   CHECK(aftelNieuwjaar(2026, 12, 31, 23, 59, 59, b, sizeof(b)) == 2 && !strcmp(b, "2027 OVER 1 SEC"));
 }
 
+// ---------- spelletjes (5.84)
+static void testSpel() {
+  Scherm g;
+  Spel s;
+  s.begin(SP_KRUISJE, 7); s.start(1000);
+  uint8_t a = s.beurt;
+  CHECK(!s.zet(a ^ 1, 0));  // niet aan de beurt
+  CHECK(s.zet(a, 0)); CHECK(!s.zet(a ^ 1, 0));  // vakje al vol
+  s.zet(a ^ 1, 3); s.zet(a, 1); s.zet(a ^ 1, 4); s.zet(a, 2);
+  CHECK(s.fase == SF_KLAAR && s.winnaar == a + 1);
+  s.begin(SP_KAMER, 9); s.start(1000);
+  a = s.beurt;
+  CHECK(s.zet(a, 0) && s.beurt != a);
+  s.zet(a ^ 1, 4); s.zet(a, 20);
+  uint8_t b = s.beurt;
+  CHECK(s.zet(b, 21) && s.punt[b] == 1 && s.beurt == b);  // hokje dicht: nog een keer
+  for (int n = 0; n < KAMER_LIJNEN; n++) s.zet(s.beurt, n);
+  CHECK(s.fase == SF_KLAAR && s.punt[0] + s.punt[1] == 16);
+  // Snake: rechtdoor de muur in
+  s.begin(SP_SNAKE, 3); strcpy(s.naam[0], "Sam"); s.start(0);
+  for (uint32_t t = 0; t < 20000 && s.fase != SF_KLAAR; t += 20) s.stap(&g, t, false);
+  CHECK(s.fase == SF_KLAAR);
+  s.score = 5; CHECK(s.inTop() && s.top[0].score == 5);
+  s.score = 9; CHECK(s.inTop() && s.top[0].score == 9 && s.top[1].score == 5);
+  // Tetris: vaak laten vallen eindigt altijd, met elke toets ertussen
+  for (int z = 1; z < 200; z++) {
+    s.begin(SP_TETRIS, z); s.start(0);
+    uint32_t t = 0;
+    for (int i = 0; i < 4000 && s.fase != SF_KLAAR; i++) { t += 100; s.toets("lrudad"[(i * z) % 6]); s.stap(&g, t, i % 97 == 0); }
+    CHECK(s.fase == SF_KLAAR);
+  }
+}
 int main(int argc, char **argv) {
   testJarigen();
   testHerstart();
@@ -750,6 +783,7 @@ int main(int argc, char **argv) {
   testThuis();
   testKlokKleur();
   testAftel();
+  testSpel();
   if (fouten) printf("%d FOUTEN van %d\n", fouten, gedaan); else printf("alles goed (%d controles)\n", gedaan);
   return fouten ? 1 : 0;
 }

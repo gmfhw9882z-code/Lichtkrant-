@@ -35,6 +35,7 @@ button:disabled{opacity:.5}
 #emoji{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}#emoji button{padding:0;font-size:22px}
 #kleuren{grid-template-columns:repeat(4,1fr)}#kleuren button{padding:0;display:grid;place-items:center}
 #stijlen{grid-template-columns:repeat(3,1fr)}
+.naarspel{display:block;margin-top:16px;padding:14px;text-align:center;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:calc(14px*var(--sq));text-decoration:none}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:16px 0 4px;padding:4px;background:var(--kaart);border:1px solid var(--lijn);border-radius:calc(14px*var(--sq))}
 .tabs button{border:0;background:none;color:var(--mut);font-weight:600}
 .tabs button[aria-selected=true]{background:var(--acc);color:var(--op-acc)}
@@ -63,6 +64,7 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
   <section id="stem" class="stem" aria-live="polite" hidden><p class="mut" id="stemKop"></p><b id="stemVraag"></b><div><button type="button" data-k="0"></button><button type="button" data-k="1"></button></div></section>
 
   <div id="alles">
+  <a class="naarspel" href="/spel">Speel een spel op de lichtkrant</a>
   <div class="tabs" role="tablist" aria-label="Wat wil je sturen?">
     <button type="button" role="tab" id="tabT" aria-controls="vakT" aria-selected="true">Tekst</button>
     <button type="button" role="tab" id="tabA" aria-controls="vakA" aria-selected="false">Animatie</button>
@@ -227,7 +229,7 @@ for(const [t,v] of [["#tabT","#vakT"],["#tabA","#vakA"]])$(t).onclick=()=>{
 // ---------- versturen en volgen
 let volg=0,klok=0;
 function zeg(t,soort,kan){const m=$("#melding");m.hidden=!t;m.className=soort||"";m.querySelector("span").textContent=t;$("#weg").hidden=!kan;if(t)her(m)}
-const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
+const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet","er wordt een spel gespeeld"];
 async function vraag(data){
   const ac=new AbortController(),w=setTimeout(()=>ac.abort(),9000);
   try{

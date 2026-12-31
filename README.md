@@ -9,6 +9,13 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.84: spelletjes
+
+- `http://lichtkrant.local/spel`: Snake, Tetris, kruisje rondje en kamertje verhuren. De telefoon is de bediening.
+- Snake en Tetris hebben een toplijst met de drie beste scores.
+- Een melding, weerwaarschuwing of de QR-code gaat voor: het spel wacht. Tijdens het aftellen naar nieuwjaar stopt het.
+- Open de spelletjes vanaf de gastenpagina of in de app via Bericht > Gasten en stemmen.
+
 ## Versie 5.83: gastenpagina beter
 
 - Twee tabbladen: Tekst en Animatie. De verzendknop staat direct onder het tekstveld.

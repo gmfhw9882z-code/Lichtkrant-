@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;connect-src 'self' ws:;form-action 'none';base-uri 'none'">
+<title>Spelen op de lichtkrant</title>
+<style>
+:root{--acc:#ffb020;--op-acc:#1a1000;--kaart:#111113;--knop:#1c1b20;--lijn:#2a2930;--mut:#a4a2ad;--sq:1;color-scheme:dark}
+@supports (corner-shape:squircle){:root{--sq:1.8}}
+*,::before,::after{corner-shape:squircle;box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:16px 16px 40px;background:#000;color:#f4f4f6;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1{font-size:28px;margin:8px 0}h2{font-size:18px;margin:24px 0 8px}
+p{margin:8px 0}.mut{color:var(--mut);font-size:15px}
+a{color:var(--acc)}
+button,input{font:inherit;color:inherit;border-radius:calc(12px*var(--sq));border:1px solid var(--lijn);background:var(--knop);min-height:48px}
+input{width:100%;padding:0 12px}
+button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:0 12px}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hoofd{width:100%;background:var(--acc);color:var(--op-acc);border-color:var(--acc);font-weight:700}
+.spellen{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spellen button{min-height:88px;font-weight:700}
+.spellen small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+#status{font-size:20px;font-weight:700;min-height:30px;margin:12px 0}
+.pijlen{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;touch-action:none}
+.pijlen button{min-height:92px;font-size:34px;padding:0}
+#snake [data-t=u]{grid-column:2}#snake [data-t=l]{grid-column:1;grid-row:2}#snake [data-t=d]{grid-column:2;grid-row:2}#snake [data-t=r]{grid-column:3;grid-row:2}
+#tetris [data-t=a]{grid-column:1/4;min-height:64px;font-size:19px}
+.vakken{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vakken button{aspect-ratio:1;font-size:56px;font-weight:700}
+.p1{color:#ff5a5a}.p2{color:#3caaff}
+#kamer svg{width:100%;touch-action:manipulation}
+#kamer line.l{stroke:#3a3942;stroke-width:6;stroke-linecap:round}
+#kamer line.raak{stroke:transparent;stroke-width:34;cursor:pointer}
+#kamer line.g1{stroke:#ff5a5a}#kamer line.g2{stroke:#3caaff}
+.vakken button.p1,.vakken button.p2{opacity:1}
+#kamer rect.g1{fill:#5c2020;stroke:none}#kamer rect.g2{fill:#12406a;stroke:none}
+#kamer rect{fill:none}
+ol{padding-left:24px}
+[hidden]{display:none!important}
+.onder{display:flex;gap:10px;margin-top:20px}.onder button{flex:1}
+</style>
+</head>
+<body>
+<a id="terug" href="/gast">Terug</a>
+<h1>Spelen op de lichtkrant</h1>
+<p class="mut">Kijk naar de lichtkrant. Je telefoon is de bediening. Een melding van de hulpdiensten gaat altijd voor.</p>
+<div id="kies">
+  <p><label>Je naam<input id="naam" maxlength="8" autocomplete="off"></label></p>
+  <div class="spellen">
+    <button data-s="0">Snake<small>alleen, voor de toplijst</small></button>
+    <button data-s="1">Tetris<small>alleen, voor de toplijst</small></button>
+    <button data-s="2">Kruisje rondje<small>twee spelers</small></button>
+    <button data-s="3">Kamertje verhuren<small>twee spelers</small></button>
+  </div>
+  <p id="fout" role="alert" style="color:#ff6b6b"></p>
+  <div id="top"></div>
+</div>
+<div id="spel" hidden>
+  <p id="status" role="status">Verbinden...</p>
+  <div class="pijlen" id="snake" hidden><button data-t="u" aria-label="Omhoog">&#9650;</button><button data-t="l" aria-label="Links">&#9664;</button><button data-t="d" aria-label="Omlaag">&#9660;</button><button data-t="r" aria-label="Rechts">&#9654;</button></div>
+  <div class="pijlen" id="tetris" hidden><button data-t="l" aria-label="Links">&#9664;</button><button data-t="u" aria-label="Draaien">&#8635;</button><button data-t="r" aria-label="Rechts">&#9654;</button><button data-t="d" aria-label="Zakken" style="grid-column:2">&#9660;</button><button data-t="a">Laat vallen</button></div>
+  <div class="vakken" id="kruis" hidden></div>
+  <div id="kamer" hidden><svg viewBox="-20 -20 440 440" role="group" aria-label="Bord"></svg></div>
+  <button class="hoofd" id="weer" hidden style="margin-top:16px">Nog een keer</button>
+  <div class="onder"><button id="stop">Stop het spel</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),NAMEN=["Snake","Tetris","Kruisje rondje","Kamertje verhuren"];
+const WACHT=["","er is een melding","het is bijna nieuwjaar","er is een weerwaarschuwing","het scherm is even bezet"];
+let mijnId;try{mijnId=localStorage.spelId||(localStorage.spelId=Math.random().toString(36).slice(2,10));$("#naam").value=localStorage.spelNaam||""}catch(e){mijnId=Math.random().toString(36).slice(2,10)}
+if(document.referrer){const p=new URL(document.referrer).pathname;if(p==="/"||p==="/papa")$("#terug").href=p}
+let ws=null,soort=-1,ip="",st=null,namen=["",""],bord="",hartslag=0;
+const her=()=>window.squircle&&document.querySelectorAll("button,input").forEach(squircle.opnieuw);
+async function vraag(pad,data){
+  const c=new AbortController(),k=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch(pad,data?{method:"POST",body:new URLSearchParams(data),signal:c.signal}:{signal:c.signal});const j=await r.json();if(!j.ok)throw j.fout||"Dat ging niet";return j}
+  finally{clearTimeout(k)}
+}
+const foutTekst=e=>typeof e==="string"?e:"Geen verbinding met de lichtkrant";
+function toonTop(t){
+  const d=$("#top");d.textContent="";
+  t.forEach((l,i)=>{
+    if(!l.length)return;
+    const h=document.createElement("h2");h.textContent="Toplijst "+NAMEN[i];d.append(h);
+    const o=document.createElement("ol");for(const x of l){const li=document.createElement("li");li.textContent=x.n+": "+x.s;o.append(li)}d.append(o);
+  });
+}
+function kijk(){vraag("/api/spel").then(j=>{toonTop(j.top);if(j.soort>=0&&!ws)$("#fout").textContent="Nu bezig: "+NAMEN[j.soort]+(j.a?" van "+j.a:"")+". Doe mee bij een spel voor twee."}).catch(e=>$("#fout").textContent=foutTekst(e))}
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{
+  $("#fout").textContent="";try{localStorage.spelNaam=$("#naam").value}catch(e){}
+  try{const j=await vraag("/api/spel/start",{soort:b.dataset.s});soort=+b.dataset.s;ip=j.ip;open()}catch(e){$("#fout").textContent=foutTekst(e)}
+});
+function open(){
+  st=null;bord="";namen=["",""];
+  $("#kies").hidden=true;$("#spel").hidden=false;
+  ["snake","tetris","kruis","kamer"].forEach((n,i)=>$("#"+n).hidden=i!==soort);
+  $("#status").textContent="Verbinden...";$("#weer").hidden=true;her();verbind();
+}
+function verbind(){
+  // eerst op het adres van de pagina; lukt dat niet, dan op het IP-adres
+  const host=verbind.ip&&ip?ip:location.hostname;
+  ws=new WebSocket("ws://"+host+":81/");
+  let gelukt=false;
+  ws.onopen=()=>{gelukt=true;stuur("j"+mijnId+";"+$("#naam").value.replace(/;/g," "));clearInterval(hartslag);hartslag=setInterval(()=>stuur("k"),2000)};
+  ws.onmessage=e=>ontvang(e.data);
+  ws.onclose=()=>{clearInterval(hartslag);if(!ws)return;if(!gelukt)verbind.ip=!verbind.ip;$("#status").textContent="Verbinding weg. Opnieuw verbinden...";
+    setTimeout(()=>{if(ws)vraag("/api/spel").then(j=>j.soort===soort?verbind():sluit("Het spel is gestopt.")).catch(()=>setTimeout(verbind,2000))},800)};
+}
+const stuur=t=>{if(ws&&ws.readyState===1)ws.send(t)};
+function sluit(tekst){const w=ws;ws=null;clearInterval(hartslag);if(w)w.close();$("#spel").hidden=true;$("#kies").hidden=false;kijk();$("#fout").textContent=tekst||"";her()}
+function ontvang(m){
+  const t=m[0],r=m.slice(1);
+  if(t==="x")return sluit("Het spel is gestopt.");
+  if(t==="v")return sluit("Dit spel zit vol.");
+  if(t==="n")namen=r.split(";");
+  else if(t==="b")bord=r;
+  else if(t==="s"){const a=r.split(";").map(Number);st={jij:a[0],fase:a[2],beurt:a[3],win:a[4],score:a[5],punt:[a[6],a[7]],pauze:a[8]}}
+  if(st)teken();
+}
+function teken(){
+  const twee=soort>1,mij=st.jij;
+  let z;
+  if(st.pauze)z="Even wachten: "+(WACHT[st.pauze]||WACHT[4])+".";
+  else if(st.fase===0)z=twee?"Wachten op de tweede speler...":"Klaar voor de start...";
+  else if(st.fase===3)z=twee?(st.win===3?"Gelijk spel!":st.win===mij+1?"Jij wint!":(namen[st.win-1]||"De ander")+" wint."):"Af! Score: "+st.score;
+  else if(twee)z=(st.beurt===mij?"Jij bent aan de beurt":(namen[st.beurt]||"De ander")+" is aan de beurt")+(soort===3?" ("+st.punt[0]+" - "+st.punt[1]+")":"");
+  else z=st.fase===1?"Kijk naar de lichtkrant...":"Score: "+st.score;
+  $("#status").textContent=z;
+  $("#status").className=twee?"p"+(mij+1):"";
+  $("#weer").hidden=st.fase!==3;
+  const mag=st.fase===2&&!st.pauze&&st.beurt===mij;
+  if(soort===2)[...$("#kruis").children].forEach((b,i)=>{const v=+bord[i]||0;b.textContent=v===1?"X":v===2?"O":"";b.className=v?"p"+v:"";b.disabled=!mag||!!v;b.setAttribute("aria-label","Vak "+(i+1)+(v?" "+b.textContent:" leeg"))});
+  if(soort===3){lijnen.forEach((l,i)=>{l.setAttribute("class","l"+(+bord[i]?" g"+bord[i]:""))});hokjes.forEach((h,i)=>h.setAttribute("class",+bord[40+i]?"g"+bord[40+i]:""))}
+}
+for(let i=0;i<9;i++){const b=document.createElement("button");b.onclick=()=>stuur("z"+i);$("#kruis").append(b)}
+const svg=$("#kamer svg"),lijnen=[],hokjes=[];
+const maak=(n,a)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",n);for(const k in a)e.setAttribute(k,a[k]);svg.append(e);return e};
+for(let v=0;v<16;v++)hokjes.push(maak("rect",{x:v%4*100+8,y:(v/4|0)*100+8,width:84,height:84,rx:14}));
+for(let i=0;i<40;i++){
+  const lig=i<20,x=lig?i%4*100:(i-20)%5*100,y=lig?(i/4|0)*100:((i-20)/5|0)*100;
+  const a=lig?{x1:x+14,y1:y,x2:x+86,y2:y}:{x1:x,y1:y+14,x2:x,y2:y+86};
+  lijnen.push(maak("line",Object.assign({class:"l"},a)));
+  const r=maak("line",Object.assign({class:"raak",role:"button","aria-label":"Lijn "+(i+1)},a));r.onclick=()=>stuur("z"+i);
+}
+for(let y=0;y<5;y++)for(let x=0;x<5;x++)maak("circle",{cx:x*100,cy:y*100,r:7,fill:"#f4f4f6"});
+document.querySelectorAll("[data-t]").forEach(b=>{b.onpointerdown=e=>{e.preventDefault();stuur("r"+b.dataset.t)};b.onclick=e=>{if(!e.detail)stuur("r"+b.dataset.t)}});
+onkeydown=e=>{const k={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"," ":"a"}[e.key];if(k&&ws&&soort<2){e.preventDefault();stuur("r"+k)}};
+$("#weer").onclick=()=>stuur("s");
+$("#stop").onclick=()=>{stuur("x");sluit("")};
+kijk();
+</script>
+<script>
+/* Squircle-hoeken overal. Chrome en Edge doen het met corner-shape in CSS; voor Safari en Firefox tekent dit script dezelfde vorm.
+   CSS: *,::before,::after{corner-shape:squircle}  .rond{corner-shape:round}   Echte cirkels (50%) blijven rond.
+   Een schaduw op het element zelf valt in Safari weg: zet die als filter:drop-shadow op de ouder. */
+if (!CSS.supports("corner-shape", "squircle")) {
+  const N = 12, bocht = Array.from({ length: N + 1 }, (_, i) => { const a = i / N * Math.PI / 2; return [1 - Math.sqrt(Math.cos(a)), 1 - Math.sqrt(Math.sin(a))]; }); // superellipse met macht 4
+  const pad = (w, h, r, d = 0) => { const p = [], z = (x, y) => p.push((x + d).toFixed(2) + " " + (y + d).toFixed(2));
+    for (const [a, b] of bocht) z(a * r[0], b * r[0]);                             // van links naar boven
+    for (const [a, b] of bocht) z(w - b * r[1], a * r[1]);
+    for (const [a, b] of bocht) z(w - a * r[2], h - b * r[2]);
+    for (const [a, b] of bocht) z(b * r[3], h - a * r[3]);
+    return "M" + p.join("L") + "Z"; };
+  const vorm = el => { const oud = el.style.transition; el.style.transition = "none"; teken(el); void el.offsetWidth; el.style.transition = oud; }; // zonder dit leest een kleur die nog onderweg is als doorzichtig (Firefox)
+  const teken = el => {
+    el.style.borderRadius = el.style.clipPath = el.style.borderColor = el.style.backgroundImage = el.style.backgroundSize = el.style.backgroundRepeat = el.style.backgroundOrigin = el.style.backgroundPosition = "";
+    const w = el.offsetWidth, h = el.offsetHeight, c = getComputedStyle(el); if (!w || !h) return;
+    let r = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(k => parseFloat(c["border" + k + "Radius"]) || 0);
+    if (!r.some(Boolean)) return el.classList.remove("sq");
+    const f = Math.min(1, w / Math.max(r[0] + r[1], r[2] + r[3], 1), h / Math.max(r[0] + r[3], r[1] + r[2], 1)); r = r.map(x => x * f);
+    const rand = parseFloat(c.borderTopWidth) || 0, kleur = c.borderTopColor;
+    if (rand && c.borderTopStyle === "solid") { // rand als getekende lijn, anders knipt de vorm hem in de hoeken weg
+      const lijn = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><path d='${pad(w - rand, h - rand, r.map(x => Math.max(0, x - rand / 2)), rand / 2)}' fill='none' stroke='${kleur}' stroke-width='${rand}'/></svg>`, oud = c.backgroundImage;
+      const s = el.style, heeft = oud !== "none"; s.backgroundSize = "100% 100%" + (heeft ? "," + c.backgroundSize : ""); s.backgroundPosition = "0 0" + (heeft ? "," + c.backgroundPosition : ""); s.backgroundRepeat = "no-repeat" + (heeft ? "," + c.backgroundRepeat : ""); s.backgroundOrigin = "border-box" + (heeft ? ",padding-box" : "");
+      s.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(lijn)}")` + (heeft ? "," + oud : ""); s.borderColor = "transparent";
+    }
+    el.style.clipPath = `path("${pad(w, h, r)}")`; el.style.borderRadius = "0"; el.classList.add("sq");
+  };
+  const st = document.createElement("style"); st.textContent = ".sq:focus-visible{outline:3px solid currentColor!important;outline-offset:-6px!important}"; document.head.append(st);
+  const kijk = new ResizeObserver(l => l.forEach(e => vorm(e.target)));
+  const zoek = d => { for (const el of d.querySelectorAll("*")) { const c = getComputedStyle(el); if (el.closest("svg,.rond") || c.clipPath !== "none" || c.borderTopLeftRadius === "50%" || (!parseFloat(c.borderTopLeftRadius) && !parseFloat(c.borderBottomLeftRadius))) continue; kijk.observe(el, { box: "border-box" }); } };
+  zoek(document); window.squircle = zoek; zoek.opnieuw = vorm; // roep squircle(element) aan voor later toegevoegde delen; verandert een randkleur of achtergrond later: squircle.opnieuw(el)
+  addEventListener("change", e => { if (e.target.matches?.(".sq")) vorm(e.target); });
+}
+</script>
+</body>
+</html>
