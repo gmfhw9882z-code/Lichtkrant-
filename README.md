@@ -9,6 +9,14 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.83: gastenpagina beter
+
+- Twee tabbladen: Tekst en Animatie. De verzendknop staat direct onder het tekstveld.
+- Het voorbeeld gebruikt de letters, plaatjes en bewegingen van de lichtkrant.
+- Alle plaatjes, kleuren en stijlen staan in rijen in beeld.
+- Een gast leest waarom hij moet wachten en kan met "Annuleer" zijn wens intrekken.
+- Staat het portaal uit, dan ziet de gast alleen de uitleg.
+
 ## Versie 5.82: gastenportaal
 
 - Gasten op dezelfde wifi openen `http://lichtkrant.local/gast`. Zij zetten teksten en animaties op het scherm en kunnen stemmen.

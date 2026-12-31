@@ -14,7 +14,7 @@
 #define GAST_QR_MS 60000
 
 struct GastWens {
-  uint32_t nr;
+  uint32_t nr, ip;
   uint8_t soort;    // 1 tekst, 2 animatie
   uint8_t effect, emoji, stijl;
   char kleur[8];    // "#rrggbb" of "regenb." (= regenboog)
@@ -29,13 +29,17 @@ static uint32_t gastPauzeTot = 0;
 static uint32_t qrTot = 0;
 static struct { uint32_t ip, tijd; } gastIp[8];
 
-// Mag een gast nu op het scherm?
-bool gastMag(uint32_t nu) {
+// Waarom mag een gast nu niet op het scherm? 0 = het mag. De gastenpagina zegt de reden erbij.
+enum { GR_VRIJ, GR_MELDING, GR_NIEUWJAAR, GR_WEER, GR_BEZET };
+static int gastReden() {
+  if (noodToon >= 0 || heeftHuidig) return GR_MELDING;
   TijdNu t = tijdNu();  // de laatste twee minuten van het jaar zijn van het aftellen
-  if (t.ok && t.maand == 12 && t.dag == 31 && t.uur == 23 && t.min >= 58) return false;
-  return !aftelTien() && inst.gasten && info == I_GEEN && noodToon < 0 && !heeftHuidig && !feestTot && !(apModus && instelschermNodig()) &&
-         !kaartNu && !otaBezig;
+  if (feestTot || aftelTien() || (t.ok && t.maand == 12 && t.dag == 31 && t.uur == 23 && t.min >= 58)) return GR_NIEUWJAAR;
+  if (kaartNu) return GR_WEER;
+  if (!inst.gasten || info != I_GEEN || (apModus && instelschermNodig()) || otaBezig) return GR_BEZET;
+  return GR_VRIJ;
 }
+bool gastMag(uint32_t nu) { return gastReden() == GR_VRIJ; }
 
 // De bewoner neemt het scherm over (eigen bericht, of stoppen): de gast is weg en er komt niets terug.
 void gastHost() {
@@ -302,7 +306,8 @@ static void gastAntwoord(uint32_t nr, uint32_t ip) {
   for (int i = 0; i < gastAantal; i++)
     if (gastRij[i].nr == nr) voor = i + 1;
   jsGetal(o, "aan", inst.gasten, true);
-  jsGetal(o, "bezet", !gastMag(millis()), true);
+  int reden = gastReden();
+  jsGetal(o, "bezet", reden ? reden : qrTot ? GR_BEZET : GR_VRIJ, true);
   jsGetal(o, "nr", nr, true);
   jsGetal(o, "plek", voor, true);
   if (inst.gasten) stemJson(o, ip);
@@ -327,8 +332,23 @@ void apiGast() {
     if (!ok) stuurFout("De stemming is gesloten");
     return;
   }
+  if (server.hasArg("weg")) {  // een gast trekt zijn eigen wens in (alleen vanaf dezelfde telefoon)
+    uint32_t nr = strtoul(server.arg("weg").c_str(), nullptr, 10);
+    xSemaphoreTake(slot, portMAX_DELAY);
+    for (int i = 0; i < gastAantal; i++)
+      if (gastRij[i].nr == nr && gastRij[i].ip == ip) {
+        gastAantal--;
+        memmove(gastRij + i, gastRij + i + 1, (gastAantal - i) * sizeof(GastWens));
+        break;
+      }
+    if (gastNu.soort && gastNu.nr == nr && gastNu.ip == ip) gastStop(false);
+    gastAntwoord(nr, ip);
+    xSemaphoreGive(slot);
+    return;
+  }
   GastWens w;
   memset(&w, 0, sizeof(w));
+  w.ip = ip;
   w.emoji = 255;
   if (server.hasArg("effect")) {
     int e = argGetal("effect", 0, EF_AANTAL - 1, 0);
