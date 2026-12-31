@@ -255,7 +255,7 @@ input[type=color]{width:56px;height:44px;flex:none;padding:2px;background:var(--
 /* De versie voor papa (/papa): dezelfde app en dezelfde knoppen, zonder de instellingen, met grotere tekst. */
 html.papa :is(#s-plaatsen,#s-duur,#s-strip,#s-nood,#s-helder,#s-klok,#s-klokx,#s-regels,#s-kleuren,#s-momenten,#s-overgang,#s-weer,#s-bui,#s-welkom,#s-aanzet,#s-soort,#s-stilte),
 html.papa :is(nav button[data-tab=meer],#t-meer,#zoekRij,#zoekUit,#nieuwKaart,#herPlek,#chips),
-html.papa #s-yuki,html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
+html.papa :is(#gaRij,#boekWis),html.papa #s-yuki,html.papa #s-geluid .instel.nacht,html.papa #s-verj .in>:is(.instel,hr),html.papa #s-muziek .in>:not(#spNu,#spPapa){display:none!important}
 html.papa body,html.papa .item,html.papa input,html.papa textarea,html.papa select{font-size:19px}
 html.papa button,html.papa .doorlink,html.papa summary b{font-size:19px}
 html.papa button.hoofd{font-size:21px;height:64px}
@@ -331,6 +331,30 @@ html.papa nav button{font-size:16px}
 </details>
 </div>
 
+<h2 class="groep">Gasten</h2>
+<div class="groepvak">
+<details class="kaart sec" id="s-gast">
+  <summary><span class="ik"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/></svg></span><span class="st"><b>Gasten en stemmen</b><small>QR-code, stemming en gastenboek</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="in">
+    <p class="mut">Gasten op jouw wifi zetten teksten en animaties op het scherm. Meldingen gaan altijd voor.</p>
+    <button type="button" class="hoofd" id="gastQr">Toon de QR-code op het scherm</button>
+    <p class="mut" style="margin-top:8px">Of open op hun telefoon: <b id="gastAdres">lichtkrant.local/gast</b></p>
+    <div class="instel" id="gaRij"><div class="t">Gasten mogen meedoen<small>Uit: de gastenpagina weigert alles</small></div><label class="knop"><input type="checkbox" id="ga" aria-label="Gasten mogen meedoen"><span></span></label></div>
+    <button type="button" class="klein" id="gastLeeg" style="width:100%">Stop de gasten en leeg de rij</button>
+    <hr class="sc">
+    <b>Stemming</b>
+    <label class="veld" for="stemVraag">Vraag</label><input type="text" id="stemVraag" maxlength="42" placeholder="Wie wint er vanavond?">
+    <label class="veld" for="stemA">Antwoorden</label>
+    <div class="rij"><input type="text" id="stemA" maxlength="10" placeholder="Ja"><input type="text" id="stemB" maxlength="10" placeholder="Nee" aria-label="Tweede antwoord"></div>
+    <button type="button" class="hoofd" id="stemStart">Start de stemming</button>
+    <button type="button" class="klein" id="stemStop" style="width:100%;margin-top:8px">Stop en toon de uitslag</button>
+    <hr class="sc">
+    <div class="rij" style="justify-content:space-between"><b>Gastenboek</b><button type="button" class="klein" id="boekLaad">Bekijk</button></div>
+    <div class="favs" id="boek" style="margin-top:8px"></div>
+    <button type="button" class="klein rood" id="boekWis" style="width:100%;margin-top:8px" hidden>Wis het gastenboek</button>
+  </div>
+</details>
+</div>
 <h2 class="groep">Meer op het scherm</h2>
 <div class="groepvak">
 <details class="kaart sec" id="s-effect">
@@ -948,7 +972,7 @@ let DEMO=false;
 const demo={
   v:"voorbeeld",modus:"sta",ssid:"ThuisWifi",ip:"192.168.1.42",rssi:-58,bron:0,feed:1,nacht:0,teller:7,licht:900,helder:96,melding:0,
   inst:{hm:96,hr:15,ls:1,gl:1,vol:8,nb:23,ne:7,dl:60,dk:30,kt:0,ag:0,sd:31,az:0,vp:"",vg:"KDWR",uk:1,ud:1,uw:1,ur:1,wp:0,or:1,ab:0,kg:0,st:0,am:1,kk:"#ffaa3c",s0:SIGNALEN[0][1],s1:SIGNALEN[1][1],s2:SIGNALEN[2][1],s3:SIGNALEN[3][1],
-        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
+        ks:0,wn:1,au:1,na:1,nv:1,nn:1,nz:0,br:0,bm:15,bp:0,wc:0,wg:1,rt:1,mz:1,mst:0,wt:1,wm:"",mk:1,mw:1,nk:1,e0:"1,#ffd200,#ff1e78,#ffffff,ZOMER",e1:"",e2:"",e3:"",va:1,pa:0,pt:"lichtkrant-3fa2c1d09b7e",p0:1,p1:1,p2:0,p3:0,p4:1,p5:1,sz:1,wa:1,ja:1,nr:0,cy:1,ra:1,x0:0,x1:0,x2:0,x3:0,x4:0,ov:1,sf:1,ao:4,as:3,kd:60,od:0,rw:6,df:0,dp:0,nh:0,nx:0,ho:1,ga:1,c0:"",c1:"",c2:"",c3:"",c4:"",r1:"",r2:"",r3:"",fx:"-1,-1,-1,-1,4,-1,-1",wd:5,zv:1,oa:1,zt:1,vt:1,hk:1,vw:1,sa:0,ti:"",tz:0,tv:"",tp:0,tw:3,
         pl:"'s-Hertogenbosch\nDen Bosch\nRosmalen",rg:"'s-Hertogenbosch, Den Bosch, Rosmalen, Vught, Oss",ll:"0923993, 1420059, 0120901"},
   bericht:{actief:0,tekst:"",kleur:"#ffc800",rest:0},uptime:3600,heap:60000,feedGeleden:12,laatsteMelding:Math.floor(Date.now()/1000)-600,nu:Math.floor(Date.now()/1000),wacht:0,
   weerOk:1,temp:6,weerCode:61,regen:70,anim:"regen",zonOp:521,zonOnder:989,thuis:1,telz:30,eff:-1,jarig:0,laatste:1,otaStd:1,bouw:3,hs:{n:0},upd:"13-12 03:00 al de nieuwste (bouw 3)",updBezig:0,
@@ -961,7 +985,7 @@ const demoEigen=Array.from({length:8},()=>({n:"",r:""})),demoFav=[JSON.stringify
 const VOORAF={};
 // Papa's versie (/papa): wat er mag veranderen staat hier. Al het andere (instellingen, wifi, updates) weigert de pagina zelf.
 const PAPA=location.pathname==="/papa";
-const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","badges/toon"].map(x=>"/api/"+x);
+const PAPA_MAG=["bericht","bericht/stop","effect","effect/stop","feest","herhaal","overzicht","test","speel","eigen","fav","plan","plan/wis","jarigen","jarig/test","vuurwerk/test","week/test","spotify/doe","badges/toon","gast/qr","gast/leeg","gast/boek","stem/start","stem/stop"].map(x=>"/api/"+x);
 const papaMag=(pad,data)=>PAPA_MAG.includes(pad)||pad==="/api/inst"&&Object.keys(data).every(k=>k==="gl"||k==="vol");
 async function api(pad,data){
   if(PAPA&&data&&!papaMag(pad,data)){const f=new Error("Dat kan alleen Yent aanpassen");f.http=1;throw f}
@@ -1002,6 +1026,7 @@ function demoApi(pad,d){
     else if(pad==="/api/jarigen"){if(d)demoJarigen=d.lijst.split("\n").filter(Boolean).map(l=>{const m=l.match(/^(\d\d-\d\d)(?:-(\d{4}))? (.*)$/);return{d:m[1],j:+m[2]||0,n:m[3]}});res(d?{ok:1}:JSON.parse(JSON.stringify(demoJarigen)))}
     else if(pad==="/api/badges")res({tot:142,mmt:3,d:[20261201,20261208,0,20261202,0,20261203,20261205,0,0]});
     else if(pad==="/api/badges/toon")res({ok:1});
+    else if(pad==="/api/gast/boek")res({b:[{t:Math.floor(Date.now()/1000)-300,m:"Gelukkig nieuwjaar! - Sam"}]});
     else if(pad==="/api/dag"){const v={d:20261210,tot:9,ambu:5,brw:2,pol:1,mmt:1,ov:0,a0:0,a1:3};res({vandaag:v,dagen:[{d:20261209,tot:12,ambu:7,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:4},{d:20261208,tot:8,ambu:6,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:2},{d:20261207,tot:11,ambu:8,brw:2,pol:1,mmt:0,ov:0,a0:0,a1:3},{d:20261206,tot:6,ambu:4,brw:1,pol:0,mmt:1,ov:0,a0:0,a1:1},{d:20261205,tot:14,ambu:9,brw:3,pol:1,mmt:1,ov:0,a0:1,a1:5},{d:20261204,tot:10,ambu:7,brw:1,pol:2,mmt:0,ov:0,a0:0,a1:2},{d:20261203,tot:9,ambu:6,brw:2,pol:0,mmt:1,ov:0,a0:0,a1:3}],jaar:{jaar:2026,mmt:212,a1:1304,recA1:11,recA1Dag:20260712,recMmt:4,recMmtDag:20260301}})}
     else if(pad==="/api/herstart/gezien"){demo.hs={n:0};res({ok:1})}
     else if(pad==="/api/rea"){demo.rea.d=+d.dagen;res({ok:1})}
@@ -2389,7 +2414,7 @@ $("st").onchange=()=>{zet("st",$("st").checked?1:0);tekenStrip()};
 $("am").onchange=()=>{zet("am",$("am").checked?1:0);tekenStrip()};
 
 // ------------------------------------------------------------ versie 5: extra's
-const EXTRA_AAN=["or","az","na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","ho","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk","sf"];
+const EXTRA_AAN=["or","az","na","nz","au","wn","zv","vt","hk","wa","ja","nr","ov","vw","va","pa","sz","sa","dp","nx","ho","oa","zt","cy","ra","x0","x1","x2","x3","x4","br","bp","wc","rt","mz","wt","mk","mw","nk","sf","ga"];
 for(const id of EXTRA_AAN)$(id).onchange=()=>{zet(id,$(id).checked?1:0);tekenKlok();tekenStrip()};
 bindSchuif("wd",x=>x+" min");
 bindSchuif("bm",x=>x+" min");
@@ -2397,6 +2422,18 @@ for(const id of ["nv","nn","wg"])$(id).onchange=()=>zet(id,+$(id).value);
 $("noodTest").onclick=()=>api("/api/nood/test",{soort:"amber"}).then(()=>toast("Test AMBER Alert gestuurd"),()=>toast("Geen verbinding"));
 $("noodTestNl").onclick=()=>api("/api/nood/test",{soort:"nl"}).then(()=>toast("Test NL-Alert gestuurd"),()=>toast("Geen verbinding"));
 $("horrorNu").onclick=()=>api("/api/horror",{}).then(()=>toast("Kijk op de lichtkrant..."),e=>toast(e&&e.message||"Dat lukte niet"));
+const gastDoe=(pad,d,goed)=>api(pad,d).then(()=>toast(goed),e=>toast(e&&e.message||"Geen verbinding"));
+$("gastQr").onclick=()=>gastDoe("/api/gast/qr",{},"De QR-code staat 1 minuut op het scherm");
+$("gastLeeg").onclick=()=>gastDoe("/api/gast/leeg",{},"De rij is leeg");
+$("stemStart").onclick=()=>{const v=$("stemVraag").value.trim();if(!v){toast("Typ eerst een vraag");$("stemVraag").focus();return}
+  gastDoe("/api/stem/start",{vraag:v,a:$("stemA").value,b:$("stemB").value},"De stemming staat open")};
+$("stemStop").onclick=()=>gastDoe("/api/stem/stop",{},"De uitslag staat op het scherm");
+$("boekLaad").onclick=async()=>{try{const r=await api("/api/gast/boek"),v=$("boek");
+  v.replaceChildren(...r.b.map(x=>el("div",{className:"fav"},el("span",{textContent:x.m}),el("small",{className:"mut",style:"margin-left:auto;white-space:nowrap",textContent:x.t?new Date(x.t*1000).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}))));
+  if(!r.b.length)v.append(el("p",{className:"mut",textContent:"Nog geen berichten van gasten."}));
+  $("boekWis").hidden=!r.b.length}catch(e){toast("Geen verbinding")}};
+$("boekWis").onclick=async()=>{if(!confirm("Het hele gastenboek wissen?"))return;
+  try{await api("/api/gast/boek/wis",{});$("boek").replaceChildren();$("boekWis").hidden=true}catch(e){toast("Geen verbinding")}};
 $("noodStop").onclick=()=>api("/api/nood/stop",{}).then(()=>toast("Gestopt"),()=>toast("Geen verbinding"));
 for(let d=1;d<=31;d++)$("vjDag").append(el("option",{value:String(d).padStart(2,"0"),textContent:d}));
 ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"].forEach((m,i)=>$("vjMaand").append(el("option",{value:String(i+1).padStart(2,"0"),textContent:m})));
@@ -2795,7 +2832,7 @@ async function zetTerug(t){
   if(!b||b.soort!=="lichtkrant-backup"){toast("Dit is geen lichtkrant-back-up");return}
   if(!confirm("Alle instellingen, melodie\u00ebn, snelknoppen, verjaardagen en planning vervangen door de back-up?"))return;
   try{
-    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","sd","az","vp","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
+    const i={};for(const k of ["hm","hr","ls","gl","vol","nb","ne","dl","dk","kt","ks","ag","sd","az","vp","vg","uk","ud","uw","ur","wp","or","ab","wn","au","na","nv","nn","nz","e0","e1","e2","e3","kg","st","am","kk","s0","s1","s2","s3","pl","rg","ll","va","pa","pt","sz","wa","ja","nr","cy","ra","x0","x1","x2","x3","x4","ov","zv","oa","zt","vt","hk","vw","sa","wd","br","bm","bp","wc","wg","rt","mz","mst","wt","wm","mk","mw","nk","sf","ao","as","kd","od","rw","df","dp","nh","nx","ho","ga","c0","c1","c2","c3","c4","r1","r2","r3","fx"])if(b.inst&&b.inst[k]!==undefined)i[k]=b.inst[k];
     await api("/api/inst",i);
     // back-ups van voor 5.62 kennen één jarige (vj = DD-MM, vn = naam)
     const vi=b.inst||{},jl=Array.isArray(b.jarigen)?b.jarigen:/^\d\d-\d\d$/.test(vi.vj||"")?[{d:vi.vj,j:0,n:vi.vn||"JARIGE"}]:null;
@@ -3092,6 +3129,8 @@ function toonKort(){
   kort("s-overgang",["Geen overgang","Schuiven","Oplossen","Vegen","Om de beurt"][i.ao===undefined?4:i.ao]);
   kort("s-stilte",!i.sa?"Uit":!i.ti?"Aan, maar nog geen telefoon gekozen":S.thuis===0?"Je bent weg: stil":S.thuis===1?"Aan, je bent thuis":"Aan");
   kort("s-onderweg",i.pa?"Aan":"Uit");
+  kort("s-gast",i.ga===0?"Gasten staan uit":"QR-code, stemming en gastenboek");
+  if(S.ip)$("gastAdres").textContent=S.ip+"/gast";
   const n=EIGEN.filter(x=>x.r).length;kort("s-melodie",n?n+" van de 8 plekken gebruikt":"");
   if(!echtGehad)return;
   kort("s-status",mislukt?"Geen verbinding":(S.feed?"Meldingen komen binnen":"Geen meldingen binnen")+", "+duurTekst(S.uptime).replace(" geleden","")+" aan");
