@@ -13,6 +13,7 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 
 - Gasten op dezelfde wifi openen `http://lichtkrant.local/gast`. Zij zetten teksten en animaties op het scherm en kunnen stemmen.
 - Een melding, noodmelding of weerwaarschuwing gaat altijd voor. Wat een gast liet zien stopt en komt daarna terug.
+- Oudjaarsavond: onder een gasttekst blijft het aftellen staan. Van 23:58 tot 00:10 wachten de gasten.
 - In de app (Bericht > Gasten): QR-code op het scherm, gasten aan of uit, een stemming starten en het gastenboek lezen.
 - Het is geen slot: wie het gewone adres kent, kan de hele app openen.
 

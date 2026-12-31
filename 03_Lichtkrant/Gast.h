@@ -247,7 +247,7 @@ void gastStap(uint32_t nu) {
     bericht.k565 = kleurVanHex(bericht.kleur);
     bericht.duurMs = strlen(gastNu.tekst) > 36 ? GAST_LANG_MS : GAST_TEKST_MS;
     bericht.start = nu;
-    bericht.stijl = gastNu.stijl;
+    bericht.stijl = aftelNu() ? 0 : gastNu.stijl;  // tijdens het aftellen geen stijl die het hele scherm gebruikt
     bericht.actief = true;
     schermOpnieuw = true;
   }
@@ -277,6 +277,16 @@ void tekenGastQr(bool alles) {
   tekst("MIJ", 75, 26, 2, amber);
   tekst("zeg iets", 69, 46, 1, wt);
   tekst("leuks!", 75, 55, 1, wt);
+}
+
+// Onder een gasttekst blijft op oudjaarsavond het aftellen staan.
+void gastAftelStrook(bool alles) {
+  static char vorige[24] = "";
+  if (!gastTekstBezig() || aftelNu() != 1) return;
+  if (!alles && !strcmp(vorige, aftelTekst)) return;
+  kopie(vorige, aftelTekst, sizeof(vorige));
+  scherm->fillRect(0, 55, 128, 9, ZWART);
+  inMidden(aftelTekst, 56, 1, scherm->color565(255, 176, 32));
 }
 
 void paginaGast() {

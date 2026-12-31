@@ -315,6 +315,7 @@ void tekenGastQr(bool alles);
 bool gastStem();
 bool gastMag(uint32_t nu);
 void tekenStem(bool alles);
+void gastAftelStrook(bool alles);
 struct Melding;
 void telMelding(const Melding &m);
 void badgesMelding(const Melding &m);  // Badges.h
@@ -3880,6 +3881,7 @@ void tekenRust() {
 // tekst klein (grootte 1) als dat past, anders ook schuiven.
 Opmaak opm;
 char berichtEenRegel[104];
+bool opmaakLaag = false;  // onderaan 9 rijen vrij laten voor het aftellen (gasttekst, 5.82)
 
 // Versie 5.2: in pixels gerekend, want een emoji is 8 breed en een letter 6. Zonder emoji precies als eerst.
 void maakOpmaak(const char *t, Opmaak &o) {
@@ -3887,7 +3889,7 @@ void maakOpmaak(const char *t, Opmaak &o) {
   for (uint8_t mi = 0; mi < 3; mi++) {
     uint8_t sz = maten[mi];
     if (sz == 1 && strlen(t) <= 60) break;  // korte tekst niet klein maken, maar groot laten schuiven
-    int max = (64 + sz) / (8 * sz);
+    int max = ((opmaakLaag ? 46 : 64) + sz) / (8 * sz);
     int n = 0;
     bool past = true;
     const char *p = t;
@@ -3977,7 +3979,9 @@ uint32_t vorigeRegenboog = 0;
 void tekenBericht(uint32_t nu, bool alles) {
   if (alles) {
     scherm->fillScreen(ZWART);
+    opmaakLaag = gastTekstBezig() && aftelNu() == 1;
     maakOpmaak(bericht.tekst, opm);
+    opmaakLaag = false;
   }
   if (bericht.stijl) { tekenStijl(nu, alles); return; }
   uint8_t sz = opm.sz;
@@ -6304,7 +6308,7 @@ void loop() {
   // Wat staat er op het scherm? Volgorde: opstart/wifi-bericht > noodmelding > melding > instelmodus >
   // effect > feest > bui of weercode > plaatje of eigen bericht (het nieuwste) > Spotify op het hele scherm > klok
   Inhoud inhoud = info != I_GEEN ? S_INFO : noodToon >= 0 ? S_NOOD : heeftHuidig ? S_MELDING : instelNu ? S_INSTELMODUS
-                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : gastQr() ? S_QR : gastTekstBezig() ? S_BERICHT : gastStem() && gastMag(nu) ? S_STEM : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
+                : (feestTot || aftelTien()) ? S_FEEST : aftelNu() == 2 ? S_RUST : kaartNu ? S_KAART : gastQr() ? S_QR : gastTekstBezig() ? S_BERICHT : gastStem() && gastMag(nu) && !aftelNu() ? S_STEM : tekeningVoor() ? S_TEKENING : bericht.actief ? S_BERICHT : badgeNu(nu) ? S_BADGE
                 : muziekVol() ? S_MUZIEK : S_RUST;
   bool alles = schermOpnieuw || inhoud != vorigeInhoud;
   schermOpnieuw = false;
@@ -6369,6 +6373,7 @@ void loop() {
       break;
     case S_BERICHT:
       tekenBericht(nu, alles);
+      gastAftelStrook(alles);
       break;
     case S_KAART:
       tekenKaart(nu, alles);
