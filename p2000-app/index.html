@@ -248,7 +248,7 @@ a{color:var(--accent)}
 .tp{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--zacht);background:var(--vlak2);border-radius:calc(12px*var(--sq));padding:2px 10px 2px 8px}
 .tp i{width:8px;height:8px;border-radius:50%;corner-shape:round;flex:none}
 .k4{font-size:14px;color:var(--accent);font-weight:600;margin-top:4px}
-.badge.klein{width:34px;height:34px;border-radius:calc(9px*var(--sq));font-size:12px}
+.badge.klein{width:34px;height:34px;border-radius:calc(9px*var(--sq));font-size:11px}
 .dkop{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.dkop b{font-size:20px;font-weight:600}
 .zacht{color:var(--zacht);font-size:14px}
 .kopje{font-size:14px;font-weight:600;color:var(--stil);margin:20px 16px 6px}
@@ -373,7 +373,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:50%;corner-shape:rou
   <div class="blok">
     <h2>Kaart en privacy</h2>
     <div class="rij"><div class="l">Kaart ook bij ambulance<small>standaard uit: geen adressen van patiënten op een kaart</small></div><input type="checkbox" class="schak" id="m-kaartambu" aria-label="Kaart ook bij ambulance"></div>
-    <div class="rij"><div class="l">Zoek straten op bij OpenStreetMap<small>straat en plaats gaan naar nominatim.openstreetmap.org</small></div><input type="checkbox" class="schak" id="m-geo" aria-label="Straten opzoeken bij OpenStreetMap"></div>
+    <div class="rij"><div class="l">Zoek straten op<small>straat en plaats gaan naar PDOK, als reserve naar nominatim.openstreetmap.org</small></div><input type="checkbox" class="schak" id="m-geo" aria-label="Straten opzoeken"></div>
   </div>
   <div class="blok">
     <h2>Snelste eenheid</h2>
@@ -504,7 +504,7 @@ function leesFeed(xml) {
 const GRIP = /(^|[^a-z0-9])grip(?![a-z])/i;
 const STRAATEINDE = /(WEG|STRAAT|LAAN|PLEIN|DIJK|SINGEL|KADE|STEEG|PAD|HOF|PARK|BAAN|DREEF|GRACHT|MARKT|BRUG|RING|PLANTSOEN|VAART|STEDE|ERF|POORT|HOEK|SCHANS|WAL|BERG|KAMP|WEIDE|TUIN|DAL|VELD)$/;
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
-function titelCase(s) { return s.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (a, b, c) => b + c.toUpperCase()).replace(/\b(Aan|Den|Op|De|Het|En|Bij|Ter|Van)\b/g, (w) => w.toLowerCase()).replace(/^./, (c) => c.toUpperCase()); }
+function titelCase(s) { return s.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (a, b, c) => b + c.toUpperCase()).replace(/\b(Aan|Den|Op|De|Het|En|Bij|Ter|Van)\b|'[ST](?=[ \-])/g, (w) => w.toLowerCase()).replace(/\bIj/g, "IJ").replace(/^./, (c) => c.toUpperCase()); }
 function verrijk(m) {
   const t = m.tekst.trim();
   let dienst = "meld", prio = "", x;
@@ -519,7 +519,7 @@ function verrijk(m) {
   // plaats: eerst na de postcode, anders een bekende plaatsnaam
   let plaats = "";
   const pc = /\b\d{4}\s?[A-Z]{2}\s+([A-Za-zÀ-ÿ'’\- ]+?)(?=\s+[A-Z]{4,6}\b|\s+(?:bon|rit)\b|\s+\d{4,}|\s*$)/.exec(t);
-  if (pc) plaats = titelCase(pc[1].trim());
+  if (pc) plaats = /hertogenbosch|den bosch/i.test(pc[1]) ? "Den Bosch" : titelCase(pc[1].trim());
   if (!plaats) { const k = vindPlaats(t, [...REGIO_BN, ...STEDEN]); if (k) plaats = /hertogenbosch|den bosch/i.test(norm(k)) ? "Den Bosch" : k; }
   const straat = (ascii(t).toUpperCase().replace(/[^A-Z\- ]/g, " ").split(/\s+/).filter((w) => w.length >= 5 && STRAATEINDE.test(w))[0]) || "";
   // regio uit capcode, roepnummer of "regio NN"
@@ -530,13 +530,15 @@ function verrijk(m) {
   const vws = dienst === "ambu" && !crit && (/(^|[^a-z])vws([^a-z]|$)/i.test(t) || /voorwaarde/i.test(t));
   return { ...m, id: hash(m.wanneer + "|" + m.tekst), dienst, prio, crit, ll, grip: GRIP.test(t), plaats, straat, regio, vws };
 }
+const bosch = (s) => norm(s).replace(/\b(s )?hertogenbosch\b/g, "den bosch");  // een filter op "Den Bosch" vindt ook 's-Hertogenbosch
 function vindPlaats(tekst, lijst) {
-  const n = " " + norm(tekst) + " ";
-  for (const p of lijst) { const q = norm(p); if (q && n.includes(" " + q + " ")) return p; }
+  const n = " " + bosch(tekst) + " ";
+  for (const p of lijst) { const q = bosch(p); if (q && n.includes(" " + q + " ")) return p; }
   return null;
 }
 function omschrijving(m) {
   let s = m.tekst.replace(/^(A0|A1|A2|B1|B2|P\s?[1-3])\b\s*/i, "").replace(/\bregio\s*\d+\b/gi, "").replace(/\bAMBU\b/gi, "");
+  if (m.plaats === "Den Bosch") s = s.replace(/['’]?\bs[- ]?Hertogenbosch\b/gi, "");
   if (m.plaats) s = s.replace(new RegExp("\\b" + m.plaats.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+") + "\\b", "gi"), "");
   s = s.replace(/\b\d{4}\s?[A-Z]{2}\b/g, "").replace(/\b(rit|bon)\s*:?\s*\d*/gi, "").replace(/\b\d{5,}\b/g, "").replace(/\(?\bVWS\b\)?/gi, "");
   s = s.replace(/\s+[A-Z]{4,7}\s*:?\s*$/, "").replace(/\s+/g, " ").replace(/^[\s\-:\/]+|[\s\-:\/]+$/g, "");
@@ -688,7 +690,7 @@ function statusZet() {
   if (bronInfo.fout) { p.className = "punt slecht"; t.textContent = "geen bron bereikbaar"; return; }
   const oud = bronInfo.leeftijdMs > 12 * 60000;
   p.className = "punt " + (bronInfo.naam === "kopie via GitHub" ? "oud" : "ok");
-  t.textContent = bronInfo.naam === "kopie via GitHub" ? "kopie " + (bronInfo.leeftijdMs ? Math.round(bronInfo.leeftijdMs / 60000) + " min oud" : "") + (oud ? " (verouderd)" : "") : "live via " + bronInfo.naam;
+  t.textContent = bronInfo.naam === "kopie via GitHub" ? "kopie " + (bronInfo.leeftijdMs ? Math.round(bronInfo.leeftijdMs / 60000) + " min oud" : "") + (oud ? " (verouderd)" : "") : bronInfo.naam === "rechtstreeks" ? "live, rechtstreeks" : "live via " + bronInfo.naam;
 }
 
 /* ------------------------------------------------------------ melden */
@@ -740,7 +742,7 @@ function dagNaam(ms) {
 }
 function leeftijd(ms) {
   const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  return min < 1 ? "nu" : min < 60 ? min + " min geleden" : min < 1440 ? Math.floor(min / 60) + " uur geleden" : Math.floor(min / 1440) + " dag geleden";
+  return min < 1 ? "nu" : min < 60 ? min + " min geleden" : min < 1440 ? Math.floor(min / 60) + " uur geleden" : Math.floor(min / 1440) + (min < 2880 ? " dag geleden" : " dagen geleden");
 }
 let dienstFilter = LS.get("dienstfilter", "");
 let zoekterm = "";
@@ -763,7 +765,6 @@ let vorigeFocus = null;
 function sluit() { $("#bg").classList.remove("aan"); $("#sheet").classList.remove("aan"); $("#sheet").inert = true; $("#sheet").setAttribute("aria-hidden", "true"); $("#main").inert = false; $("#tabs").inert = false; if (vorigeFocus && document.contains(vorigeFocus)) vorigeFocus.focus(); if (miniKaart) { miniKaart.stop(); miniKaart = null; } if (bijSluit) { const f = bijSluit; bijSluit = null; f(); } }
 let miniKaart = null;
 function regioNaam(m) { return m.regio ? (REGIO_KORT[m.regio] || "regio " + m.regio) : ""; }
-let toastT = 0;
 function toast(t, slecht) { const b = $("#banner"); $("#banner-b").hidden = true; $("#banner-t").textContent = t; $("#banner-s").textContent = ""; b.onclick = null; b.className = "banner aan " + (slecht ? "slecht" : "ok"); clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = "banner"), 2600); }
 const kleurCss = (d) => "rgb(" + DIENSTKLEUR[d].join(",") + ")";
 
@@ -848,7 +849,7 @@ function profielSheet(id) {
   });
 }
 function profielLijst() {
-  $("#m-profielen").innerHTML = profielen.map((p) => `<div class="rij"><div class="l"><b>${kleurStip(p)}${esc(p.naam)}</b><small>${esc([p.diensten.map((d) => DIENSTEN[d][1]).join("/"), p.plaatsen.length ? p.plaatsen.length + " plaatsen" : "", p.regios.length ? p.regios.length + " regio's" : "", p.caps.length ? p.caps.length + " capcodes" : "", p.straal ? p.straal + " km rond " + (p.centrum || "mij") : ""].filter(Boolean).join(", ") || "alles")}</small></div><button class="knop klein" data-pe="${esc(p.id)}">Wijzig</button></div>`).join("");
+  $("#m-profielen").innerHTML = profielen.map((p) => `<div class="rij"><div class="l"><b>${kleurStip(p)}${esc(p.naam)}</b><small>${esc([p.diensten.map((d) => DIENSTEN[d][1]).join("/"), p.plaatsen.length ? p.plaatsen.length + (p.plaatsen.length === 1 ? " plaats" : " plaatsen") : "", p.regios.length ? p.regios.length + (p.regios.length === 1 ? " regio" : " regio's") : "", p.caps.length ? p.caps.length + (p.caps.length === 1 ? " capcode" : " capcodes") : "", p.straal ? p.straal + " km rond " + (p.centrum || "mij") : ""].filter(Boolean).join(", ") || "alles")}</small></div><button class="knop klein" data-pe="${esc(p.id)}">Wijzig</button></div>`).join("");
 }
 /* ------------------------------------------------------------ gegevens uit de lichtkrant-app (zelfde tabellen als de ESP32) */
 const SIGNALEN=[
@@ -879,8 +880,6 @@ const LIEDJES=[
  ["Vader Jacob","VaderJacob:d=4,o=6,b=120:c,d,e,c,c,d,e,c,e,f,2g,e,f,2g,8g,8a,8g,8f,e,c,8g,8a,8g,8f,e,c,c,g5,2c,c,g5,2c"],
  ["Altijd is Kortjakje ziek","Kortjakje:d=4,o=6,b=120:c,c,g,g,a,a,2g,f,f,e,e,d,d,2c,g,g,f,f,e,e,2d,g,g,f,f,e,e,2d,c,c,g,g,a,a,2g,f,f,e,e,d,d,2c"]
 ];
-const KLEUREN=[["wit","#ffffff"],["geel","#ffc800"],["oranje","#ff7d00"],["rood","#ff2020"],["roze","#ff40a0"],["paars","#a040ff"],["blauw","#3c8cff"],["cyaan","#00c8c8"],["groen","#20d040"],["regenboog","regenboog"]];
-const DUREN=[["1 min",60],["5 min",300],["1 uur",3600],["Tot ik stop",0]];
 const SNEL=["Gefeliciteerd!","Hiep hiep hoera!","Eten is klaar!","Welterusten <3","Ik hou van je <3","Kom je naar beneden?"];
 
 const THEMA=[["oranje","#ffaa3c","#ffaa3c","#c88232",0],["wit","#ffffff","#ffffff","#969696",0],["blauw","#4696ff","#4696ff","#2864c8",0],["groen","#28dc5a","#28dc5a","#1e963c",0],["rood","#ff281e","#ff281e","#aa1e14",0],["paars","#be5aff","#be5aff","#783cb4",0],
@@ -892,11 +891,6 @@ const THEMA=[["oranje","#ffaa3c","#ffaa3c","#c88232",0],["wit","#ffffff","#fffff
 const EFFECTEN=["Effen","Verloop omlaag","Verloop opzij","Regenboog","Om en om"];
 const EMOJI={"pal":{"R":"#e61923","r":"#96000f","O":"#ff7800","Y":"#ffc800","N":"#964b14","G":"#28c832","g":"#00781e","B":"#2864ff","b":"#6ebeff","W":"#ebebeb","S":"#8c8c9b","P":"#ff64b4","V":"#aa46ff"},"e":[["hart",["❤","🧡","💛","💚","💙","💜","💖","💗","💓","💕","❣","💞","💘","💝"],[".RR.RR.","RRRRRRR","RRRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."]],["lach",["😀","😃","😄","😁","🙂","😊","☺"],[".YYYYY.","YYYYYYY","YY.Y.YY","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."]],["lachtranen",["😂","🤣"],[".YYYYY.","YYYYYYY","Y..Y..Y","bYYYYYb","b.....b","YY...YY",".YYYYY."]],["verliefd",["😍","🥰","😘"],[".YYYYY.","RYRYRYR","RRRYRRR","YRYYYRY","Y.YYY.Y","YY...YY",".YYYYY."]],["cool",["😎"],[".YYYYY.","YYYYYYY","BBBBBBB","YBBYBBY","Y.YYY.Y","YY...YY",".YYYYY."]],["verdrietig",["😢","😭","😥","😞","☹","🙁"],[".YYYYY.","YYYYYYY","YY.Y.YY","YbYYYYY","Yb...YY","Y.YYY.Y",".YYYYY."]],["boos",["😡","😠","🤬"],[".RRRRR.","R.RRR.R","RR.R.RR","RRRRRRR","RR...RR","R.RRR.R",".RRRRR."]],["verbaasd",["😮","😲","😱","😯"],[".YYYYY.","YYYYYYY","Y.YYY.Y","YYYYYYY","YY...YY","YY...YY",".YYYYY."]],["knipoog",["😉","😜"],[".YYYYY.","YYYYYYY","YY.Y..Y","YYYYYYY","Y.YYY.Y","YY...YY",".YYYYY."]],["duim",["👍"],["..Y....","..YY...",".YYY...","BYYYYYY","BYYYYY.","BYYYYYY","BYYYYY."]],["feest",["🎉","🎊","🥳"],[".P..V.Y","...Y...","Y.G..B.","..OO..P",".OOO...","OOO.G..","OO....."]],["taart",["🎂","🍰","🧁"],[".Y.Y.Y.",".W.W.W.","PPPPPPP","WPWPWPW","NNNNNNN","NNNNNNN","SSSSSSS"]],["cadeau",["🎁"],[".R...R.","..R.R..","BBBRBBB","BBBRBBB","RRRRRRR","BBBRBBB","BBBRBBB"]],["kerstboom",["🎄"],["...Y...","..GGG..",".GRGGG.","..GGG..",".GGGBG.","GGYGGGG","...N..."]],["ster",["⭐","🌟","✨"],["...Y...","...Y...","YYYYYYY",".YYYYY.","..YYY..",".YY.YY.",".Y...Y."]],["zon",["☀","🌞"],["Y..Y..Y",".Y...Y.","..OOO..","YYOOOYY","..OOO..",".Y...Y.","Y..Y..Y"]],["regen",["🌧","🌦","☔"],["..SSS..",".SSSSS.","SSSSSSS",".SSSSS.",".B..B..","B..B..B","..B..B."]],["sneeuwvlok",["❄","🌨"],["...b...",".b.b.b.","..bbb..","bbbWbbb","..bbb..",".b.b.b.","...b..."]],["bliksem",["⚡","⛈","🌩"],["....YY.","...YY..","..YY...",".YYYYY.","...YY..","..YY...",".YY...."]],["vuur",["🔥"],["...R...","..RR...","..ROR.R",".RROORR","RROYYOR","ROYYYOR",".ROYOR."]],["ambulance",["🚑"],[".B.R...","YYYYYY.","YYRYYbY","YRRRYbY","YYRYYYY","YYYYYYY",".S...S."]],["brandweer",["🚒"],["SSSSSB.","RRRRRR.","RRRRRbb","RRRRRbR","WWWWWWW","RRRRRRR",".S...S."]],["politie",["🚓","🚔","🚨"],["..BR...",".WWWWW.",".WbWbW.","WWWWWWW","BBBBRRR","WWWWWWW",".S...S."]],["helikopter",["🚁"],["SSSSSSS","...S...","..YYYY.","Y.YYbbY","YYYYYYY","..YYYY.",".SSSSS."]],["bel",["🔔"],["...Y...","..YYY..",".YYYYY.",".YYYYY.",".YYYYY.","YYYYYYY","...O..."]],["sneeuwpop",["⛄","☃"],["..SSS..",".SSSSS.","..WOW..","..WWW..",".WWWWW.","WWWWWWW",".WWWWW."]],["pizza",["🍕"],["NNNNNNN","YRYYYRY",".YYYRY.",".YRYYY.","..YRY..","...Y...","......."]],["voetbal",["⚽"],[".WW.WW.","WWWWWWW","WW...WW",".W...W.","WWW.WWW","WWWWWWW",".WW.WW."]],["hond",["🐶","🐕"],["NN...NN","NWWWWWN","NW.W.WN",".WWWWW.",".WW.WW.","..WPW..","...P..."]],["muziek",["🎵","🎶"],["..VVVVV","..V...V","..V...V","..V...V","VVV.VVV","VVV.VVV","......."]],["maan",["🌙","🌛","🌜"],["..YYY..",".YY....","YY.....","YY.....","YY.....",".YY....","..YYY.."]],["regenboog",["🌈"],["..RRR..",".ROOOR.","ROYYYOR","OYG.GYO","YGB.BGY","GB...BG","B.....B"]],["drol",["💩"],["...N...","..NNN..",".NNNNN.",".NWNWN.","NNNNNNN","NNNNNNN","NNNNNNN"]],["aubergine",["🍆"],["....GG.","...GVV.","..VVVV.",".VVVVV.","VVVVV..","VVVV...",".VV...."]],["piemel",["⥰"],[".......","PP.....","PPPPPPR","PPPPPPR","PP.....",".......","......."]]]};
 const EMOJI_NR=new Map();EMOJI.e.forEach(([n,cs],i)=>cs.forEach(c=>EMOJI_NR.set(c.codePointAt(0),i)));
-function isEmojiTeken(c){return c>=0x80&&c<0x80+EMOJI.e.length}
-function tekenStap(c){return isEmojiTeken(c)?8:6}
-function breedte(s,sz){let w=0;for(let i=0;i<s.length;i++)w+=tekenStap(s.charCodeAt(i));return s.length?(w-1)*sz:0}
-// echte emoji (zo gaan ze naar de lichtkrant) -> eigen teken 0x80+nummer (zo tekent de lichtkrant ze)
-function intern(s){s=s.replace(/\u03b5\u2970/g,"\u2970");let u="";for(const ch of s){const n=EMOJI_NR.get(ch.codePointAt(0));u+=n!==undefined?String.fromCharCode(0x80+n):ch}return u}
 
 // Tekst geschikt maken voor de lichtkrant: accenten weg, <3 = hartje (teken 3), bekende emoji blijven
 // (als de 'echte' emoji uit de lijst), onbekende emoji vallen weg.
@@ -935,14 +929,13 @@ const LK = Object.assign({ s: null, eigen: [], fav: [], plan: [], los: {}, t: 0 
 // Op GitHub Pages kan de stand van de lichtkrant nooit gelezen worden: LK.s blijft dan leeg (5.54). Losse instellingen kunnen wel verstuurd
 // worden (LK.los onthoudt wat er vanaf dit toestel verstuurd is), maar lijsten niet: een plaats toevoegen verving daar de hele lijst.
 if (!LK.s) { LK.eigen = []; LK.fav = []; LK.plan = []; }
-const alleenThuis = (wat) => `<p>${wat}. Dat kan alleen thuis, op <b>http://lichtkrant.local/seinpost</b>.</p>`;
+const alleenThuis = (wat) => `<p>${wat}. Dat kan in de app van de lichtkrant: open thuis <b>http://lichtkrant.local</b>.</p>`;
 LK.modus = "?"; LK.deel = "bericht"; LK.log = null; LK.dag = null; LK.fout = "";
 let concept = Object.assign({ tekst: "", kleur: "#ffc800", rtttl: "", duur: 60, plan: false, modus: "1", datum: "", tijd: "" }, LS.get("concept", {}));
 const bewaarConcept = () => LS.set("concept", concept);
 const lkInst = () => (LK.s && LK.s.inst) || LK.los;
 const lkTopicOk = () => !!inst.lkTopic && inst.lkTopic.length >= 16;
 const hart = (s) => String(s).replace(/\x03/g, "♥");
-const hexNaarRgb = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const leesHex = (t) => { t = String(t || "").trim().replace(/^#/, ""); if (/^[0-9a-f]{3}$/i.test(t)) t = t.replace(/./g, (c) => c + c); return /^[0-9a-f]{6}$/i.test(t) ? "#" + t.toLowerCase() : null; };
 const leesEigenThema = (t) => { const m = /^([0-4]),(#[0-9a-f]{6}),(#[0-9a-f]{6}),(#[0-9a-f]{6})(?:,(.*))?$/i.exec(t || ""); return m ? { e: +m[1], t1: m[2].toLowerCase(), t2: m[3].toLowerCase(), dat: m[4].toLowerCase(), naam: m[5] || "" } : null; };
 const schrijfEigenThema = (o) => o.e + "," + o.t1 + "," + o.t2 + "," + o.dat + "," + (o.naam || "").replace(/[\x03\n,]/g, " ").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 13);
@@ -1091,7 +1084,6 @@ async function lkDoe(pad, data, ok) {
 }
 
 /* ------------------------------------------------------------ ledvoorbeeld */
-function ledPast(tekst, sz) { const w = tekst.length * 6 * sz; return w <= 124; }
 function ledBericht(c, tekst, kleur) {
   c.fillStyle = "#000"; c.fillRect(0, 0, 128, 64);
   const t = hart(tekst || "Typ een bericht").replace(/\s+/g, " ").trim();
@@ -1192,7 +1184,7 @@ function paStatus() {
   if (LK.dag) {
     const r = LK.dag, j = r.jaar || {}, dt = (d) => { if (!d) return ""; const y = Math.floor(d / 10000), m = Math.floor(d / 100) % 100, dd = d % 100; return ["zo", "ma", "di", "wo", "do", "vr", "za"][new Date(y, m - 1, dd).getDay()] + " " + dd + " " + MAANDEN[m - 1]; };
     const tr = (x, vet) => `<tr${vet ? ' style="font-weight:600"' : ""}><td>${vet ? "Vandaag" : dt(x.d)}</td><td>${x.tot}</td><td>${x.ambu}</td><td>${x.brw}</td><td>${x.pol}</td><td>${x.mmt}</td><td>${x.a1}</td></tr>`;
-    dag = `<table class="tab"><tr><th><span class="alleenlezer">Dag</span></th><th>Alles</th><th>Ambu</th><th>Brw</th><th>Pol</th><th>MMT</th><th>A1</th></tr>${tr(r.vandaag, 1)}${(r.dagen || []).map((x) => tr(x)).join("")}</table>${j.jaar ? `<p>${j.jaar}: ${j.mmt} keer de Lifeliner en ${j.a1} A1-ritten. Record op één dag: ${j.recA1} A1 (${dt(j.recA1Dag)}) en ${j.recMmt} Lifeliner (${dt(j.recMmtDag)}).</p>` : ""}`;
+    dag = `<table class="tab"><tr><th><span class="alleenlezer">Dag</span></th><th>Alles</th><th>Ambu</th><th>Brw</th><th>Pol</th><th>MMT</th><th>A1</th></tr>${tr(r.vandaag, 1)}${(r.dagen || []).map((x) => tr(x)).join("")}</table>${j.jaar ? `<p>${j.jaar}: ${j.mmt} keer de Lifeliner en ${j.a1} ${j.a1 === 1 ? "A1-rit" : "A1-ritten"}. Record op één dag: ${j.recA1} A1${j.recA1Dag ? ` (${dt(j.recA1Dag)})` : ""} en ${j.recMmt} Lifeliner${j.recMmtDag ? ` (${dt(j.recMmtDag)})` : ""}.</p>` : ""}`;
   } else dag = LK.modus !== "direct" ? "<p>Het dagoverzicht is alleen thuis te zien.</p>" : LK.dagFout ? `<p role="alert">Ophalen mislukt: ${esc(LK.dagFout)}</p><button class="knop klein" data-a="logvers">Opnieuw proberen</button>` : skelet(4);
   return `<div class="blok"><h2>Status</h2>${st}${s ? `<div class="vak" style="margin-top:10px">${knopje("standkopie", IC.kopie + " Kopieer gegevens")}</div>` : ""}</div>
   <div class="blok"><h2>Test een melding</h2><p>Zo ziet de lichtkrant elke soort melding, met zijn geluid.</p><div class="balk wrap">${TEST_SOORT.map(([k, n]) => `<button class="chip" data-a="test" data-v="${k}">${n}</button>`).join("")}</div>
@@ -1300,7 +1292,7 @@ function paMeer() {
   const i = lkInst(), s = LK.s || {}, thuis = LK.modus === "direct";
   return `<div class="blok"><h2>Verbinding met de lichtkrant</h2>
     <div class="melding ${LK.modus === "direct" ? "goed" : ""}"><b>${LK.modus === "direct" ? "Verbonden: je gebruikt de lichtkrant rechtstreeks." : LK.modus === "relay" ? "Afstandsbediening via ntfy staat aan." : "Nog niet gekoppeld."}</b>
-    <small>${LK.modus === "direct" ? "Alles is live en meteen. Thuis opent ook <b>http://lichtkrant.local/seinpost</b> deze app rechtstreeks." : "Deze pagina staat op https; je lichtkrant praat alleen http op je wifi, en dat blokkeert de browser. Daarom gaan opdrachten via een geheim ntfy-onderwerp: ze komen binnen ongeveer 30 seconden aan. Thuis op <b>http://lichtkrant.local/seinpost</b> werkt alles live."}</small></div>
+    <small>${LK.modus === "direct" ? "Alles is live en meteen." : "Deze pagina staat op https; je lichtkrant praat alleen http op je wifi, en dat blokkeert de browser. Daarom gaan opdrachten via een geheim ntfy-onderwerp: ze komen binnen ongeveer 30 seconden aan. Thuis werkt alles live in de app van de lichtkrant: <b>http://lichtkrant.local</b>."}</small></div>
     <label class="veld" for="l-topic">Geheim onderwerp (minstens 16 tekens, dit is je wachtwoord)</label>
     <div class="vak" style="grid-template-columns:1fr auto"><input type="text" id="l-topic" value="${esc(inst.lkTopic)}" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="zelfde als bij Bediening onderweg"><button class="knop" data-a="topicmaak">Maak er een</button></div>
     <p>Het onderwerp moet hetzelfde zijn als dat bij Bediening onderweg hieronder. Het zit alleen in deze browser en in de lichtkrant, nooit in de code.</p>
@@ -1342,7 +1334,7 @@ function lkNu() {
   const open = $$("details[open]", p).map((d) => d.id).filter(Boolean);
   const y = $("#main").scrollTop, f = document.activeElement;
   if (f && p.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== "checkbox") { lkLed(); return; }  // niet midden in het typen herbouwen
-  p.innerHTML = (!LK.s && LK.modus !== "?" && ["inst", "klok", "meer"].includes(LK.deel) ? `<div class="melding"><b>Hoe je lichtkrant nu staat, is hier niet te zien.</b><small>Schakelaars en schuiven laten alleen zien wat je vanaf dit toestel verstuurd hebt. De echte stand zie je thuis op <b>http://lichtkrant.local/seinpost</b>.</small></div>` : "") + LK_DELEN.find(([k]) => k === LK.deel)[2]();
+  p.innerHTML = (!LK.s && LK.modus !== "?" && ["inst", "klok", "meer"].includes(LK.deel) ? `<div class="melding"><b>Hoe je lichtkrant nu staat, is hier niet te zien.</b><small>Schakelaars en schuiven laten alleen zien wat je vanaf dit toestel verstuurd hebt. De echte stand zie je thuis in de app van de lichtkrant: <b>http://lichtkrant.local</b>.</small></div>` : "") + LK_DELEN.find(([k]) => k === LK.deel)[2]();
   open.forEach((id) => { const d = $("#" + id); if (d) d.open = true; });
   $("#main").scrollTop = y; lkLed();
 }
@@ -1651,7 +1643,6 @@ function maakGroepen(l) {
 }
 const groepVan = (id) => maakGroepen(historie).find((g) => g.leden.some((x) => x.id === id)) || maakGroepen(historie.filter((x) => x.id === id))[0];
 const dienstNaam = (d) => DIENSTEN[d][1];
-const dienstGlyf = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYF[d] || GLYF.meld}</svg>`;
 
 /* ------------------------------------------------------------ meldingenlijst */
 function teken() {
@@ -1819,7 +1810,7 @@ function ijkTekst() {
     if (!x.length) return "";
     const gem = (f) => x.reduce((a, r) => a + f(r), 0) / x.length, dif = gem((r) => r.m - r.e), naam = k === "ambu" ? "Ambulance" : "Brandweer", u = uitrukMin(k);
     const wens = Math.max(0, Math.min(15, Math.round((u - dif) * 2) / 2));
-    return `<p><b>${naam}</b>: ${x.length} berekeningen. Gemiddeld ${minKomma(gem((r) => r.m))} min berekend tegen ${minKomma(gem((r) => r.e))} min regio-gemiddelde (verschil ${dif > 0 ? "+" : ""}${minKomma(dif)} min). ${Math.abs(dif) < 0.75 || x.length < 10 ? (x.length < 10 ? "Nog te weinig metingen om iets bij te stellen." : "Dat zit dicht genoeg bij elkaar; niets bijstellen.") : `Zou je de uitruktijd op ${minKomma(wens)} min zetten, dan komt het gemiddelde op het regio-gemiddelde uit.`}</p>`;
+    return `<p><b>${naam}</b>: ${x.length} ${x.length === 1 ? "berekening" : "berekeningen"}. Gemiddeld ${minKomma(gem((r) => r.m))} min berekend tegen ${minKomma(gem((r) => r.e))} min regio-gemiddelde (verschil ${dif > 0 ? "+" : ""}${minKomma(dif)} min). ${Math.abs(dif) < 0.75 || x.length < 10 ? (x.length < 10 ? "Nog te weinig metingen om iets bij te stellen." : "Dat zit dicht genoeg bij elkaar; niets bijstellen.") : `Zou je de uitruktijd op ${minKomma(wens)} min zetten, dan komt het gemiddelde op het regio-gemiddelde uit.`}</p>`;
   }).join("") + `<p class="nepo" style="text-align:left">Let op: het regio-gemiddelde geldt voor alle adressen in de regio (ook het platteland, ver van een post), jouw berekeningen zijn alleen dichtbij posten. Een verschil van een minuut of twee is dus normaal en bewijst niet dat de aanname fout is. Echte tijden per melding zijn niet openbaar, dus echt valideren kan hier niet.</p>`;
 }
 const ijkToon = () => { const el = $("#m-ijk"); if (el) el.innerHTML = ijkTekst(); };
@@ -1913,7 +1904,7 @@ async function weerOp(p) {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,weather_code,visibility&wind_speed_unit=kmh`);
     if (!r.ok) throw new Error("HTTP " + r.status); const c = (await r.json()).current;
     const WMO = (k) => k === 0 ? "helder" : k <= 3 ? "wolkig" : k <= 48 ? "mist" : k <= 57 ? "motregen" : k <= 67 ? "regen" : k <= 77 ? "sneeuw" : k <= 82 ? "buien" : k <= 86 ? "sneeuwbuien" : "onweer";
-    const richt = ["noord", "noordoost", "oost", "zuidoost", "zuid", "zuidwest", "west", "noordwest"][Math.round(c.wind_direction_10m / 45) % 8];
+    const richt = ["noorden", "noordoosten", "oosten", "zuidoosten", "zuiden", "zuidwesten", "westen", "noordwesten"][Math.round(c.wind_direction_10m / 45) % 8];
     return `${Math.round(c.temperature_2m)} °C, ${WMO(c.weather_code)}, wind ${Math.round(c.wind_speed_10m)} km/u uit het ${richt}, neerslag ${c.precipitation} mm, zicht ${c.visibility != null ? (c.visibility / 1000).toFixed(1).replace(".", ",") + " km" : "onbekend"}. Bron: Open-Meteo.`;
   } catch (e) { return "Weer is nu niet op te halen."; }
 }
@@ -2063,7 +2054,6 @@ class Kaart {
 const POST_SOORT = { ambu: ["Ambulancepost", '"emergency"="ambulance_station"'], brw: ["Brandweerkazerne", '"amenity"="fire_station"'], pol: ["Politiebureau", '"amenity"="police"'] };
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const postCache = LS.get("posten", {});
-const celSleutel = (lat, lon) => Math.floor(lat * 10) + "|" + Math.floor(lon * 10);
 let overpassVoorkeur = 0;  // de spiegel die als laatste werkte, eerst proberen
 let overpassFout = null, overpassFoutT = 0;  // laatste mislukte ronde: een minuut niet opnieuw proberen (anders hamert elke kaartbeweging erop)
 let postVerouderd = false;  // dit antwoord komt uit de oude opslag omdat Overpass niet bereikbaar was
@@ -2177,7 +2167,6 @@ async function snelstePost(soort, p) {
   const route = schatting ? null : await osrmRoute(gemeten[0], p).catch(() => null);
   return { lijst: gemeten.slice(0, 3), route, schatting, verouderd };
 }
-const minTekst = (m) => (m < 1 ? "minder dan 1 min" : "ongeveer " + Math.round(m) + " min");
 
 let grootKaart = null, kaartPostenAan = false, kaartMeldingen = [], kaartExtra = [], kaartPostenLijst = [];
 let kaartGebouw = [];
@@ -2257,7 +2246,7 @@ async function radarZet(aan) {
   kaartRadar = aan; const bal = $("#radarbalk"); bal.hidden = !aan;
   if (!aan) { radarStop(); grootKaart && grootKaart.setOverlay(null); return; }
   try {
-    const j = await radarLaden(); const nu = Date.now() / 1000;
+    const j = await radarLaden();
     radarFrames = [...j.radar.past, ...(j.radar.nowcast || []).map((f) => ({ ...f, nowcast: true }))];
     radarI = Math.max(0, radarFrames.findIndex((f) => f.nowcast) - 1); if (radarI < 0 || !radarFrames.some((f) => f.nowcast)) radarI = radarFrames.length - 1;
     const s = $("#radar-s"); s.max = radarFrames.length - 1; radarToon();
@@ -2477,7 +2466,7 @@ function actueelTeken() {
   let h = seg;
   if (act.deel === "nieuws") {
     const chips = `<div class="balk" role="group" aria-label="Afstand">${NIEUWS_STRAAL.map((r) => `<button class="chip" data-ns="${r}" aria-pressed="${(inst.nieuwsStraal || 0) === r}">${r ? "Binnen " + r + " km" : "Heel Nederland"}</button>`).join("")}</div>`;
-    const loc = !mijn && inst.nieuwsStraal ? `<div class="melding"><b>Voor afstand heeft Seinpost je locatie nodig.</b><small>De locatie blijft op je toestel. Alleen plaatsnamen van artikelen worden opgezocht bij OpenStreetMap.</small></div><button class="knop hoofd vol" data-ad-loc style="margin-bottom:12px">Gebruik mijn locatie</button>` : "";
+    const loc = !mijn && inst.nieuwsStraal ? `<div class="melding"><b>Voor afstand heeft Seinpost je locatie nodig.</b><small>De locatie blijft op je toestel. Alleen plaatsnamen van artikelen worden opgezocht bij PDOK, als reserve bij OpenStreetMap.</small></div><button class="knop hoofd vol" data-ad-loc style="margin-bottom:12px">Gebruik mijn locatie</button>` : "";
     const lijst = n ? n.items.filter((x) => nieuwsDichtbij(x)) : [];
     h += chips + loc;
     if (!n) h += act.fout ? laadFout(act.fout, "actueel") : skelet(6, 92);
@@ -2509,7 +2498,7 @@ function actueelOpen() {
 }
 
 /* ------------------------------------------------------------ Lifeliner live (ADS-B) */
-let heliData = null, kaartHeliAan = LS.get("heli", false), kaartAlles = false, kaartHeli = [];
+let heliData = null, kaartHeliAan = LS.get("heli", false), kaartHeli = [];
 async function heliLaden() {
   if (!kaartHeliAan || !grootKaart) { kaartHeli = []; kaartZet(); return; }
   try {
@@ -2602,7 +2591,7 @@ function meerExtraKoppel() {
 
 /* ------------------------------------------------------------ beheer van de lichtkrant: wifi, software, wachtwoord (alleen rechtstreeks thuis) */
 function beheerBlok(thuis, s) {
-  if (!thuis) return `<div class="blok"><h2>Wifi, eigen software en wachtwoord</h2><p>Dit praat rechtstreeks met de lichtkrant en kan alleen thuis: open <b>http://lichtkrant.local/seinpost</b> op dezelfde wifi.</p></div>`;
+  if (!thuis) return `<div class="blok"><h2>Wifi, eigen software en wachtwoord</h2><p>Dit kan in de app van de lichtkrant: open thuis <b>http://lichtkrant.local</b> op dezelfde wifi.</p></div>`;
   return `<div class="blok"><h2>Wifi van de lichtkrant</h2>
     <p id="wf-nu">${s.modus === "ap" ? "De lichtkrant staat in instelmodus met een eigen wifi." : "Verbonden met " + esc(s.ssid || "onbekend") + (s.rssi ? ", sterkte " + s.rssi + " dBm" : "") + "."}</p>
     ${knopje("wifizoek", "Zoek netwerken", "vol")}<div class="lijstkeuze" id="wf-lijst" style="margin-top:8px"></div>
@@ -2644,7 +2633,7 @@ Object.assign(lkAct, {
     for (let i = 0; i < 40; i++) {
       await wacht(1000);
       let r; try { r = await lkApi("/api/wifi/status"); } catch (e) { continue; }
-      if (r.toestand === "ok") { m.innerHTML = `<div class="melding goed"><b>Verbonden met ${esc(r.ssid)}</b><small>${ap ? "Zet je telefoon weer op je eigen wifi en open " : "Open voortaan "}<b>http://lichtkrant.local/seinpost</b> of <b>${esc(r.ip)}</b>.</small></div>`; return; }
+      if (r.toestand === "ok") { m.innerHTML = `<div class="melding goed"><b>Verbonden met ${esc(r.ssid)}</b><small>${ap ? "Zet je telefoon weer op je eigen wifi en open " : "Open voortaan "}<b>http://lichtkrant.local</b> of <b>${esc(r.ip)}</b>.</small></div>`; return; }
       if (r.toestand === "mislukt") { m.innerHTML = `<div class="melding fout"><b>Verbinden lukte niet.</b><small>Klopt het wachtwoord? De lichtkrant blijft op het oude netwerk${ap ? " (instelmodus)" : ""}.</small></div>`; return; }
     }
     m.innerHTML = `<div class="melding"><b>Geen antwoord meer van de lichtkrant.</b><small>Waarschijnlijk is hij al overgestapt: kijk op het scherm welk adres hij toont.</small></div>`;

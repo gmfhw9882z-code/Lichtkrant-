@@ -147,15 +147,15 @@ class Horror : public Effect {
       case 'd': return 0x78788C; case 'n': return 0x8C5028; case 'b': return 0xE6DCBE; default: return 0xFF000000u;
     }
   }
-  void px(int x, int y, uint32_t c, int a = 255) { punt(x, y, K(c), a); }
-  void rond(float x, float y, float r, uint32_t c, int a = 255) { schijf(x, y, r, K(c), a); }
-  void vak(int x0, int y0, int x1, int y1, uint32_t c, int a = 255) {
+  __attribute__((noinline)) void px(int x, int y, uint32_t c, int a = 255) { punt(x, y, K(c), a); }
+  __attribute__((noinline)) void rond(float x, float y, float r, uint32_t c, int a = 255) { schijf(x, y, r, K(c), a); }
+  __attribute__((noinline)) void vak(int x0, int y0, int x1, int y1, uint32_t c, int a = 255) {
     if (y0 < by_) y0 = by_;
     if (y1 > by_ + BAND - 1) y1 = by_ + BAND - 1;
     for (int y = y0; y <= y1; y++)
       for (int x = x0 < 0 ? 0 : x0; x <= x1 && x < 128; x++) px(x, y, c, a);
   }
-  void lijn(float x0, float y0, float x1, float y1, uint32_t c, int a = 255, float dik = 0) {
+  __attribute__((noinline)) void lijn(float x0, float y0, float x1, float y1, uint32_t c, int a = 255, float dik = 0) {
     if ((y0 < by_ - 2 && y1 < by_ - 2) || (y0 > by_ + BAND + 2 && y1 > by_ + BAND + 2)) return;
     float dx = x1 - x0, dy = y1 - y0;
     int n = (int)(fabsf(dx) > fabsf(dy) ? fabsf(dx) : fabsf(dy)) + 1;
@@ -166,7 +166,7 @@ class Horror : public Effect {
     }
   }
   // plaatje, s keer zo groot; spiegel = naar links kijken, kop = ondersteboven, tint = alles in een kleur
-  void spr(const HSpr &p, float x, float y, int s = 1, int a = 255, bool spiegel = false, bool kop = false, uint32_t tint = 0xFF000000u) {
+  __attribute__((noinline)) void spr(const HSpr &p, float x, float y, int s = 1, int a = 255, bool spiegel = false, bool kop = false, uint32_t tint = 0xFF000000u) {
     int x0 = (int)floorf(x), y0 = (int)floorf(y);
     if (a <= 0 || y0 >= by_ + BAND || y0 + p.h * s <= by_) return;
     for (int r = 0; r < p.h; r++) {
@@ -179,7 +179,7 @@ class Horror : public Effect {
       }
     }
   }
-  static float zacht01(float a, float b, float t) { return zacht((t - a) / (b - a)); }
+  __attribute__((noinline)) static float zacht01(float a, float b, float t) { return zacht((t - a) / (b - a)); }
   void donker(float deel) {  // het beeld eronder zakt weg
     int a = (int)(deel * env());
     if (a <= 0) return;
@@ -190,7 +190,7 @@ class Horror : public Effect {
     float e = a < b ? a : b;
     return e < 0 ? 0 : e > 1 ? 1 : e;
   }
-  int A(int a = 255) const { return (int)(a * env()); }
+  __attribute__((noinline)) int A(int a = 255) const { return (int)(a * env()); }
   bool stuk(int x, int y) const { return x >= 0 && x < 128 && y >= 0 && y < 16 && (bits_[y * 16 + (x >> 3)] & (0x80 >> (x & 7))); }
   // tekst in het midden, letter voor letter, met druipers. y = bovenkant van een enkele regel.
   void schrift(int y, int s, uint32_t c, float zichtbaar, bool druip) {

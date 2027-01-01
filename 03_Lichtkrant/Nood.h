@@ -15,6 +15,7 @@
 #include <math.h>
 #include <strings.h>
 #include <ctype.h>
+#include "Tijd.h"
 
 enum NoodSoort : uint8_t { N_AMBER = 0, N_VERMIST = 1, N_NLALERT = 2, N_EXTRA = 3 };
 
@@ -113,7 +114,7 @@ inline bool noodLees(const char *van, const char *tot, const char *sleutel, char
 // "2026-12-11T20:07:23Z" -> unix-tijd (UTC)
 inline uint32_t noodIsoNaarTijd(const char *s) {
   int j, m, d, uu, mi, ss;
-  if (!s || sscanf(s, "%d-%d-%dT%d:%d:%d", &j, &m, &d, &uu, &mi, &ss) != 6) return 0;
+  if (!s || siscanf(s, "%d-%d-%dT%d:%d:%d", &j, &m, &d, &uu, &mi, &ss) != 6) return 0;
   j -= m <= 2;
   long era = (j >= 0 ? j : j - 399) / 400;
   long yoe = j - era * 400;
@@ -252,6 +253,13 @@ inline void noodSchoon(const char *in, char *uit, size_t n) {
 
 // Leest de JSON van de Landactiehost. Geeft het aantal meldingen terug.
 // Vermist Kind Alert (regionaal): alleen als het adres (lat, lon) in of bij het actiegebied ligt (modus 1) of altijd (modus 2).
+inline bool noodGetal(const char *&s, float &uit) {  // leest een getal en schuift s erachter
+  char *e;
+  uit = strtof(s, &e);
+  if (e == s) return false;
+  s = e;
+  return true;
+}
 inline int noodLeesAmber(const char *json, NoodMelding *uit, int max, float lat, float lon, int vermistModus) {
   const char *tot = json + strlen(json);
   int n = 0;
@@ -294,7 +302,8 @@ inline int noodLeesAmber(const char *json, NoodMelding *uit, int max, float lat,
         if (ae) noodLees(aw, ae, "Circle", c, sizeof(c));
       }
       float clat, clon, straal;
-      if (sscanf(c, "%f,%f %f", &clat, &clon, &straal) == 3) dichtbij = noodAfstandKm(lat, lon, clat, clon) <= straal / 1000.0f + 5.0f;
+      const char *z = c;
+      if (noodGetal(z, clat) && *z++ == ',' && noodGetal(z, clon) && noodGetal(z, straal)) dichtbij = noodAfstandKm(lat, lon, clat, clon) <= straal / 1000.0f + 5.0f;
       else dichtbij = true;  // geen gebied meegegeven: dan voor iedereen
     }
     p = e;

@@ -181,15 +181,19 @@ class Effect {
     }
   }
   // Plaatje van letters met een plaats met stukjes; kleur(c) geeft 0xRRGGBB of 0xFF000000 voor doorzichtig
-  template <class F>
+  typedef uint32_t (*Kleurkiezer)(const void *, int, int);
+  template <class F>  // het echte werk staat maar één keer in het programma
   void plaatje(int breed, int hoog, float x, float y, F kleur, int a = 255) {
+    plaatjeZo(breed, hoog, x, y, [](const void *f, int c, int r) -> uint32_t { return (*(const F *)f)(c, r); }, &kleur, a);
+  }
+  void plaatjeZo(int breed, int hoog, float x, float y, Kleurkiezer kleur, const void *f, int a) {
     if (y + hoog + 1 < by_ || y - 1 > by_ + BAND) return;
     int xi = (int)floorf(x), yi = (int)floorf(y);
     float fx = x - xi, fy = y - yi;
     for (int r = 0; r < hoog; r++) {
       if (yi + r + 1 < by_ || yi + r >= by_ + BAND) continue;
       for (int c = 0; c < breed; c++) {
-        uint32_t k = kleur(c, r);
+        uint32_t k = kleur(f, c, r);
         if (k & 0xFF000000u) continue;
         punt(xi + c, yi + r, k, (int)(a * (1 - fx) * (1 - fy)));
         punt(xi + c + 1, yi + r, k, (int)(a * fx * (1 - fy)));

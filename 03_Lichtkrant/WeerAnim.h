@@ -1,6 +1,6 @@
 // WeerAnim.h - achtergrond van het rustscherm die het echte weer volgt (versie 5.2, 13 dec).
 // Regen valt, sneeuw dwarrelt, wolken drijven langs, bij onweer flitst er af en toe een bliksem,
-// bij mist schuiven grijze slierten, overdag bij helder weer glinstert het, 's nachts twinkelen sterren
+// bij mist schuiven grijze slierten, 's nachts bij helder weer twinkelen sterren
 // (met af en toe een vallende ster). Alles valt achter de tekst langs: vrij(x, y) zegt of een pixel leeg is.
 // Zelfde soorten en aantallen als het voorbeeld in de telefoon-app.
 #pragma once
@@ -65,7 +65,7 @@ class WeerAnim {
       case WA_REGEN: regen(g, vrij, dt); break;
       case WA_ONWEER: regen(g, vrij, dt); bliksem(g, vrij, nu); break;
       case WA_ZON: break;  // zon: geen glinsters meer (Yent 17 dec)
-      case WA_STERREN: glinster(g, vrij, nu, true); vallendeSter(g, vrij, nu, dt); break;
+      case WA_STERREN: glinster(g, vrij, nu); vallendeSter(g, vrij, nu, dt); break;
       case WA_WOLKEN: wolken(g, vrij, dt, opnieuw); break;
       case WA_MIST: mist(g, vrij, nu, opnieuw); break;
     }
@@ -133,7 +133,6 @@ class WeerAnim {
   void begin(uint32_t nu, VrijFn vrij) {
     klaar = true;
     vorige = nu;
-    int n = aantal();
     for (int i = 0; i < MAXD; i++) {
       Deeltje &q = d[i];
       q.px = q.py = -100;
@@ -145,9 +144,7 @@ class WeerAnim {
       else q.v = 38.0f + rnd01() * 22.0f;  // regen: pixels per seconde
       q.t0 = nu - (WA_RND() % 2000);
       q.duur = 1400 + WA_RND() % 1600;
-      if (soort == WA_ZON || soort == WA_STERREN) plekVrij(q, vrij, soort == WA_STERREN ? 60 : 62);
-      if (soort == WA_STERREN) q.duur = 2200 + WA_RND() % 3000;
-      (void)n;
+      if (soort == WA_STERREN) { plekVrij(q, vrij, 60); q.duur = 2200 + WA_RND() % 3000; }
     }
     for (int i = 0; i < 4; i++) {
       w[i].vorm = i % 2;
@@ -239,32 +236,30 @@ class WeerAnim {
     if (fase == 4) { bliksemN = 0; bliksemVolgende = nu + 3000 + WA_RND() % 7000; }
   }
 
-  // Glinsters (zon) of twinkelende sterren: elk puntje gloeit langzaam op en weer uit.
+  // Twinkelende sterren: elk puntje gloeit langzaam op en weer uit.
   template <class G>
-  void glinster(G *g, VrijFn vrij, uint32_t nu, bool sterren) {
+  void glinster(G *g, VrijFn vrij, uint32_t nu) {
     int n = aantal();
     for (int i = 0; i < n; i++) {
       Deeltje &q = d[i];
       uint32_t t = nu - q.t0;
       if (t >= q.duur) {  // klaar: uit en ergens anders opnieuw
-        teken1(g, vrij, q, 0, sterren);
-        if (!sterren) plekVrij(q, vrij, 62);
-        q.t0 = nu; q.duur = (sterren ? 2200 + WA_RND() % 3000 : 1400 + WA_RND() % 1600);
+        teken1(g, vrij, q, 0);
+        q.t0 = nu; q.duur = 2200 + WA_RND() % 3000;
         q.niveau = 255;
         t = 0;
       }
       float f = sinf(3.14159f * t / q.duur);  // 0 -> 1 -> 0
-      uint8_t niveau = sterren ? (uint8_t)(1 + f * 4.0f) : (uint8_t)(f * 5.0f);  // sterren nooit helemaal uit
+      uint8_t niveau = (uint8_t)(1 + f * 4.0f);  // nooit helemaal uit
       if (niveau > 5) niveau = 5;
       if (niveau == q.niveau && q.px > -100) continue;
-      if (!sterren && q.px > -100 && niveau < q.niveau) teken1(g, vrij, q, 0, sterren);  // eerst weg (kruisje wordt kleiner); een ster niet, die zou even uit flitsen
       q.niveau = niveau;
-      teken1(g, vrij, q, niveau, sterren);
+      teken1(g, vrij, q, niveau);
       q.px = (int16_t)q.x; q.py = (int16_t)q.y;
     }
   }
   template <class G>
-  void teken1(G *g, VrijFn vrij, Deeltje &q, uint8_t niveau, bool sterren) {
+  void teken1(G *g, VrijFn vrij, Deeltje &q, uint8_t niveau) {
     int16_t x = (int16_t)q.x, y = (int16_t)q.y;
     if (!niveau) {
       pix(g, vrij, x, y, 0);
@@ -272,12 +267,7 @@ class WeerAnim {
       return;
     }
     uint8_t s = 40 + niveau * 43;  // 83..255
-    uint16_t k = sterren ? g->color565(s * 220 / 255, s * 220 / 255, s) : g->color565(s, s * 190 / 255, s * 40 / 255);
-    pix(g, vrij, x, y, k);
-    if (niveau >= 5 && !sterren) {  // op het felst een klein kruisje
-      uint16_t h = g->color565(150, 110, 20);
-      pix(g, vrij, x - 1, y, h); pix(g, vrij, x + 1, y, h); pix(g, vrij, x, y - 1, h); pix(g, vrij, x, y + 1, h);
-    }
+    pix(g, vrij, x, y, g->color565(s * 220 / 255, s * 220 / 255, s));
   }
 
   // Vallende ster: elke 15 tot 40 seconden schiet er een schuin naar beneden over het scherm.

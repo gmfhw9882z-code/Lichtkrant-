@@ -46,7 +46,10 @@ def schoon(s, n=240):
 
 def plaats_uit(tekst):
     m = re.match(r"^\s*(['’]?[A-ZÀ-Ý][A-ZÀ-Ý'’ .\-]{2,40}?)\s+[–—-]\s+", tekst)
-    return re.sub(r"^['’]S(?=[ \-])", "'s", m.group(1).title()) if m else ""
+    if not m:
+        return ""
+    p = re.sub(r"(?<!^)\b(Aan|Den|Op|De|Het|En|Bij|Ter|Van)\b", lambda w: w.group().lower(), m.group(1).title())
+    return re.sub(r"^['’]S(?=[ \-])", "'s", p).replace("Ij", "IJ")  # Bergen op Zoom, Capelle aan den IJssel
 
 
 def nieuws():

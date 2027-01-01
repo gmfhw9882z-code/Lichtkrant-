@@ -356,7 +356,7 @@ void yukiTeken(uint32_t nu) {
   if (!yukiWandelt) return;
   static uint32_t vorigeDrup = 0, vorigVerf = 0, overSinds = 0;
   static int vorigX = 0, vorigBeeld = -1, vorigTik = -1;
-  int oudX = ynu.x, oudBeeld = ynu.beeld;
+  int oudBeeld = ynu.beeld;
   bool eerste = ynu.x <= -YB_W && verstreken(nu, yk.start) < 40;
   if (!yukiPlek(verstreken(nu, yk.start))) { yukiStop(); return; }
   ynu.brief = yk.loop == YL_POST;
@@ -379,7 +379,6 @@ void yukiTeken(uint32_t nu) {
   vorigVerf = ynu.vorig >= 0;
   vorigTik = tik;
   yukiSchermX = yk.bui ? ynu.x + YUKI_KRUIN[ynu.beeld][0] : -100;
-  if (eerste) oudX = ynu.x;
   yukiVerf(x0, x1);
 }
 

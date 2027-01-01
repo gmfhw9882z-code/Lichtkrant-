@@ -723,25 +723,35 @@ void taStrand(uint32_t ms, const TaHemel &h, F &zet, Wil &wil) {
       zet(x, y, r, g, b);
     }
 }
+// Alle beelden tekenen via dit ene type. Zo staat elk beeld maar één keer in het programma; met een eigen type per aanroep
+// stond elk beeld er vier keer in (ruim 30 kB).
+struct TaUit {
+  void *c;
+  void (*punt)(void *, int, int, int, int, int);
+  bool (*nodig)(void *, int, int);
+  void operator()(int x, int y, int r, int g, int b) const { punt(c, x, y, r, g, b); }
+  bool operator()(int x, int y) const { return nodig(c, x, y); }
+};
 struct TaAlles { bool operator()(int, int) const { return true; } };
-template <class F>
-void taSkyline(uint32_t ms, const TaHemel &h, F &zet) { TaAlles alles; taSkyline(ms, h, zet, alles); }
 
 // wil(x, y): alleen die punten zijn nodig (bij de zware beelden scheelt dat rekenwerk)
 template <class F, class Wil>
 void themaAnimTeken(uint8_t soort, uint32_t ms, const TaHemel &hemel, F &&zet, Wil &&wil) {
+  struct C { F &zet; Wil &wil; } c = {zet, wil};
+  TaUit u = {&c, [](void *p, int x, int y, int r, int g, int b) { ((C *)p)->zet(x, y, r, g, b); },
+             [](void *p, int x, int y) -> bool { return ((C *)p)->wil(x, y); }};
   switch (soort) {
-    case TA_AQUARIUM: taAquarium(ms, zet); break;
-    case TA_RUIMTE: taRuimte(ms, zet); break;
-    case TA_MATRIX: taMatrix(ms, zet); break;
-    case TA_KAMPVUUR: taKampvuur(ms, zet); break;
-    case TA_HERFST: taHerfst(ms, zet); break;
-    case TA_NOORDERLICHT: taNoorderlicht(ms, zet); break;
-    case TA_ZWAAILICHT: taZwaailicht(ms, zet); break;
-    case TA_VUURVLIEG: taVuurvlieg(ms, zet); break;
-    case TA_LAVALAMP: taLavalamp(ms, zet, wil); break;
-    case TA_SKYLINE: taSkyline(ms, hemel, zet, wil); break;
-    case TA_STRAND: taStrand(ms, hemel, zet, wil); break;
+    case TA_AQUARIUM: taAquarium(ms, u); break;
+    case TA_RUIMTE: taRuimte(ms, u); break;
+    case TA_MATRIX: taMatrix(ms, u); break;
+    case TA_KAMPVUUR: taKampvuur(ms, u); break;
+    case TA_HERFST: taHerfst(ms, u); break;
+    case TA_NOORDERLICHT: taNoorderlicht(ms, u); break;
+    case TA_ZWAAILICHT: taZwaailicht(ms, u); break;
+    case TA_VUURVLIEG: taVuurvlieg(ms, u); break;
+    case TA_LAVALAMP: taLavalamp(ms, u, u); break;
+    case TA_SKYLINE: taSkyline(ms, hemel, u, u); break;
+    case TA_STRAND: taStrand(ms, hemel, u, u); break;
   }
 }
 template <class F>

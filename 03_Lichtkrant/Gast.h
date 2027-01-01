@@ -192,7 +192,7 @@ void tekenStem(bool alles) {
   if (l > 21) {
     knip = 21;
     for (size_t i = 21; i > 8; i--)
-      if (stem.vraag[i] == ' ') { knip = i; break; }
+      if (stem.vraag[i] == ' ' && l - i <= 22) { knip = i; break; }
     kopie(r2, stem.vraag + knip + (stem.vraag[knip] == ' '), sizeof(r2));
   }
   kopie(r1, stem.vraag, knip + 1);
@@ -424,7 +424,7 @@ void apiGastFoto() {
   w.soort = 3;
   String naam = server.arg("naam");
   naam.trim();
-  schoonTekst(w.tekst, naam.substring(0, 16), sizeof(w.kleur) * 3);
+  schoonTekst(w.tekst, naam.substring(0, 16), sizeof(gastFotoNaam));
   int plek = gastIpPlek(ip, nu);
   if (!fout && !naamGoed(w.tekst)) fout = "Vul eerst je naam in";
   if (!fout && plek < 0) fout = "Wacht even en probeer het dan opnieuw";

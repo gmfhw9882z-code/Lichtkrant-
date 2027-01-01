@@ -116,7 +116,8 @@ if 'tijd' in sys.argv:  # klok verzetten, echte (meetellende) meldingen en het s
     open(f'{doel}/Scherm128.h', 'w').write(h)
 if 'traag' in sys.argv:  # 5.62: overgangen 4 s in plaats van 0,45 s, zodat je ze kunt bekijken
     ruil('#define OVERGANG_MS 450', '#define OVERGANG_MS 4000')
-    if 'ROL_MS 1200 ' in s: ruil('#define ROL_MS 1200 ', '#define ROL_MS 12000 ')  # 5.77
+    for n in ('#define EFFECTROL_MS 1200 ', '#define ROL_MS 1200 '):  # 5.77 (EFFECTROL_MS sinds 5.89)
+        if n in s: ruil(n, n.replace('1200', '12000'))
 if 'vlot' in sys.argv:  # 5.61: na 1 minuut weg al een groet, elke 25 s een nieuwskop en elke 20 s nieuwe koppen halen
     ruilIn('Thuis.h', '1200000UL', '60000UL')
     ruilIn('Thuis.h', '180000UL', '15000UL')
