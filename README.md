@@ -9,6 +9,12 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
+## Versie 5.89: kleiner programma
+
+- Het programma is ongeveer 95 kB kleiner. De lichtkrant doet hetzelfde als in versie 5.88.
+- `Weg.cpp` haalt delen van de bibliotheken weg die de lichtkrant nooit gebruikt. Dit werkt met extra linkeropties in `.github/workflows/bouw.yml`.
+- Spelletjes: het wachtscherm toont nu ook een nieuwe naam die met dezelfde letter begint als de vorige naam.
+
 ## Versie 5.88: foto's van gasten en Snake met twee
 
 - Een gast kiest een foto op `/gast`. De foto staat 15 seconden op de lichtkrant, met de naam van de gast.

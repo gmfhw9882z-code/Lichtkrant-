@@ -506,9 +506,8 @@ class Spel {
     telGetekend_ = tel;
     char b[40];
     if (fase == SF_WACHT) {
-      uint32_t som = 1 + (naam[0][0] ? (uint8_t)naam[0][0] : (uint8_t)naam[1][0]);
-      if (!opnieuw && som == tekstSom_) return;
-      tekstSom_ = som;
+      if (!opnieuw && tekstSom_ == versie + 1u) return;  // versie verandert ook als er iemand bij komt
+      tekstSom_ = versie + 1u;
       g->fillRect(0, 0, 128, 64, 0);
       midden(g, NAMEN[soort], 3, 2, geel);
       const char *w = naam[0][0] ? naam[0] : naam[1];
@@ -717,7 +716,7 @@ class Spel {
     char b[32];
     if (ronde_ == 2) {
       g->fillRect(0, 0, 128, 64, 0);
-      midden(g, teVroeg_ ? "TE VROEG!" : naam[rondeWinnaar_], 6, teVroeg_ ? 2 : 2, teVroeg_ ? g->color565(255, 60, 40) : spelerKleur(g, rondeWinnaar_));
+      midden(g, teVroeg_ ? "TE VROEG!" : naam[rondeWinnaar_], 6, 2, teVroeg_ ? g->color565(255, 60, 40) : spelerKleur(g, rondeWinnaar_));
       if (teVroeg_) snprintf(b, sizeof(b), "punt voor %s", naam[rondeWinnaar_]);
       else snprintf(b, sizeof(b), "%u ms", reactieMs_);
       midden(g, b, 28, 1, wit);

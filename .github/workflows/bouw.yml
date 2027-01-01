@@ -78,7 +78,7 @@ jobs:
 
       - name: Compileren (ESP32 Dev Module, Minimal SPIFFS)
         run: |
-          arduino-cli compile --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc -Wl,--wrap=mbedtls_ssl_setup -Wl,--wrap=mbedtls_ssl_free -Wl,--wrap=mbedtls_ssl_handshake" --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+          arduino-cli compile --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc -Wl,--wrap=mbedtls_ssl_setup -Wl,--wrap=mbedtls_ssl_free -Wl,--wrap=mbedtls_ssl_handshake -Wl,--wrap=i2cInit -Wl,--wrap=i2cDeinit -Wl,--wrap=i2cSetClock -Wl,--wrap=i2cGetClock -Wl,--wrap=i2cWrite -Wl,--wrap=i2cRead -Wl,--wrap=i2cWriteReadNonStop -Wl,--wrap=i2cIsInit -Wl,--wrap=i2cSlaveInit -Wl,--wrap=i2cSlaveDeinit -Wl,--wrap=i2cSlaveAttachCallbacks -Wl,--wrap=i2cSlaveWrite -Wl,--wrap=mbedtls_ssl_handshake_server_step -Wl,--wrap=ppp_init -Wl,--wrap=esp_netif_new_ppp -Wl,--wrap=esp_netif_start_ppp -Wl,--wrap=esp_netif_stop_ppp -Wl,--wrap=esp_netif_destroy_ppp -Wl,--wrap=esp_netif_ppp_set_default_netif -Wl,--wrap=ip_napt_recv -Wl,--wrap=ip_napt_forward" --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
             --warnings default --output-dir uit 03_Lichtkrant
           ls -l uit
 

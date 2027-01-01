@@ -5,6 +5,7 @@
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
+#include "Tijd.h"
 
 #define VRIJ_LANG 56
 struct Vrij { uint8_t aan, kx, ky, ks, dx, dy, ds, wx, wy, ws, wv, wr, ry; };
@@ -13,7 +14,7 @@ inline int vrijTussen(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 inline Vrij vrijLees(const char *s) {
   Vrij v = {0, 64, 3, 3, 64, 27, 1, 64, 39, 1, 0, 1, 52};
   int n[12];
-  if (!s || sscanf(s, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7, n + 8, n + 9, n + 10, n + 11) != 12) return v;
+  if (!s || siscanf(s, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7, n + 8, n + 9, n + 10, n + 11) != 12) return v;
   v.aan = 1;
   v.kx = vrijTussen(n[0], 0, 127); v.ky = vrijTussen(n[1], 0, 63); v.ks = vrijTussen(n[2], 2, 4);
   v.dx = vrijTussen(n[3], 0, 127); v.dy = vrijTussen(n[4], 0, 63); v.ds = vrijTussen(n[5], 1, 2);

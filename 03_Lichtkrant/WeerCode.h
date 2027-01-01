@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "Tijd.h"
 
 enum WeerKleur : uint8_t { WC_GROEN = 0, WC_GEEL = 1, WC_ORANJE = 2, WC_ROOD = 3 };
 enum WeerGevaar : uint8_t { WG_WEER, WG_WIND, WG_MIST, WG_ONWEER, WG_SNEEUW, WG_GLAD, WG_HITTE, WG_KOU, WG_REGEN, WG_WATER, WG_BRAND, WG_KUST };
@@ -20,7 +21,7 @@ struct WeerCode { uint8_t kleur, soort; uint32_t van, tot; };  // van/tot in sec
 // "2026-12-23T20:40:26+00:00" of "...Z" naar seconden sinds 1970 (0 = onleesbaar)
 static uint32_t wcTijd(const char *s) {
   int j, m, d, u, mi, se;
-  if (sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &j, &m, &d, &u, &mi, &se) != 6 || j < 2020 || j > 2100 || m < 1 || m > 12) return 0;
+  if (siscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &j, &m, &d, &u, &mi, &se) != 6 || j < 2020 || j > 2100 || m < 1 || m > 12) return 0;
   int jj = m <= 2 ? j - 1 : j;
   int era = jj / 400, yoe = jj - era * 400, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
   long dagen = era * 146097L + (yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468L;
@@ -28,7 +29,7 @@ static uint32_t wcTijd(const char *s) {
   const char *z = strlen(s) > 19 ? s + 19 : "";
   while (*z == '.' || (*z >= '0' && *z <= '9')) z++;  // delen van seconden
   int zu, zm;
-  if ((*z == '+' || *z == '-') && sscanf(z + 1, "%2d:%2d", &zu, &zm) == 2) t -= (*z == '-' ? -1 : 1) * (zu * 3600L + zm * 60L);
+  if ((*z == '+' || *z == '-') && siscanf(z + 1, "%2d:%2d", &zu, &zm) == 2) t -= (*z == '-' ? -1 : 1) * (zu * 3600L + zm * 60L);
   return (uint32_t)t;
 }
 static bool wcBevat(const char *s, const char *zoek) {  // hoofdletters maken niet uit; zoek in kleine letters

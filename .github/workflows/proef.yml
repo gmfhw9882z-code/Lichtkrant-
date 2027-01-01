@@ -22,7 +22,7 @@ jobs:
           arduino-cli lib install "ESP32 HUB75 LED MATRIX PANEL DMA Display@3.1.3" "Adafruit GFX Library@1.12.6"
       - run: |
           F=esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashMode=dio,FlashFreq=40
-          W='compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc -Wl,--wrap=mbedtls_ssl_setup -Wl,--wrap=mbedtls_ssl_free -Wl,--wrap=mbedtls_ssl_handshake'
+          W='compiler.c.elf.extra_flags=-Wl,--wrap=esp_mbedtls_mem_calloc -Wl,--wrap=mbedtls_ssl_setup -Wl,--wrap=mbedtls_ssl_free -Wl,--wrap=mbedtls_ssl_handshake -Wl,--wrap=i2cInit -Wl,--wrap=i2cDeinit -Wl,--wrap=i2cSetClock -Wl,--wrap=i2cGetClock -Wl,--wrap=i2cWrite -Wl,--wrap=i2cRead -Wl,--wrap=i2cWriteReadNonStop -Wl,--wrap=i2cIsInit -Wl,--wrap=i2cSlaveInit -Wl,--wrap=i2cSlaveDeinit -Wl,--wrap=i2cSlaveAttachCallbacks -Wl,--wrap=i2cSlaveWrite -Wl,--wrap=mbedtls_ssl_handshake_server_step -Wl,--wrap=ppp_init -Wl,--wrap=esp_netif_new_ppp -Wl,--wrap=esp_netif_start_ppp -Wl,--wrap=esp_netif_stop_ppp -Wl,--wrap=esp_netif_destroy_ppp -Wl,--wrap=esp_netif_ppp_set_default_netif -Wl,--wrap=ip_napt_recv -Wl,--wrap=ip_napt_forward'
           git checkout -q ff42398 -- 03_Lichtkrant && cp -r 03_Lichtkrant /tmp/oud && git checkout -q HEAD -- 03_Lichtkrant
           python3 proef/net/maak.py /tmp/oud bouw/Oud vaak
           python3 proef/net/maak.py 03_Lichtkrant bouw/Nieuw vaak

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "Tijd.h"
 
 #define BUI_N 24
 #define BUI_NAT 77    // vanaf 0,1 mm/u telt het als regen
@@ -29,7 +30,7 @@ static bool buiLees(const char *s, Buien &b) {
     long w = strtol(s, &e, 10);
     if (e == s || *e != '|') break;
     int u = -1, m = -1;
-    if (sscanf(e + 1, "%2d:%2d", &u, &m) != 2 || u < 0 || u > 23 || m < 0 || m > 59) break;
+    if (siscanf(e + 1, "%2d:%2d", &u, &m) != 2 || u < 0 || u > 23 || m < 0 || m > 59) break;
     int t = u * 60 + m;
     if (vorige >= 0 && (t - vorige + 1440) % 1440 != 5) break;  // de waarden horen per 5 minuten te zijn
     vorige = t;

@@ -5,6 +5,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Getallen lezen zonder kommagetallen: siscanf zit er al in; sscanf nam daarnaast nog 9 kB mee.
+#ifndef __NEWLIB__  // testen op een gewone computer
+#define siscanf sscanf
+#endif
+
 // Hoeveel milliseconden is 'toen' geleden? De feed-taak en loop() draaien tegelijk op twee kernen. Zet de ene een tijd net nadat de
 // andere 'nu' las, dan ligt 'toen' een fractie in de toekomst en gaf nu - toen ruim 49 dagen: een valse herstart ("feed-taak vast") of
 // een AMBER Alert die meteen verdween. Zo'n tijd telt nu gewoon als 0 ms geleden.

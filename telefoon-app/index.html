@@ -1344,7 +1344,6 @@ document.querySelectorAll("#wanneer button").forEach(b=>b.onclick=()=>{
   if(wanneer==="later"&&!$("pDatum").value){const d=new Date(Date.now()+3600e3);$("pDatum").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");$("pTijd").value=String(d.getHours()).padStart(2,"0")+":00"}
   knopTekst();toonKeuze();
 });
-const MODUS={1:"Eén keer",2:"Elke dag",3:"Elk jaar"};
 function datumNL(d){const [j,m,dd]=d.split("-");return +dd+" "+["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][+m-1]+(j?" "+j:"")}
 async function laadPlan(){
   try{PLAN=await api("/api/plan")}catch(e){return}
@@ -2354,7 +2353,6 @@ $("kg").onchange=()=>{zet("kg",$("kg").checked?1:0);tekenKlok()};
 // schuine banen (/) zo breed als de ruimte ertussen; boven en onder een andere kleur. {kleur auto, boven, onder}
 // Brandweer (naar een voorbeeld): andersom schuin (\), wit boven, blauw onder en iets naar links.
 const STRIP_NL={POL:["#ffffff","#0032a0","#dc141e"],AMBU:["#ffdc00","#0032a0","#dc141e"],BRW:["#c20e1a","#ffffff","#004b8f"]};
-const STRIP_SPLIT={POL:4,AMBU:4,BRW:4};
 const STRIP_X=66,STRIP_W=44;
 function striping(l,d,x0,y0,w,h){
   if(d==="MELD"||w<8)return;

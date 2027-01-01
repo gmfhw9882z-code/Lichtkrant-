@@ -1,54 +1,22 @@
 /*
-  P2000-lichtkrant - stap 3: DE ECHTE LICHTKRANT (128x64, 4 panelen in 2x2)
-  ------------------------------------------------------------
-  Haalt elke 30 seconden de P2000-feed op en toont meldingen voor
-  's-Hertogenbosch/Den Bosch/Rosmalen, en Lifeliner-inzetten in Brabant-Noord.
-  Geen melding? Dan een gedimde klok met datum en het aantal meldingen van vandaag.
+  P2000-lichtkrant: een ESP32 met vier HUB75-panelen van 64 x 32 (samen 128 x 64).
 
-  Wat zit erin:
-  - Hoofdbron (RSS) en reservebron (p2000-online.net). Werkt de hoofdbron niet,
-    dan schakelt hij vanzelf over. Werkt geen van beide: "GEEN VERBINDING".
-  - Eén melding tegelijk. Volgorde: MMT voor een A0 > A0/reanimatie > MMT >
-    A1/P1 > A2/P2 > B1/P3 > B2 > rest. Een hogere melding gaat er meteen overheen.
-  - Weergaveduur: 60 seconden. Staat er iets in de wachtrij, dan 30 seconden;
-    een nieuwe melding na 30 seconden gaat meteen.
-  - Zoemer (piëzo 35 mm, Tinytronics 000887). Nachtmodus 23:00-07:00: GEEN geluid (scherm blijft even fel, 9 dec).
-  - Lichtsensor (LDR) past de helderheid aan het licht in de kamer aan.
-  - Draadloos updaten (OTA) met wachtwoord: in de Arduino IDE verschijnt "lichtkrant" als netwerkpoort,
-    of upload een .bin-bestand in de telefoon-app (Instellingen > Software bijwerken).
-  - Versie 5.0 (10 dec), alles aan/uit in de app: verjaardag met Happy Birthday, dagoverzicht om 22:00
-    (en in de app), jaarteller Lifeliner en A1 met record, weer onder de klok (Open-Meteo), rode nachtklok,
-    helderheid volgt de zon, slimme stilte (telefoon niet thuis / tv aan), pushberichten op de iPhone
-    laatste melding herhalen, zelftest en
-    opstartanimatie, brandweer- en politievoertuig en Lifeliner-helikopter, vuurwerk op 1 januari 00:00.
-  - Versie 5.2 (13 dec): emoji in eigen berichten (35 pixel-emoji, Emoji.h), meer klokthema's en zelf
-    thema's maken (kleurverloop, regenboog, om en om), digitale cijfers, en een achtergrond op de klok
-    die het echte weer volgt: regen, sneeuw, wolken, onweer met bliksem, mist, zon, sterren (WeerAnim.h).
-  - Versie 5.4 (13 dec): rollende letters op de klok: verandert de tijd, de datum of de regel onderaan, dan rollen de
-    oude letters omhoog weg en komen de nieuwe van onderen binnen (0,45 s). Bij de tijd rollen alleen de tekens die veranderen.
-  - Bewaking: loopt de code vast of is de wifi/feed lang weg, dan start hij vanzelf opnieuw.
-  - Telefoon-app: open http://lichtkrant.local (of het IP-adres op het opstartscherm) op je telefoon
-    in hetzelfde wifi. Daar: eigen berichten met een deuntje op het scherm zetten, helderheid, geluid,
-    volume, geluid per soort melding, hoe lang een melding blijft staan, eigen melodieën, wifi.
-    Alles wordt meteen bewaard en gebruikt, zonder herstart.
-  - Wifi instellen zonder code: lukt verbinden niet (of is er nog geen wifi ingesteld), dan zet de
-    lichtkrant een eigen wifi aan ("Lichtkrant-xxxx"). Verbind je telefoon daarmee; de instelpagina
-    opent vanzelf (of ga naar 192.168.4.1). Het scherm laat zien wat je moet doen.
-  - Opstartscherm: "verbinden met ...", daarna het adres (lichtkrant.local en het IP-adres).
+  De lichtkrant haalt elke 30 seconden de P2000-feed op. Hij toont de meldingen voor 's-Hertogenbosch en Rosmalen en de
+  Lifeliner-inzetten in Brabant-Noord. Zonder melding toont hij de klok. Reserve voor de feed is p2000-online.net.
+  Volgorde: MMT voor een A0, A0/reanimatie, MMT, A1/P1, A2/P2, B1/P3, B2, de rest.
 
-  Bibliotheken: "ESP32 HUB75 LED MATRIX PANEL DMA Display" (mrcodetastic, 3.x)
-                en "Adafruit GFX Library". De rest zit in de ESP32-boardpakket.
-  Board:        "ESP32 Dev Module".
+  - Bediening: de app op http://lichtkrant.local. Het IP-adres staat ook op het opstartscherm.
+  - Wifi: zonder verbinding maakt de lichtkrant zelf het netwerk "Lichtkrant-xxxx" met een instelpagina (192.168.4.1).
+  - Bijwerken: elke nacht haalt hij zelf een nieuwe versie van GitHub. Een .bin uploaden kan ook in de app.
+  - Bewaking: loopt het programma vast of zijn wifi en feed lang weg, dan start hij opnieuw.
+  - Zoemer op GPIO 32, lichtsensor TEMT6000 op GPIO 34. Helderheid hooguit 96 (één 5V 4A-adapter).
 
-  Bestanden in deze map: Meldingen.h (feed lezen en filteren), Scherm128.h (vier panelen = 128x64),
-  Geluid.h (melodieën op de zoemer), Emoji.h (pixel-emoji), WeerAnim.h (weer op de achtergrond), Pagina.h (de telefoon-app, ingepakt; gemaakt uit
-  telefoon-app/index.html met telefoon-app/maak_pagina.py, niet met de hand aanpassen).
+  Bouwen: bord "ESP32 Dev Module", Partition Scheme "Minimal SPIFFS (1.9MB APP with OTA)".
+  Bibliotheken: "ESP32 HUB75 LED MATRIX PANEL DMA Display" 3.1.3 en "Adafruit GFX Library" 1.12.6.
+  GitHub bouwt met linkeropties (.github/workflows/bouw.yml). Zonder die opties gebruikt TLS meer geheugen.
 
-  Partition Scheme: "Minimal SPIFFS (1.9MB APP with OTA)" (anders past hij niet).
-
-  LET OP: deze code is NIET fysiek getest. De versie met de telefoon-app is ook nog niet met de
-  echte ESP32-compiler gecompileerd (alleen gecontroleerd met de echte bibliotheekbestanden en een
-  gewone computercompiler). Het filter (Meldingen.h) is wel getest op echte feedtekst.
+  De webpagina's staan ingepakt in Pagina.h, Extra.h, GastPagina.h en SpelPagina.h. Pas ze aan in de mappen *-app en maak
+  daarna het bestand opnieuw met het script maak_*.py in die map.
 */
 
 #include <WiFi.h>
@@ -108,7 +76,7 @@
 #include "Herstart.h"  // versie 5.60: waarom hij opnieuw opstartte, in gewone taal
 #include "Bouw.h"      // bouwnummer: GitHub vult dit zelf in (versie 5.3)
 
-#define VERSIE "5.88 (31 dec)"
+#define VERSIE "5.89 (1 jan)"
 
 uint8_t diagBits = 0;  // diagnose-schakelaars, zie bij dnsVoor
 
@@ -260,6 +228,46 @@ struct Instellingen {
   char regel[3][41] = {"", "", ""};  // eigen regels onder de klok; {25-12} = dagen tot die datum
   int8_t fx[7] = {-1, -1, -1, EF_CONFETTI, -1, -1, -1};  // effect bij A0, MMT, GRIP, jarig, thuiskomst, heel uur, eigen bericht
 } inst;
+
+// ---------- alle instellingen in één tabel. Laden, bewaren, de stand voor de app en het opslaan lopen hierover, zodat elke
+// instelling maar op één plek staat. De naam is de sleutel in het geheugen (NVS) en in de app (behalve "vol", in NVS "vo").
+// Niet in de tabel: het updatewachtwoord (mag nooit in de stand staan), de melodiekeuze per effect, de plaats en de regio.
+enum : uint8_t { V_JN, V_U8, V_U16, V_TEKST };
+// getallen, bij het laden: zo laten, binnen de grenzen duwen, alleen de bovengrens, of bij een foute waarde de beginwaarde.
+// L_NIET: niet door de tabel bewaard (uk/ud/uw/ur staan samen in "ul").
+enum : uint8_t { L_ZO, L_KLEM, L_TOP, L_STD, L_NIET };
+// tekst, uit de app: apart afgehandeld, gewoon overnemen, alleen tekens die de lichtkrant kent, of een kleur (of leeg)
+enum : uint8_t { T_APART, T_KOPIE, T_SCHOON, T_KLEUR };
+struct Veld { char naam[4]; uint8_t soort, regel; uint16_t plek; int16_t min, max; };  // bij tekst is max de lengte
+#define VJN(n, v) {n, V_JN, L_ZO, offsetof(Instellingen, v), 0, 1}
+#define V8(n, v, l, a, b) {n, V_U8, l, offsetof(Instellingen, v), a, b}
+#define V16(n, v, l, a, b) {n, V_U16, l, offsetof(Instellingen, v), a, b}
+#define VTX(n, v, t) {n, V_TEKST, t, offsetof(Instellingen, v), 0, sizeof(Instellingen::v)}
+const Veld VELDEN[] = {
+  V8("hm", helderMelding, L_TOP, 5, MAX_HELDER), V8("hr", helderRust, L_ZO, 1, 60), VJN("ls", lichtsensor), VJN("gl", geluid),
+  V8("vol", volume, L_STD, 1, 10), V8("nb", nachtBegin, L_ZO, 0, 23), V8("ne", nachtEind, L_ZO, 0, 23),
+  V16("dl", duurLang, L_STD, 10, 300), V16("dk", duurKort, L_ZO, 5, 120), V8("kt", klokThema, L_STD, 0, 31), V8("ks", klokStijl, L_ZO, 0, 1),
+  V8("ag", achtergrond, L_STD, 0, TA_AANTAL), V8("sd", stadAan, L_ZO, 0, TA_AAN_ALLES), VJN("az", skylineZwart), VTX("vg", volgorde, T_APART),
+  V8("uk", uitlijn[0], L_NIET, 0, 2), V8("ud", uitlijn[1], L_NIET, 0, 2), V8("uw", uitlijn[2], L_NIET, 0, 2), V8("ur", uitlijn[3], L_NIET, 0, 2),
+  V8("wp", weerPlek, L_TOP, 0, 2), VTX("vp", vrij, T_APART), VJN("or", regelAan), V8("ab", achterDim, L_TOP, 0, 2), VJN("wn", weerAnim),
+  VJN("au", autoUpdate), VJN("na", noodAmber), V8("nv", noodVermist, L_ZO, 0, 2), V8("nn", noodNl, L_ZO, 0, 2), VJN("nz", noodNacht),
+  VJN("br", buiAan), V8("bm", buiVooraf, L_ZO, 5, 60), VJN("bp", buiPiep), VJN("wc", codeAan), V8("wg", codeVanaf, L_ZO, 1, 3),
+  VJN("rt", reaAan), VJN("mz", muziekLijn), V8("mst", muziekStijl, L_STD, 0, MB_OM), VJN("wt", welkomAan), VTX("wm", welkomNaam, T_SCHOON),
+  VJN("mk", muziekKleur), VJN("mw", weekAan), VJN("nk", nieuwsAan),
+  VTX("e0", eigenThema[0], T_APART), VTX("e1", eigenThema[1], T_APART), VTX("e2", eigenThema[2], T_APART), VTX("e3", eigenThema[3], T_APART),
+  VJN("kg", klokGroot), VJN("st", striping), VJN("am", ambuRijdt), VTX("kk", klokEigen, T_APART), VJN("va", vjAan), VJN("pa", pushAan),
+  VTX("pt", pushTopic, T_APART), VJN("sz", seizoen), VJN("wa", weerAan), VJN("ja", jaarAan), VJN("nr", nachtRood), VJN("cy", cyclus),
+  VJN("ra", radar), VJN("x0", stilDienst[0]), VJN("x1", stilDienst[1]), VJN("x2", stilDienst[2]), VJN("x3", stilDienst[3]),
+  VJN("x4", stilDienst[4]), VJN("ov", overzicht), VJN("zv", zonVolgen), VJN("oa", opstartAnim), VJN("zt", zelftestAan),
+  VJN("vt", voertuigen), VJN("hk", heli), VJN("vw", vuurwerk), VJN("sa", stilAfwezig), VJN("ga", gasten), VTX("ti", telIp, T_APART),
+  V8("wd", wegNa, L_KLEM, 2, 30), V8("ao", overgang, L_KLEM, 0, 4), VJN("sf", rol), V8("as", schuifStand, L_KLEM, 1, 5),
+  V16("kd", klokSec, L_KLEM, 10, 300), V8("od", overzichtSec, L_TOP, 0, 60), V8("rw", wisselSec, L_KLEM, 3, 30),
+  V8("df", datumStijl, L_KLEM, 0, 2), VJN("dp", knipper), V8("nh", helderNacht, L_KLEM, 0, 60), VJN("nx", nachtUit), VJN("ho", horror),
+  VTX("c0", kleurDienst[0], T_KLEUR), VTX("c1", kleurDienst[1], T_KLEUR), VTX("c2", kleurDienst[2], T_KLEUR),
+  VTX("c3", kleurDienst[3], T_KLEUR), VTX("c4", kleurDienst[4], T_KLEUR),
+  VTX("r1", regel[0], T_SCHOON), VTX("r2", regel[1], T_SCHOON), VTX("r3", regel[2], T_SCHOON),
+  VTX("s0", geluidSoort[0], T_KOPIE), VTX("s1", geluidSoort[1], T_KOPIE), VTX("s2", geluidSoort[2], T_KOPIE), VTX("s3", geluidSoort[3], T_KOPIE),
+};
 
 Jarige jarigen[MAX_JARIG];
 uint8_t nJarig = 0;
@@ -529,104 +537,31 @@ int minutenGeleden(const char *hhmm) {  // -1 = onbekend (klok nog niet gezet)
 
 // ===================================================================== instellingen
 
+inline const char *nvsNaam(const Veld &v) { return strcmp(v.naam, "vol") ? v.naam : "vo"; }
 void laadInstellingen() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   prefs.begin("lichtkrant", true);
   diagBits = prefs.getUChar("dg", 0);
-  inst.helderMelding = prefs.getUChar("hm", 96);
-  inst.helderRust = prefs.getUChar("hr", 15);
-  inst.nachtBegin = prefs.getUChar("nb", 23);
-  inst.nachtEind = prefs.getUChar("ne", 7);
-  inst.geluid = prefs.getBool("gl", true);
-  inst.lichtsensor = prefs.getBool("ls", true);
-  inst.volume = prefs.getUChar("vo", 8);
-  inst.duurLang = prefs.getUShort("dl", 60);
-  inst.duurKort = prefs.getUShort("dk", 30);
-  inst.klokThema = prefs.getUChar("kt", 0);
-  if (inst.klokThema > 31) inst.klokThema = 0;
-  inst.klokStijl = prefs.getUChar("ks", 0);
-  inst.skylineZwart = prefs.getBool("az", false);
-  { String v = prefs.getString("vg", INDELING_GEWOON); kopie(inst.volgorde, indelingGeldig(v.c_str()) ? v.c_str() : INDELING_GEWOON, sizeof(inst.volgorde)); }
+  for (int i = 0; i < 4; i++) kopie(inst.geluidSoort[i], STANDAARD_GELUID[i], sizeof(inst.geluidSoort[i]));
+  for (const Veld &v : VELDEN) {
+    uint8_t *p = (uint8_t *)&inst + v.plek;  // nu nog de beginwaarde
+    const char *k = nvsNaam(v);
+    if (v.soort == V_TEKST) { kopie((char *)p, prefs.getString(k, (const char *)p).c_str(), v.max); continue; }
+    if (v.soort == V_JN) { *(bool *)p = prefs.getBool(k, *(bool *)p); continue; }
+    if (v.regel == L_NIET) continue;
+    int x = v.soort == V_U16 ? prefs.getUShort(k, *(uint16_t *)p) : prefs.getUChar(k, *p);
+    if (v.regel == L_KLEM) x = constrain(x, v.min, v.max);
+    else if (v.regel == L_TOP && x > v.max) x = v.max;
+    else if (v.regel == L_STD && (x < v.min || x > v.max)) continue;
+    if (v.soort == V_U16) *(uint16_t *)p = x; else *p = x;
+  }
+  inst.stadAan &= TA_AAN_ALLES;
+  if (!indelingGeldig(inst.volgorde)) kopie(inst.volgorde, INDELING_GEWOON, sizeof(inst.volgorde));
+  if (inst.overzichtSec && inst.overzichtSec < 5) inst.overzichtSec = 5;
   { uint8_t u = prefs.getUChar("ul", 0x55); for (int i = 0; i < 4; i++) inst.uitlijn[i] = min(2, (u >> (2 * i)) & 3); }
-  inst.weerPlek = min<int>(2, prefs.getUChar("wp", 0));
-  kopie(inst.vrij, prefs.getString("vp", "").c_str(), sizeof(inst.vrij));
-  inst.regelAan = prefs.getBool("or", true);
-  inst.achterDim = min<int>(2, prefs.getUChar("ab", 0));
-  inst.achtergrond = prefs.getUChar("ag", 0);
-  inst.stadAan = prefs.getUChar("sd", TA_AAN_ALLES) & TA_AAN_ALLES;
-  if (inst.achtergrond > TA_AANTAL) inst.achtergrond = 0;
-  inst.weerAnim = prefs.getBool("wn", true);
-  inst.autoUpdate = prefs.getBool("au", true);
-  inst.noodAmber = prefs.getBool("na", true);
-  inst.noodVermist = prefs.getUChar("nv", 1);
-  inst.noodNl = prefs.getUChar("nn", 1);
-  inst.noodNacht = prefs.getBool("nz", false);
-  inst.buiAan = prefs.getBool("br", false);
-  inst.buiVooraf = prefs.getUChar("bm", 15);
-  inst.buiPiep = prefs.getBool("bp", false);
-  inst.codeAan = prefs.getBool("wc", false);
-  inst.codeVanaf = prefs.getUChar("wg", 1);
-  inst.reaAan = prefs.getBool("rt", true);
-  inst.muziekLijn = prefs.getBool("mz", true);
-  inst.muziekStijl = prefs.getUChar("mst", MB_KLOK);
-  inst.welkomAan = prefs.getBool("wt", true);
-  kopie(inst.welkomNaam, prefs.getString("wm", "").c_str(), sizeof(inst.welkomNaam));
-  inst.muziekKleur = prefs.getBool("mk", true);
-  inst.weekAan = prefs.getBool("mw", true);
-  inst.nieuwsAan = prefs.getBool("nk", true);
-  inst.wegNa = constrain(prefs.getUChar("wd", 10), 2, 30);
-  inst.overgang = constrain(prefs.getUChar("ao", 4), 0, 4);
-  inst.rol = prefs.getBool("sf", true);
-  inst.schuifStand = constrain(prefs.getUChar("as", 3), 1, 5);
-  inst.klokSec = constrain(prefs.getUShort("kd", 60), 10, 300);
-  inst.overzichtSec = prefs.getUChar("od", 0);
-  if (inst.overzichtSec) inst.overzichtSec = constrain(inst.overzichtSec, 5, 60);
-  inst.wisselSec = constrain(prefs.getUChar("rw", 6), 3, 30);
-  inst.datumStijl = constrain(prefs.getUChar("df", 0), 0, 2);
-  inst.knipper = prefs.getBool("dp", false);
-  inst.helderNacht = constrain(prefs.getUChar("nh", 0), 0, 60);
-  inst.nachtUit = prefs.getBool("nx", false);
-  inst.horror = prefs.getBool("ho", true);
-  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; kopie(inst.kleurDienst[i], prefs.getString(k, "").c_str(), sizeof(inst.kleurDienst[i])); }
-  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; kopie(inst.regel[i], prefs.getString(k, "").c_str(), sizeof(inst.regel[i])); }
   if (prefs.getBytesLength("fx") == sizeof(inst.fx)) prefs.getBytes("fx", inst.fx, sizeof(inst.fx));
   telMacBekend = prefs.getBytesLength("tm") == 6 && prefs.getBytes("tm", telMac, 6) == 6;
-  if (inst.muziekStijl > MB_OM) inst.muziekStijl = MB_KLOK;
-  for (int i = 0; i < 4; i++) {
-    char k[3] = {'e', (char)('0' + i), 0};
-    kopie(inst.eigenThema[i], prefs.getString(k, "").c_str(), sizeof(inst.eigenThema[i]));
-  }
-  inst.klokGroot = prefs.getBool("kg", false);
-  inst.striping = prefs.getBool("st", false);
-  inst.ambuRijdt = prefs.getBool("am", true);
-  kopie(inst.klokEigen, prefs.getString("kk", "#ffaa3c").c_str(), sizeof(inst.klokEigen));
-  inst.vjAan = prefs.getBool("va", false);
-  inst.pushAan = prefs.getBool("pa", false);
-  kopie(inst.pushTopic, prefs.getString("pt", "").c_str(), sizeof(inst.pushTopic));
-  inst.seizoen = prefs.getBool("sz", true);
-  inst.weerAan = prefs.getBool("wa", true);
-  inst.jaarAan = prefs.getBool("ja", true);
-  inst.nachtRood = prefs.getBool("nr", false);
-  inst.cyclus = prefs.getBool("cy", true);
-  inst.radar = prefs.getBool("ra", true);
-  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; inst.stilDienst[i] = prefs.getBool(k, false); }
-  inst.overzicht = prefs.getBool("ov", true);
-  inst.zonVolgen = prefs.getBool("zv", true);
-  inst.opstartAnim = prefs.getBool("oa", true);
-  inst.zelftestAan = prefs.getBool("zt", true);
-  inst.voertuigen = prefs.getBool("vt", true);
-  inst.heli = prefs.getBool("hk", true);
-  inst.vuurwerk = prefs.getBool("vw", true);
-  inst.stilAfwezig = prefs.getBool("sa", false);
-  inst.gasten = prefs.getBool("ga", true);
-  kopie(inst.telIp, prefs.getString("ti", "").c_str(), sizeof(inst.telIp));
   kopie(inst.otaPw, prefs.getString("op", OTA_WACHTWOORD).c_str(), sizeof(inst.otaPw));
-  char sleutel[6];
-  for (int i = 0; i < 4; i++) {
-    snprintf(sleutel, sizeof(sleutel), "s%d", i);
-    String g = prefs.getString(sleutel, STANDAARD_GELUID[i]);
-    kopie(inst.geluidSoort[i], g.c_str(), sizeof(inst.geluidSoort[i]));
-  }
   String s = prefs.getString("pl", STANDAARD_PLAATSEN);
   kopie(filter.plaatsen, s.c_str(), sizeof(filter.plaatsen));
   s = prefs.getString("rg", STANDAARD_REGIO);
@@ -636,9 +571,6 @@ void laadInstellingen() {
   tellerDag = prefs.getInt("td", -1);
   tellerVandaag = prefs.getInt("tl", 0);  // was "tv", maar onder die naam staat ook het tv-adres (13 dec)
   prefs.end();
-  if (inst.helderMelding > MAX_HELDER) inst.helderMelding = MAX_HELDER;
-  if (inst.volume < 1 || inst.volume > 10) inst.volume = 8;
-  if (inst.duurLang < 10 || inst.duurLang > 300) inst.duurLang = 60;
   if (inst.duurKort < 5 || inst.duurKort > inst.duurLang) inst.duurKort = inst.duurLang < 30 ? inst.duurLang : 30;
 
   prefs.begin("wifi", true);
@@ -682,94 +614,17 @@ void bewaarInstellingen() {
   opslagFoutNu = 0;
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
   prefs.begin("lichtkrant", false);
-  opslagCheck(prefs.putUChar("hm", inst.helderMelding));
-  opslagCheck(prefs.putUChar("hr", inst.helderRust));
-  opslagCheck(prefs.putUChar("nb", inst.nachtBegin));
-  opslagCheck(prefs.putUChar("ne", inst.nachtEind));
-  opslagCheck(prefs.putBool("gl", inst.geluid));
-  opslagCheck(prefs.putBool("ls", inst.lichtsensor));
-  opslagCheck(prefs.putUChar("vo", inst.volume));
-  opslagCheck(prefs.putUShort("dl", inst.duurLang));
-  opslagCheck(prefs.putUShort("dk", inst.duurKort));
-  opslagCheck(prefs.putUChar("kt", inst.klokThema));
-  opslagCheck(prefs.putUChar("ks", inst.klokStijl));
-  opslagCheck(prefs.putUChar("ag", inst.achtergrond));
-  opslagCheck(prefs.putUChar("sd", inst.stadAan));
-  opslagCheck(prefs.putBool("az", inst.skylineZwart));
-  opslagCheck(prefs.putString("vg", inst.volgorde));
+  for (const Veld &v : VELDEN) {
+    const uint8_t *p = (const uint8_t *)&inst + v.plek;
+    const char *k = nvsNaam(v);
+    if (v.soort == V_TEKST) opslagTekst(prefs, k, (const char *)p);
+    else if (v.soort == V_JN) opslagCheck(prefs.putBool(k, *(const bool *)p));
+    else if (v.soort == V_U16) opslagCheck(prefs.putUShort(k, *(const uint16_t *)p));
+    else if (v.regel != L_NIET) opslagCheck(prefs.putUChar(k, *p));
+  }
   opslagCheck(prefs.putUChar("ul", inst.uitlijn[0] | inst.uitlijn[1] << 2 | inst.uitlijn[2] << 4 | inst.uitlijn[3] << 6));
-  opslagCheck(prefs.putUChar("wp", inst.weerPlek));
-  opslagTekst(prefs, "vp", inst.vrij);
-  opslagCheck(prefs.putBool("or", inst.regelAan));
-  opslagCheck(prefs.putUChar("ab", inst.achterDim));
-  opslagCheck(prefs.putBool("wn", inst.weerAnim));
-  opslagCheck(prefs.putBool("au", inst.autoUpdate));
-  opslagCheck(prefs.putBool("na", inst.noodAmber));
-  opslagCheck(prefs.putUChar("nv", inst.noodVermist));
-  opslagCheck(prefs.putUChar("nn", inst.noodNl));
-  opslagCheck(prefs.putBool("nz", inst.noodNacht));
-  opslagCheck(prefs.putBool("br", inst.buiAan));
-  opslagCheck(prefs.putUChar("bm", inst.buiVooraf));
-  opslagCheck(prefs.putBool("bp", inst.buiPiep));
-  opslagCheck(prefs.putBool("wc", inst.codeAan));
-  opslagCheck(prefs.putUChar("wg", inst.codeVanaf));
-  opslagCheck(prefs.putBool("rt", inst.reaAan));
-  opslagCheck(prefs.putBool("mz", inst.muziekLijn));
-  opslagCheck(prefs.putUChar("mst", inst.muziekStijl));
-  opslagCheck(prefs.putBool("wt", inst.welkomAan));
-  opslagTekst(prefs, "wm", inst.welkomNaam);
-  opslagCheck(prefs.putBool("mk", inst.muziekKleur));
-  opslagCheck(prefs.putBool("mw", inst.weekAan));
-  opslagCheck(prefs.putBool("nk", inst.nieuwsAan));
-  opslagCheck(prefs.putUChar("wd", inst.wegNa));
-  opslagCheck(prefs.putUChar("ao", inst.overgang));
-  opslagCheck(prefs.putBool("sf", inst.rol));
-  opslagCheck(prefs.putUChar("as", inst.schuifStand));
-  opslagCheck(prefs.putUShort("kd", inst.klokSec));
-  opslagCheck(prefs.putUChar("od", inst.overzichtSec));
-  opslagCheck(prefs.putUChar("rw", inst.wisselSec));
-  opslagCheck(prefs.putUChar("df", inst.datumStijl));
-  opslagCheck(prefs.putBool("dp", inst.knipper));
-  opslagCheck(prefs.putUChar("nh", inst.helderNacht));
-  opslagCheck(prefs.putBool("nx", inst.nachtUit));
-  opslagCheck(prefs.putBool("ho", inst.horror));
-  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; opslagTekst(prefs, k, inst.kleurDienst[i]); }
-  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; opslagTekst(prefs, k, inst.regel[i]); }
   opslagCheck(prefs.putBytes("fx", inst.fx, sizeof(inst.fx)));
-  for (int i = 0; i < 4; i++) {
-    char k[3] = {'e', (char)('0' + i), 0};
-    opslagTekst(prefs, k, inst.eigenThema[i]);
-  }
-  opslagCheck(prefs.putBool("kg", inst.klokGroot));
-  opslagCheck(prefs.putBool("st", inst.striping));
-  opslagCheck(prefs.putBool("am", inst.ambuRijdt));
-  opslagTekst(prefs, "kk", inst.klokEigen);
-  opslagCheck(prefs.putBool("va", inst.vjAan));
-  opslagCheck(prefs.putBool("pa", inst.pushAan));
-  opslagTekst(prefs, "pt", inst.pushTopic);
-  opslagCheck(prefs.putBool("sz", inst.seizoen));
-  opslagCheck(prefs.putBool("wa", inst.weerAan));
-  opslagCheck(prefs.putBool("ja", inst.jaarAan));
-  opslagCheck(prefs.putBool("nr", inst.nachtRood));
-  opslagCheck(prefs.putBool("cy", inst.cyclus));
-  opslagCheck(prefs.putBool("ra", inst.radar));
-  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; opslagCheck(prefs.putBool(k, inst.stilDienst[i])); }
-  opslagCheck(prefs.putBool("ov", inst.overzicht));
-  opslagCheck(prefs.putBool("zv", inst.zonVolgen));
-  opslagCheck(prefs.putBool("oa", inst.opstartAnim));
-  opslagCheck(prefs.putBool("zt", inst.zelftestAan));
-  opslagCheck(prefs.putBool("vt", inst.voertuigen));
-  opslagCheck(prefs.putBool("hk", inst.heli));
-  opslagCheck(prefs.putBool("vw", inst.vuurwerk));
-  opslagCheck(prefs.putBool("sa", inst.stilAfwezig));
-  opslagCheck(prefs.putBool("ga", inst.gasten));
-  opslagTekst(prefs, "ti", inst.telIp);
   opslagTekst(prefs, "op", inst.otaPw);
-  char sleutel[4];
-  for (int i = 0; i < 4; i++) {
-    snprintf(sleutel, sizeof(sleutel), "s%d", i);
-    opslagTekst(prefs, sleutel, inst.geluidSoort[i]);
-  }
   opslagTekst(prefs, "pl", filter.plaatsen);
   opslagTekst(prefs, "rg", filter.regio);
   opslagTekst(prefs, "ll", filter.llcaps);
@@ -942,7 +797,6 @@ void onthoudRecent(const Melding &m) {
   if (recentN < RECENT_N) recentN++;
 }
 void logUpdate(const Melding &m);
-void piep(const Melding &m);
 // true = m is verwerkt als deel van een bestaand incident (niet opnieuw tellen)
 bool voegSamen(const Melding &m) {
   // 1. staat nu op het scherm
@@ -1485,7 +1339,6 @@ void feedTaak(void *) {
       muziekTussendoor();
       rtcFeed = 5;
       pollAfstand();  // versie 5.10: opdrachten van Seinpost via ntfy
-      rtcFeed = 6;
       rtcFeed = 7;
       autoBijwerken();  // versie 5.3: elke nacht (of op verzoek uit de app) kijken of er een nieuwe versie is
       // weer: elke 15 minuten (bij een fout na 2 minuten opnieuw)
@@ -2092,8 +1945,6 @@ void maakOverzicht(char *b, size_t n) {
 // ---------- afstand en richting vanaf huis (versie 5.19)
 // De feed geeft alleen een plaatsnaam. Voor een ruwe afstand ("7 KM ZO") staan hier de plaatsen in de buurt met hun
 // coördinaten (lengte-/breedtegraad, op ongeveer een kilometer nauwkeurig). Onbekende plaats: geen afstand.
-extern const char *WEER_LAT;
-extern const char *WEER_LON;
 struct PlaatsPos { const char *naam; float lat, lon; };
 const PlaatsPos PLAATSEN[] = {
     {"DEN BOSCH", 51.699f, 5.304f}, {"HERTOGENBOSCH", 51.699f, 5.304f}, {"ROSMALEN", 51.717f, 5.367f}, {"VUGHT", 51.655f, 5.287f},
@@ -2308,19 +2159,14 @@ bool haalWeer() {
     HTTPClient h2;
     h2.setTimeout(8000);
     String u = String(url);
-    bool ok = false;
-    if (poging == 0) {
-      u.replace("https://", "http://");
-      dnsVoor(u);
-      ok = h2.begin(gewoon, u);
-      if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
-      h2.end();
-    } else {
-      dnsVoor(u);
-      ok = h2.begin(veilig, u);
-      if (ok) { int c2 = h2.GET(); if (c2 == 200) { s = h2.getString(); h2.end(); break; } weerFout = c2; }
-      h2.end();
+    if (!poging) u.replace("https://", "http://");
+    dnsVoor(u);
+    if (h2.begin(poging ? (WiFiClient &)veilig : gewoon, u)) {
+      int c2 = h2.GET();
+      if (c2 == 200) { s = h2.getString(); h2.end(); break; }
+      weerFout = c2;
     }
+    h2.end();
   }
   if (!s.length()) { if (!weerFout) weerFout = -1; return false; }
   const char *c = strstr(s.c_str(), "\"current\":{");
@@ -2503,7 +2349,7 @@ String urlOntcijfer(const String &t) {
   for (unsigned i = 0; i < t.length(); i++) {
     char c = t[i];
     if (c == '+') o += ' ';
-    else if (c == '%' && i + 2 < t.length() + 0 && isxdigit(t[i + 1]) && isxdigit(t[i + 2])) {
+    else if (c == '%' && i + 2 < t.length() && isxdigit(t[i + 1]) && isxdigit(t[i + 2])) {
       o += (char)strtol(t.substring(i + 1, i + 3).c_str(), nullptr, 16);
       i += 2;
     } else o += c;
@@ -2618,21 +2464,9 @@ void gradenTeken(int16_t x, int16_t y, uint16_t k) {
 }
 // Weerregel in het midden op hoogte y: plaatje, temperatuur, en regenkans als die 20% of meer is
 WeerSnap weerNu() { return {weer.code, (int)lroundf(weer.temp), weer.kans >= 20 ? weer.kans : 0}; }
-int16_t weerRegelBreedte(const WeerSnap &w) {
-  char tmp[8], regen[16] = "";
-  snprintf(tmp, sizeof(tmp), "%d", w.temp);
-  if (w.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", w.kans);
-  return 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
-}
-void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood) {
-  TijdNu t = tijdNu();
-  char tmp[8], regen[16] = "";
-  int temp = ws.temp;
-  snprintf(tmp, sizeof(tmp), "%d", temp);
-  if (ws.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", ws.kans);
-  int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
-  int16_t x = uitlijnX(w, inst.uitlijn[2]);
-  int soort = weerSoort(ws.code, zonIsOnder(t));
+// Het weerplaatje van 9 x 7, sz keer zo groot; rood = nachtstand
+void tekenWeerIcoon(int code, int16_t x, int16_t y, int sz, bool rood) {
+  int soort = weerSoort(code, zonIsOnder(tijdNu()));
   for (int r = 0; r < 7; r++)
     for (int c = 0; c < 9; c++) {
       char ch = WEER_ICO[soort][r][c];
@@ -2640,8 +2474,17 @@ void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood) {
       uint16_t k = rood ? rgb(ch == 'W' ? 90 : 160, 0, 0)
                         : ch == 'Z' ? rgb(255, 200, 0) : ch == 'M' ? rgb(230, 230, 180) : ch == 'D' ? rgb(60, 140, 255)
                         : ch == 'S' ? WIT : rgb(150, 150, 160);
-      scherm->drawPixel(x + c, y + r, k);
+      scherm->fillRect(x + c * sz, y + r * sz, sz, sz, k);
     }
+}
+void tekenWeerRegelSnap(const WeerSnap &ws, int16_t y, bool rood) {
+  char tmp[8], regen[16] = "";
+  int temp = ws.temp;
+  snprintf(tmp, sizeof(tmp), "%d", temp);
+  if (ws.kans) snprintf(regen, sizeof(regen), "REGEN %d%%", ws.kans);
+  int16_t w = 9 + 4 + tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1) + (regen[0] ? 6 + tekstBreedte(regen, 1) : 0);
+  int16_t x = uitlijnX(w, inst.uitlijn[2]);
+  tekenWeerIcoon(ws.code, x, y, 1, rood);
   x += 13;
   tekst(tmp, x, y, 1, DATUM);
   x += tekstBreedte(tmp, 1) + 1;
@@ -2672,16 +2515,7 @@ void tekenWeerVrij(const Vrij &v, bool rood) {
     h = 7 * sz;
   }
   int x = vrijX(v.wx, w), y = vrijY(v.wy, h), xi = v.wv ? x + (w - icoon) / 2 : x;
-  int soort = weerSoort(ws.code, zonIsOnder(tijdNu()));
-  for (int r = 0; r < 7; r++)
-    for (int c = 0; c < 9; c++) {
-      char ch = WEER_ICO[soort][r][c];
-      if (ch == '.') continue;
-      uint16_t k = rood ? rgb(ch == 'W' ? 90 : 160, 0, 0)
-                        : ch == 'Z' ? rgb(255, 200, 0) : ch == 'M' ? rgb(230, 230, 180) : ch == 'D' ? rgb(60, 140, 255)
-                        : ch == 'S' ? WIT : rgb(150, 150, 160);
-      scherm->fillRect(xi + c * sz, y + r * sz, sz, sz, k);
-    }
+  tekenWeerIcoon(ws.code, xi, y, sz, rood);
   int xt = v.wv ? x + (w - graden) / 2 : x + icoon + 4 * sz, yt = v.wv ? y + 7 * sz + 2 : y;
   tekst(tmp, xt, yt, sz, DATUM);
   xt += tekstBreedte(tmp, sz) + sz;
@@ -2895,7 +2729,7 @@ void tekenHeliVlucht(uint32_t t, uint32_t nu) {
     }
     scherm->drawPixel(px, py, scherm->color565(r, g, b));
   };
-  taSkyline(nu, hemel, zet);
+  themaAnimTeken(TA_SKYLINE, nu, hemel, zet);
 }
 
 // ---------- vuurwerk (1 januari 00:00, één minuut; ook in de feestshow)
@@ -2914,7 +2748,7 @@ uint32_t overgangStart = 0;  // 0 = geen overgang bezig
 uint8_t overgangSoort = 0;
 int overgangVer = 0;
 #define OVERGANG_MS 450
-#define ROL_MS 1200   // de draaiende rol bij een melding (5.77)
+#define EFFECTROL_MS 1200   // de draaiende rol bij een melding (5.77)
 bool yukiWandelt = false;  // Yuki loopt over het beeld (Yuki.h); zij staat in dezelfde laag als de effecten
 bool yukiDroog = false;    // zolang ze met haar paraplu loopt, tekent het weer zelf geen regen
 void laagOpruimen() { if (!effectAan && !vuurEff.actief() && !overgangStart && !yukiWandelt) scherm->stopSchaduw(); }
@@ -2993,7 +2827,7 @@ void laagStap(uint32_t nu) {
     scherm->toonAlles();
   }
   if (overgangStart) {
-    float e = verstreken(nu, overgangStart) / (float)(overgangSoort == 5 ? ROL_MS : OVERGANG_MS);
+    float e = verstreken(nu, overgangStart) / (float)(overgangSoort == 5 ? EFFECTROL_MS : OVERGANG_MS);
     if (e > 1) e = 1;
     if (overgangSoort != 5) e = e * e * (3 - 2 * e);
     overgangVer = scherm->overgang(overgangSoort, e, overgangVer);
@@ -3010,7 +2844,6 @@ bool showAan = false;
 uint32_t showStart = 0;
 int showFase = -1;
 const uint32_t SHOW_AUTO_MS = 3000, SHOW_TOTAAL_MS = 30000;
-void tekenVuurwerk(uint32_t nu, bool alles);
 void tekenOptocht(uint8_t d, uint32_t tt, bool alles, uint32_t nu) {
   const int S = 2, W = 34, H = 15;
   const int16_t y0 = 4, grond = y0 + 16 * S + 1;
@@ -3168,7 +3001,7 @@ void tekenMelding(uint32_t nu, bool alles) {
     uint32_t sinds = (millis() - (m.binnen ? m.binnen : huidigStart)) / 60000;
     char leeftijd[8] = "";
     if (sinds >= 1) snprintf(leeftijd, sizeof(leeftijd), sinds >= 60 ? "%luU" : "%luM", (unsigned long)(sinds >= 60 ? sinds / 60 : sinds));
-    snprintf(rechts, sizeof(rechts), "%s%s%s", nWacht ? "+" : "", nWacht ? String(nWacht).c_str() : "", leeftijd[0] ? (nWacht ? " " : "") : "");
+    snprintf(rechts, sizeof(rechts), nWacht ? "+%d%s" : "", nWacht, leeftijd[0] ? " " : "");
     strlcat(rechts, leeftijd, sizeof(rechts));
     static char vorigeRechts[14] = "";
     if (strcmp(rechts, vorigeRechts)) { kopie(vorigeRechts, rechts, sizeof(vorigeRechts)); if (!alles) schermOpnieuw = true; }
@@ -3322,16 +3155,7 @@ void tekenWeerNaast(int16_t x0, int16_t yKlok, bool rood) {
   if (ws.kans) snprintf(regen, sizeof(regen), "%d%%", ws.kans);
   int16_t y = yKlok + 10 - (regen[0] ? 12 : 8);
   if (y < 0) y = 0;
-  int soort = weerSoort(ws.code, zonIsOnder(tijdNu()));
-  for (int r = 0; r < 7; r++)
-    for (int c = 0; c < 9; c++) {
-      char ch = WEER_ICO[soort][r][c];
-      if (ch == '.') continue;
-      uint16_t k = rood ? rgb(ch == 'W' ? 90 : 160, 0, 0)
-                        : ch == 'Z' ? rgb(255, 200, 0) : ch == 'M' ? rgb(230, 230, 180) : ch == 'D' ? rgb(60, 140, 255)
-                        : ch == 'S' ? WIT : rgb(150, 150, 160);
-      scherm->drawPixel(x0 + 15 + c, y + r, k);
-    }
+  tekenWeerIcoon(ws.code, x0 + 15, y, 1, rood);
   int16_t w = tekstBreedte(tmp, 1) + 1 + 3 + 1 + tekstBreedte("C", 1), x = x0 + (39 - w) / 2;
   y += 9;
   tekst(tmp, x, y, 1, DATUM);
@@ -3350,7 +3174,6 @@ void inMidden(const char *s, int16_t y, uint8_t sz, uint16_t kleur) {
 // 's Nachts (als dat aan staat): alles in gedimd rood.
 bool nachtRoodNu() { return inst.nachtRood && isNacht(); }
 #define RUST_WISSEL_MS (inst.wisselSec * 1000UL)
-int verdeel(const char *s, char regels[][21], int maxRegels, bool &tePassen);
 int rustRegels(char regels[][24], bool *regenboog) {
   int n = 0;
   if (inst.seizoen) {  // feestdagen in de wisselregel
@@ -3779,7 +3602,6 @@ void tekenRust() {
     const ThemaDef vast = {{200, 0, 0}, {200, 0, 0}, {110, 0, 0}, 0, 0};
     th = vast;
   } else klokTint(th);  // speelt er muziek, dan in de kleur van de hoes (5.61)
-  uint16_t kKlok = rgb(th.t1[0], th.t1[1], th.t1[2]);
   uint16_t kDatum = rgb(th.dat[0], th.dat[1], th.dat[2]);
   uint16_t oudDatum = DATUM;
   DATUM = kDatum;  // tekenWeerRegel gebruikt DATUM
@@ -3873,7 +3695,6 @@ void tekenRust() {
   uint8_t st;
   bool nacht;
   if (!themaAnim.soort && animSoortNu(st, nacht) == WA_SNEEUW) sneeuwGrond();  // niet over een levende achtergrond (5.64)
-  (void)kKlok;
   DATUM = oudDatum;
   scherm->eindBuf();  // strook in één keer op het scherm
   scherm->voorgrond(false);
@@ -4382,96 +4203,17 @@ String bouwStatus() {
   jsGetal(o, "afstand", (inst.pushAan && strlen(inst.pushTopic) >= 16 && strlen(inst.pushTopic) <= 40) ? 1 : 0, true);  // bediening via ntfy
   jsGetal(o, "afstandUit", afstandLaatste, true);
   o += ",\"inst\":{";
-  jsGetal(o, "hm", inst.helderMelding, false);
-  jsGetal(o, "hr", inst.helderRust, true);
-  jsGetal(o, "ls", inst.lichtsensor, true);
-  jsGetal(o, "gl", inst.geluid, true);
-  jsGetal(o, "vol", inst.volume, true);
-  jsGetal(o, "nb", inst.nachtBegin, true);
-  jsGetal(o, "ne", inst.nachtEind, true);
-  jsGetal(o, "dl", inst.duurLang, true);
-  jsGetal(o, "dk", inst.duurKort, true);
-  jsGetal(o, "kt", inst.klokThema, true);
-  jsGetal(o, "ks", inst.klokStijl, true);
-  jsGetal(o, "ag", inst.achtergrond, true);
-  jsGetal(o, "sd", inst.stadAan, true);
-  jsGetal(o, "az", inst.skylineZwart, true);
-  jsVeld(o, "vg", inst.volgorde, true);
-  { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) jsGetal(o, k[i], inst.uitlijn[i], true); }
-  jsGetal(o, "wp", inst.weerPlek, true);
-  jsVeld(o, "vp", inst.vrij, true);
-  jsGetal(o, "or", inst.regelAan, true);
-  jsGetal(o, "ab", inst.achterDim, true);
-  jsGetal(o, "wn", inst.weerAnim, true);
-  jsGetal(o, "au", inst.autoUpdate, true);
-  jsGetal(o, "na", inst.noodAmber, true);
-  jsGetal(o, "nv", inst.noodVermist, true);
-  jsGetal(o, "nn", inst.noodNl, true);
-  jsGetal(o, "nz", inst.noodNacht, true);
-  jsGetal(o, "br", inst.buiAan, true);
-  jsGetal(o, "bm", inst.buiVooraf, true);
-  jsGetal(o, "bp", inst.buiPiep, true);
-  jsGetal(o, "wc", inst.codeAan, true);
-  jsGetal(o, "wg", inst.codeVanaf, true);
-  jsGetal(o, "rt", inst.reaAan, true);
-  jsGetal(o, "mz", inst.muziekLijn, true);
-  jsGetal(o, "mst", inst.muziekStijl, true);
-  jsGetal(o, "wt", inst.welkomAan, true);
-  jsVeld(o, "wm", inst.welkomNaam, true);
-  jsGetal(o, "mk", inst.muziekKleur, true);
-  jsGetal(o, "mw", inst.weekAan, true);
-  jsGetal(o, "nk", inst.nieuwsAan, true);
-  for (int i = 0; i < 4; i++) {
-    char k[3] = {'e', (char)('0' + i), 0};
-    jsVeld(o, k, inst.eigenThema[i], true);
+  bool komma = false;
+  for (const Veld &v : VELDEN) {
+    const uint8_t *p = (const uint8_t *)&inst + v.plek;
+    if (v.soort == V_TEKST) jsVeld(o, v.naam, (const char *)p, komma);
+    else jsGetal(o, v.naam, v.soort == V_U16 ? *(const uint16_t *)p : *p, komma);
+    komma = true;
   }
-  jsGetal(o, "kg", inst.klokGroot, true);
-  jsGetal(o, "st", inst.striping, true);
-  jsGetal(o, "am", inst.ambuRijdt, true);
-  jsVeld(o, "kk", inst.klokEigen, true);
-  jsGetal(o, "va", inst.vjAan, true);
-  jsGetal(o, "pa", inst.pushAan, true);
-  jsVeld(o, "pt", inst.pushTopic, true);
-  jsGetal(o, "sz", inst.seizoen, true);
-  jsGetal(o, "wa", inst.weerAan, true);
-  jsGetal(o, "ja", inst.jaarAan, true);
-  jsGetal(o, "nr", inst.nachtRood, true);
-  jsGetal(o, "cy", inst.cyclus, true);
-  jsGetal(o, "ra", inst.radar, true);
-  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; jsGetal(o, k, inst.stilDienst[i], true); }
-  jsGetal(o, "ov", inst.overzicht, true);
-  jsGetal(o, "zv", inst.zonVolgen, true);
-  jsGetal(o, "oa", inst.opstartAnim, true);
-  jsGetal(o, "zt", inst.zelftestAan, true);
-  jsGetal(o, "vt", inst.voertuigen, true);
-  jsGetal(o, "hk", inst.heli, true);
-  jsGetal(o, "vw", inst.vuurwerk, true);
-  jsGetal(o, "sa", inst.stilAfwezig, true);
-  jsGetal(o, "ga", inst.gasten, true);
-  jsVeld(o, "ti", inst.telIp, true);
-  jsGetal(o, "wd", inst.wegNa, true);
-  jsGetal(o, "ao", inst.overgang, true);
-  jsGetal(o, "sf", inst.rol, true);
-  jsGetal(o, "as", inst.schuifStand, true);
-  jsGetal(o, "kd", inst.klokSec, true);
-  jsGetal(o, "od", inst.overzichtSec, true);
-  jsGetal(o, "rw", inst.wisselSec, true);
-  jsGetal(o, "df", inst.datumStijl, true);
-  jsGetal(o, "dp", inst.knipper, true);
-  jsGetal(o, "nh", inst.helderNacht, true);
-  jsGetal(o, "nx", inst.nachtUit, true);
-  jsGetal(o, "ho", inst.horror, true);
-  for (int i = 0; i < 5; i++) { char k[3] = {'c', (char)('0' + i), 0}; jsVeld(o, k, inst.kleurDienst[i], true); }
-  for (int i = 0; i < 3; i++) { char k[3] = {'r', (char)('1' + i), 0}; jsVeld(o, k, inst.regel[i], true); }
   {
     char f[32] = "";
     for (int i = 0; i < 7; i++) snprintf(f + strlen(f), sizeof(f) - strlen(f), i ? ",%d" : "%d", inst.fx[i]);
     jsVeld(o, "fx", f, true);
-  }
-  char k[4];
-  for (int i = 0; i < 4; i++) {
-    snprintf(k, sizeof(k), "s%d", i);
-    jsVeld(o, k, inst.geluidSoort[i], true);
   }
   xSemaphoreTake(slot, portMAX_DELAY);
   jsVeld(o, "pl", filter.plaatsen, true);
@@ -4535,46 +4277,26 @@ int argGetal(const char *naam, int min, int max, int oud) {
 // Alleen de velden die meegestuurd worden, veranderen. Meteen bewaard en meteen in gebruik.
 void apiInstellingen() {
   rtcPad = 8;
-  inst.helderMelding = argGetal("hm", 5, MAX_HELDER, inst.helderMelding);
-  inst.helderRust = argGetal("hr", 1, 60, inst.helderRust);
-  inst.nachtBegin = argGetal("nb", 0, 23, inst.nachtBegin);
-  inst.nachtEind = argGetal("ne", 0, 23, inst.nachtEind);
-  zetGeluid(argGetal("gl", 0, 1, inst.geluid));
-  inst.lichtsensor = argGetal("ls", 0, 1, inst.lichtsensor);
-  inst.volume = argGetal("vol", 1, 10, inst.volume);
-  inst.duurLang = argGetal("dl", 10, 300, inst.duurLang);
-  inst.duurKort = argGetal("dk", 5, 120, inst.duurKort);
-  inst.klokThema = argGetal("kt", 0, 31, inst.klokThema);
-  inst.klokStijl = argGetal("ks", 0, 1, inst.klokStijl);
-  inst.achtergrond = argGetal("ag", 0, TA_AANTAL, inst.achtergrond);
-  inst.stadAan = argGetal("sd", 0, TA_AAN_ALLES, inst.stadAan);
-  inst.skylineZwart = argGetal("az", 0, 1, inst.skylineZwart);
+  zetGeluid(argGetal("gl", 0, 1, inst.geluid));  // eerst: uit stopt ook een sirene die al bezig is
+  bool stilWas = inst.stilAfwezig;
+  for (const Veld &v : VELDEN) {
+    uint8_t *p = (uint8_t *)&inst + v.plek;
+    if (v.soort == V_TEKST) {
+      if (v.regel == T_APART || !server.hasArg(v.naam)) continue;
+      String w = server.arg(v.naam);
+      if (v.regel == T_SCHOON) schoonTekst((char *)p, w, v.max);
+      else if (v.regel == T_KOPIE || !w.length() || isHex(w.c_str())) kopie((char *)p, w.c_str(), v.max);
+      continue;
+    }
+    if (v.soort == V_U16) *(uint16_t *)p = argGetal(v.naam, v.min, v.max, *(uint16_t *)p);
+    else *p = argGetal(v.naam, v.min, v.max, *p);
+  }
+  // Net aangezet: eerst 20 minuten kijken. Alleen dan: anders zette elke andere instelling het geluid weer aan terwijl je weg bent.
+  if (inst.stilAfwezig && !stilWas) gezienNu();
+  if (inst.overzichtSec && inst.overzichtSec < 5) inst.overzichtSec = 5;
   if (server.hasArg("vg") && indelingGeldig(server.arg("vg").c_str())) kopie(inst.volgorde, server.arg("vg").c_str(), sizeof(inst.volgorde));
-  { const char *k[4] = {"uk", "ud", "uw", "ur"}; for (int i = 0; i < 4; i++) inst.uitlijn[i] = argGetal(k[i], 0, 2, inst.uitlijn[i]); }
-  inst.weerPlek = argGetal("wp", 0, 2, inst.weerPlek);
   if (server.hasArg("vp") && server.arg("vp").length() < VRIJ_LANG)  // alleen leeg of twaalf getallen
     kopie(inst.vrij, vrijLees(server.arg("vp").c_str()).aan ? server.arg("vp").c_str() : "", sizeof(inst.vrij));
-  inst.regelAan = argGetal("or", 0, 1, inst.regelAan);
-  inst.achterDim = argGetal("ab", 0, 2, inst.achterDim);
-  inst.weerAnim = argGetal("wn", 0, 1, inst.weerAnim);
-  inst.autoUpdate = argGetal("au", 0, 1, inst.autoUpdate);
-  inst.noodAmber = argGetal("na", 0, 1, inst.noodAmber);
-  inst.noodVermist = argGetal("nv", 0, 2, inst.noodVermist);
-  inst.noodNl = argGetal("nn", 0, 2, inst.noodNl);
-  inst.noodNacht = argGetal("nz", 0, 1, inst.noodNacht);
-  inst.buiAan = argGetal("br", 0, 1, inst.buiAan);
-  inst.buiVooraf = argGetal("bm", 5, 60, inst.buiVooraf);
-  inst.buiPiep = argGetal("bp", 0, 1, inst.buiPiep);
-  inst.codeAan = argGetal("wc", 0, 1, inst.codeAan);
-  inst.codeVanaf = argGetal("wg", 1, 3, inst.codeVanaf);
-  inst.reaAan = argGetal("rt", 0, 1, inst.reaAan);
-  inst.muziekLijn = argGetal("mz", 0, 1, inst.muziekLijn);
-  inst.muziekStijl = argGetal("mst", 0, 3, inst.muziekStijl);
-  inst.welkomAan = argGetal("wt", 0, 1, inst.welkomAan);
-  if (server.hasArg("wm")) schoonTekst(inst.welkomNaam, server.arg("wm"), sizeof(inst.welkomNaam));
-  inst.muziekKleur = argGetal("mk", 0, 1, inst.muziekKleur);
-  inst.weekAan = argGetal("mw", 0, 1, inst.weekAan);
-  inst.nieuwsAan = argGetal("nk", 0, 1, inst.nieuwsAan);
   for (int i = 0; i < 4; i++) {
     char k[3] = {'e', (char)('0' + i), 0};
     if (!server.hasArg(k)) continue;
@@ -4586,58 +4308,12 @@ void apiInstellingen() {
       kopie(inst.eigenThema[i], naam, sizeof(inst.eigenThema[i]));
     }
   }
-  inst.klokGroot = argGetal("kg", 0, 1, inst.klokGroot);
-  inst.striping = argGetal("st", 0, 1, inst.striping);
-  inst.ambuRijdt = argGetal("am", 0, 1, inst.ambuRijdt);
   if (server.hasArg("kk") && isHex(server.arg("kk").c_str())) kopie(inst.klokEigen, server.arg("kk").c_str(), sizeof(inst.klokEigen));
-  inst.vjAan = argGetal("va", 0, 1, inst.vjAan);
-  inst.pushAan = argGetal("pa", 0, 1, inst.pushAan);
   if (server.hasArg("pt")) {  // ntfy-onderwerp: alleen letters, cijfers, - en _
     String t = server.arg("pt");
     bool ok = t.length() >= 6 && t.length() < sizeof(inst.pushTopic);
     for (size_t i = 0; i < t.length() && ok; i++) ok = isalnum((unsigned char)t[i]) || t[i] == '-' || t[i] == '_';
     if (ok) kopie(inst.pushTopic, t.c_str(), sizeof(inst.pushTopic));
-  }
-  inst.seizoen = argGetal("sz", 0, 1, inst.seizoen);
-  inst.weerAan = argGetal("wa", 0, 1, inst.weerAan);
-  inst.jaarAan = argGetal("ja", 0, 1, inst.jaarAan);
-  inst.nachtRood = argGetal("nr", 0, 1, inst.nachtRood);
-  inst.cyclus = argGetal("cy", 0, 1, inst.cyclus);
-  inst.radar = argGetal("ra", 0, 1, inst.radar);
-  for (int i = 0; i < 5; i++) { char k[3] = {'x', (char)('0' + i), 0}; inst.stilDienst[i] = argGetal(k, 0, 1, inst.stilDienst[i]); }
-  inst.overzicht = argGetal("ov", 0, 1, inst.overzicht);
-  inst.zonVolgen = argGetal("zv", 0, 1, inst.zonVolgen);
-  inst.opstartAnim = argGetal("oa", 0, 1, inst.opstartAnim);
-  inst.zelftestAan = argGetal("zt", 0, 1, inst.zelftestAan);
-  inst.voertuigen = argGetal("vt", 0, 1, inst.voertuigen);
-  inst.heli = argGetal("hk", 0, 1, inst.heli);
-  inst.vuurwerk = argGetal("vw", 0, 1, inst.vuurwerk);
-  inst.gasten = argGetal("ga", 0, 1, inst.gasten);
-  bool stilWas = inst.stilAfwezig;
-  inst.stilAfwezig = argGetal("sa", 0, 1, inst.stilAfwezig);
-  // Net aangezet: eerst 20 minuten kijken. Alleen dan (5.54): anders zette elke andere instelling het geluid weer aan terwijl je weg bent.
-  if (inst.stilAfwezig && !stilWas) gezienNu();
-  inst.wegNa = argGetal("wd", 2, 30, inst.wegNa);
-  inst.overgang = argGetal("ao", 0, 4, inst.overgang);
-  inst.rol = argGetal("sf", 0, 1, inst.rol);
-  inst.schuifStand = argGetal("as", 1, 5, inst.schuifStand);
-  inst.klokSec = argGetal("kd", 10, 300, inst.klokSec);
-  inst.overzichtSec = argGetal("od", 0, 60, inst.overzichtSec);
-  if (inst.overzichtSec && inst.overzichtSec < 5) inst.overzichtSec = 5;
-  inst.wisselSec = argGetal("rw", 3, 30, inst.wisselSec);
-  inst.datumStijl = argGetal("df", 0, 2, inst.datumStijl);
-  inst.knipper = argGetal("dp", 0, 1, inst.knipper);
-  inst.helderNacht = argGetal("nh", 0, 60, inst.helderNacht);
-  inst.nachtUit = argGetal("nx", 0, 1, inst.nachtUit);
-  inst.horror = argGetal("ho", 0, 1, inst.horror);
-  for (int i = 0; i < 5; i++) {
-    char k[3] = {'c', (char)('0' + i), 0};
-    if (server.hasArg(k) && (!server.arg(k).length() || isHex(server.arg(k).c_str())))
-      kopie(inst.kleurDienst[i], server.arg(k).c_str(), sizeof(inst.kleurDienst[i]));
-  }
-  for (int i = 0; i < 3; i++) {
-    char k[3] = {'r', (char)('1' + i), 0};
-    if (server.hasArg(k)) schoonTekst(inst.regel[i], server.arg(k), sizeof(inst.regel[i]));
   }
   if (server.hasArg("fx")) {
     String v = server.arg("fx");
@@ -4652,11 +4328,6 @@ void apiInstellingen() {
   zetDienstKleuren();
   zetKlokKleuren();
   if (inst.duurKort > inst.duurLang) inst.duurKort = inst.duurLang;
-  char k[4];
-  for (int i = 0; i < 4; i++) {
-    snprintf(k, sizeof(k), "s%d", i);
-    if (server.hasArg(k)) kopie(inst.geluidSoort[i], server.arg(k).c_str(), sizeof(inst.geluidSoort[i]));
-  }
   xSemaphoreTake(slot, portMAX_DELAY);
   if (server.hasArg("pl")) kopie(filter.plaatsen, server.arg("pl").c_str(), sizeof(filter.plaatsen));
   if (server.hasArg("rg")) kopie(filter.regio, server.arg("rg").c_str(), sizeof(filter.regio));
@@ -4875,7 +4546,7 @@ void laadPlanning() {
     snprintf(k, sizeof(k), "w%d", i);
     String w = prefs.getString(k, "");
     int m = 0, j = 0, ma = 0, d = 0, u = 0, mi = 0;
-    if (sscanf(w.c_str(), "%d,%d,%d,%d,%d,%d", &m, &j, &ma, &d, &u, &mi) != 6) m = P_UIT;
+    if (siscanf(w.c_str(), "%d,%d,%d,%d,%d,%d", &m, &j, &ma, &d, &u, &mi) != 6) m = P_UIT;
     plan[i] = {(uint8_t)m, (uint16_t)j, (uint8_t)ma, (uint8_t)d, (uint8_t)u, (uint8_t)mi};
   }
   prefs.end();
@@ -4957,8 +4628,8 @@ void apiPlan() {
   String tekst = server.arg("tekst");
   tekst.trim();
   if (m < P_EENMALIG || m > P_ELKE_WEEK || !tekst.length() ||
-      sscanf(server.arg("datum").c_str(), "%d-%d-%d", &j, &ma, &d) != 3 ||
-      sscanf(server.arg("tijd").c_str(), "%d:%d", &u, &mi) != 2 || ma < 1 || ma > 12 || d < 1 || d > 31 || u < 0 || u > 23 || mi < 0 || mi > 59) {
+      siscanf(server.arg("datum").c_str(), "%d-%d-%d", &j, &ma, &d) != 3 ||
+      siscanf(server.arg("tijd").c_str(), "%d:%d", &u, &mi) != 2 || ma < 1 || ma > 12 || d < 1 || d > 31 || u < 0 || u > 23 || mi < 0 || mi > 59) {
     stuurFout("klopt niet");
     return;
   }
@@ -5051,7 +4722,7 @@ void controleerPlanning() {
     if (p.modus == P_EENMALIG) { plan[i].modus = P_UIT; bewaarPlanModus(i); }  // eerst wissen: nooit twee keer
     startBericht(tekst, kleur.c_str(), rtttl.c_str(), duur);
     int soort = -1, emo = 255, richting = 0, snelheid = 2, keer = 1;
-    sscanf(fx.c_str(), "%d,%d,%d,%d,%d", &soort, &emo, &richting, &snelheid, &keer);
+    siscanf(fx.c_str(), "%d,%d,%d,%d,%d", &soort, &emo, &richting, &snelheid, &keer);
     if (soort >= 0 && soort < EF_AANTAL)
       startEffect(soort, emo >= 0 && emo < EMOJI_AANTAL ? emo : 255, constrain(keer, 1, 10), richting & 7, constrain(snelheid, 1, 3));
   }

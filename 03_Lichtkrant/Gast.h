@@ -424,7 +424,7 @@ void apiGastFoto() {
   w.soort = 3;
   String naam = server.arg("naam");
   naam.trim();
-  schoonTekst(w.tekst, naam.substring(0, 16), sizeof(w.kleur) * 3);
+  schoonTekst(w.tekst, naam.substring(0, 16), sizeof(gastFotoNaam));
   int plek = gastIpPlek(ip, nu);
   if (!fout && !naamGoed(w.tekst)) fout = "Vul eerst je naam in";
   if (!fout && plek < 0) fout = "Wacht even en probeer het dan opnieuw";

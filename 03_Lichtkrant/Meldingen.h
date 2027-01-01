@@ -549,12 +549,10 @@ static void maakOmschrijving(const Ruw &r, const char *plaatsGevonden, const cha
   Woorden ws;
   splits(scherm, ws);
   bool weg[MAX_WOORDEN] = {false};
-  int start = 0;
   // prio aan het begin
-  if (ws.n && strlen(ws.w[0]) == 2 && (ws.w[0][0] == 'A' || ws.w[0][0] == 'B') && isdigit((unsigned char)ws.w[0][1])) weg[0] = true, start = 1;
-  else if (ws.n > 1 && !strcmp(ws.w[0], "P") && isdigit((unsigned char)ws.w[1][0]) && !ws.w[1][1]) weg[0] = weg[1] = true, start = 2;
-  else if (ws.n && ws.w[0][0] == 'P' && isdigit((unsigned char)ws.w[0][1]) && !ws.w[0][2]) weg[0] = true, start = 1;
-  (void)start;
+  if (ws.n && strlen(ws.w[0]) == 2 && (ws.w[0][0] == 'A' || ws.w[0][0] == 'B') && isdigit((unsigned char)ws.w[0][1])) weg[0] = true;
+  else if (ws.n > 1 && !strcmp(ws.w[0], "P") && isdigit((unsigned char)ws.w[1][0]) && !ws.w[1][1]) weg[0] = weg[1] = true;
+  else if (ws.n && ws.w[0][0] == 'P' && isdigit((unsigned char)ws.w[0][1]) && !ws.w[0][2]) weg[0] = true;
   // plaats (kan uit meer woorden bestaan)
   char pn[48];
   normaal(plaatsGevonden, pn, sizeof(pn));
@@ -583,7 +581,7 @@ static void maakOmschrijving(const Ruw &r, const char *plaatsGevonden, const cha
     // roepnummers die al bij de eenheden staan (en het woord ervoor zoals "AMBU" of "TS")
     if (isRoepnummer(w) && strchr(w, '-')) {
       const char *p = strstr(eenheden, w);
-      if (p) { weg[i] = true; if (i > 0 && (isVoertuig(ws.w[i - 1]) || strlen(ws.w[i - 1]) <= 4)) weg[i - 1] = weg[i - 1] || isVoertuig(ws.w[i - 1]); continue; }
+      if (p) { weg[i] = true; if (i > 0 && isVoertuig(ws.w[i - 1])) weg[i - 1] = true; continue; }
     }
     if (isVoertuig(w) && i + 1 < ws.n && isRoepnummer(ws.w[i + 1])) { weg[i] = weg[i + 1] = true; continue; }
     char *s = strchr(w, '-');
