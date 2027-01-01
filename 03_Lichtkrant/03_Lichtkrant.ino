@@ -1771,7 +1771,7 @@ void jarigBericht(int i) {
   }
   char b[104];
   if (n == 1 && leeftijd > 0 && leeftijd < 130) snprintf(b, sizeof(b), "HIEP HIEP HOERA! %s WORDT %d!", namen, leeftijd);
-  else snprintf(b, sizeof(b), "HIEP HIEP HOERA! GEFELICITEERD %s!", namen);
+  else snprintf(b, sizeof(b), "HIEP HIEP HOERA! GEFELICITEERD%s%s!", n ? " " : "", namen);  // zonder naam geen losse spatie
   startBericht(b, "regenboog", HAPPY_BIRTHDAY, 90);
   fxStart(3);
 }
@@ -1806,8 +1806,8 @@ void bewaarTellingen() {
   prefs.putBytes("j", &jaarT, sizeof(jaarT));
   prefs.end();
 }
-// Geschiedenis bewaren, zodat die een stroomstoring overleeft (versie 5.1). Alleen de laatste 20 meldingen,
-// want het instellingengeheugen (NVS) is maar 20 kB. 20 x 160 bytes = 3,2 kB.
+// Geschiedenis bewaren, zodat die een stroomstoring overleeft (versie 5.1). Alleen de laatste LOG_BEWAAR
+// meldingen, want het instellingengeheugen (NVS) is maar 20 kB.
 #define LOG_BEWAAR 12
 void bewaarLogboek() {
   Preferences prefs;  // eigen exemplaar, zie bij "Filter filter"
@@ -2788,7 +2788,9 @@ void tekenVuurwerk(uint32_t nu, bool alles) {
      // klok nog niet gezet: liever geen jaar dan een verkeerd jaar (5.56.1)
     if (vuurRegel1) kopie(j, vuurRegel1, sizeof(j));
     if (vuurRegel2) {  // feestshow
-      inMidden(j, 37, tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
+      char *s = tekstBreedte(j, 1) > 128 ? strrchr(j, ' ') : nullptr;  // te lange naam: over twee regels
+      if (s) { *s = 0; inMidden(s + 1, 44, 1, GEEL); }
+      inMidden(j, s ? 34 : 37, !s && tekstBreedte(j, 2) <= 124 ? 2 : 1, GEEL);
       inMidden(vuurRegel2, 55, 1, WIT);
     } else {
       tekst(j, (68 - tekstBreedte(j, 2)) / 2, 29, 2, GEEL);
@@ -3847,7 +3849,7 @@ void tekenNood(uint32_t nu, bool alles) {
   bool fl = (nu / 450) % 2;
   const char *kop = n.soort == N_AMBER ? "! AMBER ALERT !" : n.soort == N_VERMIST ? "! VERMIST KIND !" : n.soort == N_NLALERT ? "NL-ALERT" : "BURGERNET";
   uint8_t sz = tekstBreedte(kop, 2) <= 124 ? 2 : 1;
-  int16_t balk = sz == 2 ? 16 : 14, y0 = balk + 2;
+  int16_t balk = sz == 2 ? 16 : 12, y0 = balk + 2;  // bij 6 regels blijft rij 62-63 vrij voor de puntjes
   int rijen = (64 - y0) / 8 - (n.titel[0] ? 1 : 0);
   if (rijen < 1) rijen = 1;
   int paginas = (noodNReg + rijen - 1) / rijen;

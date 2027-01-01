@@ -535,7 +535,7 @@ html.papa nav button{font-size:16px}
     <div class="kleuren" id="eigenThemas"></div>
     <p class="mut" id="eigenUitleg" style="margin:8px 0 0;font-size:14px">Maak er zelf een met de plus. Tik nog een keer op je eigen thema om het aan te passen.</p>
     <div id="themaBewerk"></div>
-    <div class="instel"><div class="t">Zelf plaatsen<small>Sleep in het voorbeeld hierboven de klok, datum, het weer en de onderste regel waar u ze wilt</small></div><label class="knop"><input type="checkbox" id="vrijAan" aria-label="Zelf plaatsen"><span></span></label></div>
+    <div class="instel"><div class="t">Zelf plaatsen<small>Sleep in het voorbeeld hierboven de klok, datum, het weer en de onderste regel waar je ze wilt</small></div><label class="knop"><input type="checkbox" id="vrijAan" aria-label="Zelf plaatsen"><span></span></label></div>
     <div id="vrijBlok" hidden>
       <div class="seg" id="vrijWat"><button type="button" data-k="K">Klok</button><button type="button" data-k="D">Datum</button><button type="button" data-k="W">Weer</button><button type="button" data-k="R">Regel</button></div>
       <label class="veld">Precies schuiven (1 lampje per tik)</label>
@@ -1469,7 +1469,7 @@ function toonStatus(s){
   r.push(["Aan sinds",duurTekst(s.uptime).replace(" geleden","")]);
   r.push(["Geheugen",Math.round((s.ram||s.heap)/1024)+" kB vrij"+((s.ramMin||s.heapMin)?" \u00b7 laagste "+Math.round((s.ramMin||s.heapMin)/1024)+" kB \u00b7 groot blok "+Math.round((s.ramBlok||s.heapBlok)/1024)+" kB":"")]);
   if(s.uren){const u=s.uren,w=s.wdagen,tot=u.reduce((a,b)=>a+b,0);if(tot>0){const mu=u.indexOf(Math.max(...u)),mw=w.indexOf(Math.max(...w)),nm=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];r.push(["Drukste uur",mu+":00\u2013"+(mu+1)+":00 ("+u[mu]+" van "+tot+" meldingen)"]);r.push(["Drukste dag",nm[mw]+" ("+w[mw]+" meldingen)"])}}
-  if(s.record)r.push(["Vandaag","drukste dag van deze maand"]);
+  if(s.record)r.push(["Record","drukste dag van deze maand"]);
   if(s.stroom<100)r.push(["Stroom","helderheid tijdelijk lager ("+s.stroom+"%): veel wit op het scherm"]);
   if(s.uitS)r.push(["Laatste update",(s.uitS===3?"\u26a0 ":s.uitS===2?"\u2713 ":"")+esc(s.uitT||"")+(s.uitS===1?(s.proefRest?", nog "+Math.ceil(s.proefRest/60)+" min":"")+". Start hij in de proeftijd opnieuw, dan gaat hij vanzelf terug.":"")]);
   if(s.start)r.push(["Laatste start",s.start]);
@@ -1491,9 +1491,11 @@ async function slaOp(){  // één tegelijk: mislukte de eerste nadat de tweede a
 async function slaOpEcht(){const d=wachtend;if(!Object.keys(d).length)return;wachtend={};Object.assign(netOpgeslagen,d);clearTimeout(netOpgeslagenTimer);netOpgeslagenTimer=setTimeout(()=>{netOpgeslagen={}},8000);
   try{await api("/api/inst",d);opslaanPogingen=0;toast("Opgeslagen")}
   catch(e){
+    if(e&&e.http){  // de lichtkrant weigert het: niet opnieuw sturen (anders mislukt elke volgende keer ook) en de echte stand tonen
+      for(const k in d)delete netOpgeslagen[k];
+      toast(e.message||"Opslaan mislukt");ververs().catch(e=>console.error(e));return}
     // Terugzetten en opnieuw proberen: een keuze mag niet verloren gaan omdat de lichtkrant even niet antwoordde (16 dec)
     for(const k in d)if(!(k in wachtend))wachtend[k]=d[k];
-    if(e&&e.http){toast(e.message||"Opslaan mislukt");return}  // de lichtkrant weigert het: opnieuw proberen helpt niet
     if(++opslaanPogingen<=4){toast("Opslaan lukt nog niet, ik probeer het opnieuw…");clearTimeout(opslaanTimer);opslaanTimer=setTimeout(slaOp,3000)}
     else{opslaanPogingen=0;toast("Opslaan mislukt: de lichtkrant antwoordt niet")}
   }}
@@ -1768,7 +1770,6 @@ function themaNu(){
 function themaAchtergrond(o){
   return o.e===1?`linear-gradient(180deg,${o.t1},${o.t2})`:o.e===2?`linear-gradient(90deg,${o.t1},${o.t2})`:o.e===3?"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)":o.e===4?`linear-gradient(90deg,${o.t1} 50%,${o.t2} 50%)`:o.t1;
 }
-function klokKleuren(){const o=themaNu();return[o.t1,o.dat]}
 // zelfde rekensom als mengKleur() en tintKleur() op de ESP32 (gehele getallen)
 function mengKleur(a,b,i,n){const A=hexNaarRgb(a),B=hexNaarRgb(b);if(n<=0)return a;return rgbNaarHex(...A.map((x,j)=>x+Math.trunc((B[j]-x)*i/n)))}
 function tintKleur(h){h=((h%360)+360)%360;const x=Math.floor(255*(60-Math.abs(h%120-60))/60);
@@ -1903,7 +1904,6 @@ function tekenKlok(nu){
   if(!S.feed){mid("GEEN VERBINDING",yO,1,rood?dk:"#ff0000","ur");tekenAnim(rood,nu);klokLed.toon();return}
   const regels=[];
   if(S.jarig){const jv=jarigVandaag();let t=(jv&&jv.n||"IEMAND")+" IS JARIG!";if(tw(t,1)>124)t="HIEP HIEP HOERA!";regels.push([t,1])}
-  if(i.wa&&S.weerOk){const c=S.weerCode,w=c<=1?"HELDER":c===2?"HALF BEWOLKT":c===3?"BEWOLKT":(c===45||c===48)?"MIST":(c>=51&&c<=57)?"MOTREGEN":((c>=71&&c<=77)||c===85||c===86)?"SNEEUW":c>=95?"ONWEER":"REGEN";regels.push([w+" "+Math.round(S.temp)+"C",0])}
   regels.push([S.teller+(S.teller===1?" MELDING VANDAAG":" MELDINGEN VANDAAG"),0]);
   if(i.ja&&jaarInfo&&jaarInfo.jaar){let t=jaarInfo.jaar+": "+jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";if(tw(t,1)>124)t=jaarInfo.mmt+" MMT "+jaarInfo.a1+" A1";regels.push([t,0]);
     if(jaarInfo.recA1||jaarInfo.recMmt)regels.push(["RECORD: "+jaarInfo.recA1+" A1 "+jaarInfo.recMmt+" MMT",0])}
@@ -2371,7 +2371,6 @@ const ambuFlits=(nu,kant)=>{const t=nu%600-(kant?300:0);return (t>=0&&t<75)||(t>
 // Brandweer, politie en Lifeliner (zelfde tekeningen als op de ESP32, gemaakt met spr.py)
 const VOERTUIG_SPR={"BG":["...SSSSSSSSSSSSSSSSSSS...LLLHlll..","...S..S..S..S..S..S..S.QQQQQQQQQQ.",".QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWQ",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWW",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWW",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWQ",".QAAAAAAQAAAAAAQAAAAAAQQQQQQQQQQQQ",".QaaaaaaQaaaaaaQaaaaaaQQQQQQQQQQQQ",".QQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQQw","TQQQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQF","TQQbbbQQQbbbQQQbbbQQQbbbQQQbbbQQQO",".QQ.......QQQQQQQQQQQ.........QQQm",".QQ.......SSSSSSSSSSS.........SSSS","..................................","..................................",".................................."],"BK":["..SSSSSSSSSSSS..LLHll.",".QQQQQQQQQQQQQQQQQQQQQ",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQWWWQWW",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQQQQQQQ","TwwQQQwwwQQQwwwQQQwwwF",".bQQQbbbQQQbbbQQQbbbQO",".QQQQQQQQQQQQQQQQQQQQm",".Q.....SSSSSSS.....QQQ","......................","......................"],"PG":["..................................","..................................","..................................","..................................","..................................","............LLLHlll...............",".....PPPPPPPPPPPPPPPPPP...........","....PWWWWPWWWWWWWPWWWWWP..........","...PWWWWWPWWWWWWWPWWWWWWP.........","..PWWWWWWPWWWWWWWPWWWWWWWWPP......",".PPPPPPPPPuuPPPPuuPPPPuuPPPPuuPP..",".TP.......uuooPPuuooP.......uuooPF",".TP.......uooPPuuooPP.......uooPPO",".PP.......PooPPPPooPP.......PooPPm",".KK.......KKKKKKKKKKK.......KKKKKK","..................................",".................................."],"PK":["......................","......................","........LLHll.........","....PPPPPPPPPP........","...PWWWPWWWWPWWP......","..PWWWWPWWWWPWWWWPP...",".PPPPPPPuuPPPPuuPPPPu.",".TPPPPPPuuooPPuuooPPuF",".P.....PPooPPP.....PPO",".K.....KKKKKKK.....KKK","......................","......................"],"HG":["..................................","..................................","Lg..................SHS...........",".gg...............gDggDg..........",".gg............gggggggggggg.......",".ggg.........gggggggggggggggg.....",".ggg........ggggWWgWWWWgWWWWWgg...","gSSSg.g....gggggWWgWWWWgWWWWWWWg..","gSHSgggggggggggggggWWWWgWWWWWWWWg.","gSSSg.ggggggggggggggggggggWWWWWWWK",".ggg..g.....ggggggbgBBgRRgBBgRKKK.","..g...........ggggggBgRRgBBgRRg...",".................ggggRRgBBgR......",".................D..l......D......",".................D.........D....D.","..............DDDDDDDDDDDDDDDDDD..",".................................."],"HK":["......................","L............SSS......","gg.........gggggg.....",".g.......ggWgWWgWWg...","gSg.....gggggWWgWWWW..","gSgggggggggggggggWWWW.",".g...gggggggggBgRgBggK","..........gggBgRgBgKK.","............ggRgBg....","...........D..l...D..D",".........DDDDDDDDDDDD.","......................"],"RG":[[1,8,33],[1,12,30],[1,17,25],[1,12,30]],"RK":[[0,6,21],[0,9,19],[0,12,16],[0,9,19]]};
 const VOERTUIG_KLEUR={Q:"#c20e1a",A:"#9696a0",a:"#6e6e78",w:"#ffffff",b:"#004b8f",P:"#ebebeb",K:"#3c3c3c",g:"#cdeb00",u:"#0032aa",o:"#dc141e"};
-function tekenAmbulance(l,x0,zwaai,nu){tekenVoertuig(l,"AMBU",x0,zwaai,nu)}
 function tekenVoertuig(l,d,x0,zwaai,nu){
   const w=126-x0;if(w<30)return;
   const heli=d==="MMT",groot=w>=44,W=groot?34:22,H=groot?17:12,vx=126-W,vy=62-H;
@@ -2400,7 +2399,7 @@ function tekenMeldingVoorbeeld(l,d,aan,i,t){
   for(let x=2;x<126;x++){l.zet(x,11,k);l.zet(x,41,k)}
   l.teken(eh,2,14,1,"#ffffff");l.teken(plaats,2,24,2,"#ffffff");l.teken(oms,2,44,1,"#ffffff");
   if(aan)striping(l,d,STRIP_X,2,STRIP_W,7);  // alleen in de bovenbalk, vaste plek (10 dec)
-  const vrij=2+tw(oms,1),eind2=2;
+  const vrij=2+tw(oms,1);
   const dd=d.startsWith("AMBU")?"AMBU":d,mag=dd==="AMBU"?!!i.am:dd==="MMT"?!!i.hk:!!i.vt;
   const ambu=mag&&126-(vrij+3)>=30;
   if(ambu)tekenVoertuig(l,dd,vrij+3,["A0","A1","P1"].includes(prio)||dd==="MMT"||dd==="POL",t);
@@ -2752,10 +2751,10 @@ async function laadDag(){
   if(!r){laadFout(d,"Kon het dagoverzicht niet laden.",laadDag);return}
   d.removeAttribute("aria-busy");
   const rij=(x,vet)=>`<tr${vet?' style="font-weight:600"':""}><td>${vet?"Vandaag":datumTekst(x.d)}</td><td>${x.tot}</td><td>${x.ambu}</td><td>${x.brw}</td><td>${x.pol}</td><td>${x.mmt}</td><td>${x.a1}</td></tr>`;
-  const j=r.jaar||{};
+  const j=r.jaar||{},opDag=d=>d?` (${datumTekst(d)})`:"";
   tekenWeek(r);
   d.innerHTML=`<table class="dagtab"><tr><td></td><th>Alles</th><th style="color:#ffc800">Ambu</th><th style="color:#ff4632">Brw</th><th style="color:#4696ff">Pol</th><th style="color:#ff7d00">MMT</th><th>A1</th></tr>${rij(r.vandaag,1)}${r.dagen.map(x=>rij(x)).join("")}</table>`+
-    (j.jaar?`<p class="mut" style="margin-top:8px">${j.jaar}: ${j.mmt} keer de Lifeliner en ${j.a1} A1-ritten. Record op één dag: ${j.recA1} A1 (${datumTekst(j.recA1Dag)}) en ${j.recMmt} Lifeliner (${datumTekst(j.recMmtDag)}).</p>`:"")+
+    (j.jaar?`<p class="mut" style="margin-top:8px">${j.jaar}: ${j.mmt} keer de Lifeliner en ${j.a1} ${j.a1===1?"A1-rit":"A1-ritten"}. Record op één dag: ${j.recA1} A1${opDag(j.recA1Dag)} en ${j.recMmt} Lifeliner${opDag(j.recMmtDag)}.</p>`:"")+
     (r.vandaag.a0?`<p class="mut">Vandaag ${r.vandaag.a0} keer A0 (reanimatie).</p>`:"");
 }
 // Weekgrafiek: meldingen per dag, gestapeld per dienst (oudste links, vandaag rechts)
@@ -2950,7 +2949,7 @@ function toonHerstart(h){
 // ------------------------------------------------------------ tabs en verversen
 const OUDE_TAB={instellingen:"scherm",wifi:"meer"};
 function kiesTab(n){
-  const wifi=n==="wifi";n=OUDE_TAB[n]||n;if(!$("t-"+n))n="bericht";
+  const wifi=n==="wifi";n=OUDE_TAB[n]||n;if(!$("t-"+n)||PAPA&&n==="meer")n="bericht";
   if(blad){sluitBlad(true);try{history.replaceState(null,"")}catch(e){}}
   if($("zoekI").value)stopZoek();
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("aan",b.dataset.tab===n));
@@ -3287,9 +3286,9 @@ toonNieuw();
 bouwBericht();  // hangt niet af van de lichtkrant: meteen tonen, anders verspringt de pagina en blijft hij leeg zonder verbinding (5.58)
 setTimeout(()=>{if(!echtGehad&&!mislukt)toonChips(null,"De lichtkrant antwoordt nog niet")},10000);
 ververs().catch(e=>console.error(e)).then(()=>{requestAnimationFrame(frame);spTerug()});
-// elke 5 s, maar na een mislukte poging rustiger (15 s) zodat een haperende lichtkrant niet nog meer vragen krijgt
+// elke 5 s, en na een mislukte poging al na 4 s
 // Gaat er onderweg iets mis, dan toch doorgaan: anders ververste de pagina nooit meer (5.54)
-(function lus(){setTimeout(async()=>{try{if(!document.hidden)await ververs()}catch(e){console.error(e)}lus()},mislukt?4000:5000)})();  // na een misser snel opnieuw (was 15 s)
+(function lus(){setTimeout(async()=>{try{if(!document.hidden)await ververs()}catch(e){console.error(e)}lus()},mislukt?4000:5000)})();
 let wegSinds=0;
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){wegSinds=Date.now();return}

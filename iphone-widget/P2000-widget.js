@@ -75,7 +75,6 @@ const AMBU_KLEIN=["l........LLHll........", ".YYYYYYYYYYYYY........", ".RRRRRRRR
 const WIEL_GROOT=[[".DDD.", "DHCHD", "DHCHD", "DHCHD", ".DDD."], [".DDD.", "DHHCD", "DHCHD", "DCHHD", ".DDD."], [".DDD.", "DHHHD", "DCCCD", "DHHHD", ".DDD."], [".DDD.", "DCHHD", "DHCHD", "DHHCD", ".DDD."]];
 const WIEL_KLEIN=[["DCD", "DHD", "DCD"], ["DDC", "DHD", "CDD"], ["DDD", "CHC", "DDD"], ["CDD", "DHD", "DDC"]];
 const AMBU_KLEUR={Y:"#ffdc00",R:"#ff0000",T:"#ff0000",B:"#003cff",W:"#23375f",F:"#ffffff",O:"#ff7800",S:"#6e6e6e",H:"#aaaaaa",D:"#3c3c3c",C:"#3c3c3c"};
-const ambuFlits=(nu,kant)=>{const t=nu%600-(kant?300:0);return (t>=0&&t<75)||(t>=150&&t<225)};
 /* Brandweer, politie en Lifeliner: zelfde tekeningen als op de ESP32 (spr.py) */
 const VOERTUIG_SPR={"BG":["...SSSSSSSSSSSSSSSSSSS...LLLHlll..","...S..S..S..S..S..S..S.QQQQQQQQQQ.",".QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWQ",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWW",".QAAAAAAQAAAAAAQAAAAAAQQWWWWQWWWWW",".QaaaaaaQaaaaaaQaaaaaaQQWWWWQWWWWQ",".QAAAAAAQAAAAAAQAAAAAAQQQQQQQQQQQQ",".QaaaaaaQaaaaaaQaaaaaaQQQQQQQQQQQQ",".QQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQQw","TQQQwwwQQQwwwQQQwwwQQQwwwQQQwwwQQF","TQQbbbQQQbbbQQQbbbQQQbbbQQQbbbQQQO",".QQ.......QQQQQQQQQQQ.........QQQm",".QQ.......SSSSSSSSSSS.........SSSS","..................................","..................................",".................................."],"BK":["..SSSSSSSSSSSS..LLHll.",".QQQQQQQQQQQQQQQQQQQQQ",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQWWWQWW",".QAAAAAQAAAAAAQQWWWQWW",".QaaaaaQaaaaaaQQQQQQQQ","TwwQQQwwwQQQwwwQQQwwwF",".bQQQbbbQQQbbbQQQbbbQO",".QQQQQQQQQQQQQQQQQQQQm",".Q.....SSSSSSS.....QQQ","......................","......................"],"PG":["..................................","..................................","..................................","..................................","..................................","............LLLHlll...............",".....PPPPPPPPPPPPPPPPPP...........","....PWWWWPWWWWWWWPWWWWWP..........","...PWWWWWPWWWWWWWPWWWWWWP.........","..PWWWWWWPWWWWWWWPWWWWWWWWPP......",".PPPPPPPPPuuPPPPuuPPPPuuPPPPuuPP..",".TP.......uuooPPuuooP.......uuooPF",".TP.......uooPPuuooPP.......uooPPO",".PP.......PooPPPPooPP.......PooPPm",".KK.......KKKKKKKKKKK.......KKKKKK","..................................",".................................."],"PK":["......................","......................","........LLHll.........","....PPPPPPPPPP........","...PWWWPWWWWPWWP......","..PWWWWPWWWWPWWWWPP...",".PPPPPPPuuPPPPuuPPPPu.",".TPPPPPPuuooPPuuooPPuF",".P.....PPooPPP.....PPO",".K.....KKKKKKK.....KKK","......................","......................"],"HG":["..................................","..................................","Lg..................SHS...........",".gg...............gDggDg..........",".gg............gggggggggggg.......",".ggg.........gggggggggggggggg.....",".ggg........ggggWWgWWWWgWWWWWgg...","gSSSg.g....gggggWWgWWWWgWWWWWWWg..","gSHSgggggggggggggggWWWWgWWWWWWWWg.","gSSSg.ggggggggggggggggggggWWWWWWWK",".ggg..g.....ggggggbgBBgRRgBBgRKKK.","..g...........ggggggBgRRgBBgRRg...",".................ggggRRgBBgR......",".................D..l......D......",".................D.........D....D.","..............DDDDDDDDDDDDDDDDDD..",".................................."],"HK":["......................","L............SSS......","gg.........gggggg.....",".g.......ggWgWWgWWg...","gSg.....gggggWWgWWWW..","gSgggggggggggggggWWWW.",".g...gggggggggBgRgBggK","..........gggBgRgBgKK.","............ggRgBg....","...........D..l...D..D",".........DDDDDDDDDDDD.","......................"],"RG":[[1,8,33],[1,12,30],[1,17,25],[1,12,30]],"RK":[[0,6,21],[0,9,19],[0,12,16],[0,9,19]]};
 const VOERTUIG_KLEUR={Q:"#c20e1a",A:"#9696a0",a:"#6e6e78",w:"#ffffff",b:"#004b8f",P:"#ebebeb",K:"#3c3c3c",g:"#cdeb00",u:"#0032aa",o:"#dc141e"};
@@ -170,7 +169,7 @@ function leeftijd(m, nu) {
   if (min < 1) return "NU";
   if (min < 60) return min + " MIN GELEDEN";
   if (min < 1440) return Math.floor(min / 60) + " UUR GELEDEN";
-  return Math.floor(min / 1440) + " DAG GELEDEN";
+  return Math.floor(min / 1440) + (min < 2880 ? " DAG GELEDEN" : " DAGEN GELEDEN");
 }
 
 // ------------------------------------------------------------------ ledscherm (128 breed) tekenen
@@ -214,7 +213,7 @@ function regels20(s) { // twee vaste regels van max 20 tekens; past het niet, da
 function kortLeeftijd(m, nu) {
   if (!m.wanneer || isNaN(m.wanneer)) return "";
   const min = Math.max(0, Math.round((nu - m.wanneer.getTime()) / 60000));
-  return min < 1 ? "NU" : min < 60 ? min + " MIN" : min < 1440 ? Math.floor(min / 60) + " UUR" : Math.floor(min / 1440) + " DAG";
+  return min < 1 ? "NU" : min < 60 ? min + " MIN" : min < 1440 ? Math.floor(min / 60) + " UUR" : Math.floor(min / 1440) + (min < 2880 ? " DAG" : " DAGEN");
 }
 // Voertuig rechtsonder (zelfde tekeningen als de lichtkrant, stilstaand; zwaailicht aan bij spoed)
 function tekenVoertuig(sc, y0, x0, dienst, zwaai) {
@@ -247,15 +246,18 @@ function tekenMelding(sc, y0, m, nu, opties) {
   const svc = { ambu: "ambulance", brw: "brandweer", pol: "politie", mmt: "lifeliner", meld: "overig" }[m.dienst];
   let eh = m.dienst === "pol" ? ["PERSINFORMATIE"] : unitsFor({ text: m.tekst, caps: m.caps }, svc).map((u) => u.s);
   const ouder = kortLeeftijd(m, nu), wA = 124 - (ouder ? sc.breedte(ouder, 1) + 6 : 0);
-  let ehTekst = eh.length ? eh.join("  ") : "EENHEID ONBEKEND";
-  while (ehTekst.includes(" ") && sc.breedte(ehTekst, 1) > wA) ehTekst = ehTekst.replace(/\s+\S*$/, "");
-  while (ehTekst.length > 1 && sc.breedte(ehTekst, 1) > wA) ehTekst = ehTekst.slice(0, -1);
+  let delen = eh.length ? eh : ["EENHEID ONBEKEND"];
+  const breed = () => sc.breedte(delen.join("  "), 1) > wA;
+  if (breed()) delen = delen.map((u) => u.replace(/(\d)\s+\D+$/, "$1"));  // te breed: eerst de plaatsnamen weg
+  while (delen.length > 1 && breed()) delen = delen.slice(0, -1);  // dan hele eenheden, nooit een half woord
+  if (delen.length === 1 && eh.length && sc.breedte(eh[0], 1) <= wA) delen = [eh[0]];  // past de plaats er dan toch bij, dan tonen
+  const ehTekst = delen.join("  ").slice(0, Math.floor((wA + 1) / 6));
   sc.tekst(ehTekst, 2, y0 + 14, 1, eh.length ? WIT : GRIJS);
   if (ouder) sc.tekst(ouder, 126 - sc.breedte(ouder, 1), y0 + 14, 1, GRIJS);
   let p = plaatsNaam(m.plaats);
   if (sc.breedte(p, 2) <= 124) sc.tekst(p, 2, y0 + 24, 2, WIT);
   else sc.tekst(p.slice(0, 20), 2, y0 + 28, 1, WIT);
-  const r = regels20((m.update ? "UPDATE: " : "") + omschrijving(m));
+  const r = regels20(omschrijving(m));
   sc.tekst(r[0], 2, y0 + 44, 1, WIT);
   if (r[1]) sc.tekst(r[1], 2, y0 + 53, 1, WIT);
   const vrij = Math.max(2 + sc.breedte(r[0], 1), r[1] ? 2 + sc.breedte(r[1], 1) : 2);

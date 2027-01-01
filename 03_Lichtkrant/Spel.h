@@ -377,7 +377,7 @@ class Spel {
         gat_[i] = 10 + kans(22);
         voorbij_[i] = false;
       }
-      if (buis_[i] < 14 + 9 && buis_[i] + 8 > 14 && (y < gat_[i] + 1 || y + 6 > gat_[i] + 8 + GAT))  { klaar(1); return; }
+      if (buis_[i] < 14 + 9 && buis_[i] + 8 > 14 && (y < gat_[i] + 7 || y + 6 > gat_[i] + 8 + GAT)) { klaar(1); return; }  // de bovenste buis loopt t/m rij gat_ + 7
       if (!voorbij_[i] && buis_[i] + 8 <= 14) { voorbij_[i] = true; score++; versie++; }
     }
   }
@@ -724,8 +724,9 @@ class Spel {
       g->fillRect(0, 0, 128, 64, ronde_ ? g->color565(0, 190, 40) : g->color565(150, 0, 0));
       midden(g, ronde_ ? "TIK!" : "WACHT", 16, 3, wit);
     }
-    snprintf(b, sizeof(b), "%s %d - %d %s", naam[0], punt[0], punt[1], naam[1]);
-    midden(g, strlen(b) > 21 ? b + strlen(naam[0]) + 1 : b, 52, 1, wit);
+    const int l0 = strlen(naam[0]), l1 = strlen(naam[1]);  // samen hooguit 14 letters, dan passen beide namen
+    snprintf(b, sizeof(b), "%.*s %d - %d %.*s", 14 - (l1 < 7 ? l1 : 7), naam[0], punt[0], punt[1], 14 - (l0 < 7 ? l0 : 7), naam[1]);
+    midden(g, b, 52, 1, wit);
   }
   template <class G> void tekenGalg(G *g, bool opnieuw) {
     uint32_t som = versie + 1u;
@@ -795,7 +796,8 @@ class Spel {
       else if (soort == SP_VIER) t[0] = 0;
       else snprintf(t, sizeof(t), "%c", p ? 'O' : 'X');
       if (soort == SP_VIER) g->fillRect(p ? 106 : 8, 20, 14, 14, spelerKleur(g, p));
-      woord(g, t, p ? 102 : 8, 18, 3, spelerKleur(g, p));
+      const int breed = t[0] && t[1];  // 10 of meer kamertjes: een maat kleiner, anders valt het van het scherm
+      woord(g, t, p ? 102 - breed : 8 - 4 * breed, 18 + 3 * breed, 3 - breed, spelerKleur(g, p));
       if (beurt == p) { g->fillRect(p ? 98 : 2, 46, 28, 3, spelerKleur(g, p)); woord(g, "beurt", p ? 98 : 0, 54, 1, wit); }
     }
     if (soort == SP_VIER) {

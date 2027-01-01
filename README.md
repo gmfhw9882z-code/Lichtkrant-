@@ -6,7 +6,12 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - `telefoon-app/` de app. `maak_pagina.py` pakt `index.html` in tot `03_Lichtkrant/Pagina.h` (eerst eenmalig: `npm ci --prefix tools` en `pip install zopfli==0.4.3`).
 - `gast-app/` de pagina voor gasten. `maak_gast.py` pakt `index.html` in tot `03_Lichtkrant/GastPagina.h`.
 - `extra-app/` de pagina voor het tekenen en de foto. `maak_extra.py` pakt `index.html` in tot `03_Lichtkrant/Extra.h`.
+- `spel-app/` de spelletjespagina. `maak_spel.py` pakt `index.html` in tot `03_Lichtkrant/SpelPagina.h`.
+- `p2000-app/` Seinpost, de webapp voor P2000-meldingen. Zie [p2000-app/INSTALLEREN.md](p2000-app/INSTALLEREN.md).
+- `iphone-widget/` de widget voor de iPhone. Zie [iphone-widget/INSTALLEREN.md](iphone-widget/INSTALLEREN.md).
 - `extra-test/` test het rekenwerk (buien, waarschuwingen, reanimatieteller, Spotify) op een gewone computer.
+- `nood-test/` test de noodmeldingen op een gewone computer.
+- `tools/` hulpmiddelen, onder andere om de pagina's in te pakken.
 - `BEDRADING.md` hoe de panelen aan de ESP32 zitten.
 
 ## Versie 5.89: kleiner programma
@@ -14,6 +19,11 @@ ESP32 met vier 64x32 HUB75-panelen (128x64) die P2000-meldingen uit de buurt laa
 - Het programma is ongeveer 95 kB kleiner. De lichtkrant doet hetzelfde als in versie 5.88.
 - `Weg.cpp` haalt delen van de bibliotheken weg die de lichtkrant nooit gebruikt. Dit werkt met extra linkeropties in `.github/workflows/bouw.yml`.
 - Spelletjes: het wachtscherm toont nu ook een nieuwe naam die met dezelfde letter begint als de vorige naam.
+- Flappy Yuki: de bovenste buis raakt nu ook. Vroeger vloog Yuki door de onderkant van die buis.
+- Op het scherm past nu alles: de stemvraag, de namen bij de reactietest, een score van 10 of meer bij kamertje verhuren, een lange naam in de feestshow en de puntjes bij een noodmelding.
+- De app: een geweigerde instelling blokkeert de volgende instellingen niet meer. Het klokvoorbeeld toont geen weerregel meer. `/papa` toont geen lege pagina meer.
+- Seinpost: "'s-Hertogenbosch" staat er als "Den Bosch". Een filter op "Den Bosch" vindt ook 's-Hertogenbosch. De teksten verwijzen niet meer naar `/seinpost` op de lichtkrant.
+- Widget: een eenheid stopt niet meer halverwege een plaatsnaam.
 
 ## Versie 5.88: foto's van gasten en Snake met twee
 

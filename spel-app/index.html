@@ -14,6 +14,7 @@ body{margin:0 auto;max-width:480px;padding:16px 16px 40px;background:#000;color:
 h1{font-size:28px;margin:8px 0}h2{font-size:18px;margin:24px 0 8px}
 p{margin:8px 0}.mut{color:var(--mut);font-size:15px}
 a{color:var(--acc)}
+#terug{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 button,input{font:inherit;color:inherit;border-radius:calc(12px*var(--sq));border:1px solid var(--lijn);background:var(--knop);min-height:48px}
 input{width:100%;padding:0 12px}
 button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:0 12px}
@@ -41,7 +42,7 @@ button:disabled{opacity:.45}
 ol{padding-left:24px}
 .schijven{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#141e6e;padding:6px;border-radius:calc(10px*var(--sq))}
 .schijven button{aspect-ratio:1;min-height:0;padding:0;border-radius:50%;corner-shape:round;background:#000;border:0;opacity:1}
-.schijven button.p1,.kleur1{background:#ff5a5a}.schijven button.p2{background:#3caaff}
+.schijven button.p1{background:#ff5a5a}.schijven button.p2{background:#3caaff}
 .tik{width:100%;min-height:240px;font-size:44px;font-weight:700;touch-action:none}
 .kleuren{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kleuren button{min-height:130px;border:0}
@@ -57,7 +58,7 @@ ol{padding-left:24px}
 </style>
 </head>
 <body>
-<a id="terug" href="/gast">Terug</a>
+<a id="terug" href="/gast">&#8249; Terug</a>
 <h1>Spelen op de lichtkrant</h1>
 <p class="mut">Kijk naar de lichtkrant. Je telefoon is de bediening. Een melding van de hulpdiensten gaat altijd voor.</p>
 <div id="kies">
@@ -115,7 +116,7 @@ function toonTop(t){
     const o=document.createElement("ol");for(const x of l){const li=document.createElement("li");li.textContent=x.n+": "+x.s;o.append(li)}d.append(o);
   });
 }
-function kijk(){vraag("/api/spel").then(j=>{toonTop(j.top);if(j.soort>=0&&!ws)$("#fout").textContent="Nu bezig: "+NAMEN[j.soort]+(j.a?" van "+j.a:"")+". Doe mee bij een spel voor twee."}).catch(e=>$("#fout").textContent=foutTekst(e))}
+function kijk(){vraag("/api/spel").then(j=>{toonTop(j.top);if(j.soort>=0&&!ws)$("#fout").textContent="Nu bezig: "+NAMEN[j.soort]+(j.a?" van "+j.a:"")+"."+(ALLEEN.includes(j.soort)?"":" Doe mee bij een spel voor twee.")}).catch(e=>$("#fout").textContent=foutTekst(e))}
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{
   $("#fout").textContent="";
   const n=$("#naam").value.trim();
@@ -202,7 +203,7 @@ for(let i=0;i<64;i++){knop("#schiet","",()=>stuur("z"+i)).setAttribute("aria-lab
 for(const s of["#tikken button","#yuki button"]){const b=$(s);b.onpointerdown=e=>{e.preventDefault();stuur("z0")};b.onclick=e=>{if(!e.detail)stuur("z0")}}
 $("#woordForm").onsubmit=e=>{e.preventDefault();const w=$("#geheim").value.normalize("NFD").replace(/[^a-zA-Z]/g,"");if(w.length<2)return $("#geheim").focus();stuur("w"+w);$("#geheim").value=""};
 document.querySelectorAll("[data-t]").forEach(b=>{b.onpointerdown=e=>{e.preventDefault();stuur("r"+b.dataset.t)};b.onclick=e=>{if(!e.detail)stuur("r"+b.dataset.t)}});
-onkeydown=e=>{const k={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"," ":"a"}[e.key];if(k&&ws&&(soort<2||soort===6)){e.preventDefault();stuur("r"+k)}};
+onkeydown=e=>{const k={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"," ":"a"}[e.key];if(k&&ws&&(soort<2||soort===6||soort===10)){e.preventDefault();stuur("r"+k)}};
 $("#weer").onclick=()=>stuur("s");
 $("#stop").onclick=()=>{stuur("x");sluit("")};
 kijk();

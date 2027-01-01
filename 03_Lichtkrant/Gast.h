@@ -192,7 +192,7 @@ void tekenStem(bool alles) {
   if (l > 21) {
     knip = 21;
     for (size_t i = 21; i > 8; i--)
-      if (stem.vraag[i] == ' ') { knip = i; break; }
+      if (stem.vraag[i] == ' ' && l - i <= 22) { knip = i; break; }
     kopie(r2, stem.vraag + knip + (stem.vraag[knip] == ' '), sizeof(r2));
   }
   kopie(r1, stem.vraag, knip + 1);
